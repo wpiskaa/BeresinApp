@@ -33,6 +33,7 @@ export default function App() {
             <Route path="/ketentuan" element={<TermsStatusPage />} />
             <Route path="/admin" element={<AdminPage />} />
             <Route path="/auth" element={<AuthPage />} />
+            <Route path="/reset-password" element={<AuthPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </AppShell>

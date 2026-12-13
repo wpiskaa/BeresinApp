@@ -1,20 +1,24 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { BrandLogo } from '../components/BrandLogo'
 import { apiRequest, ApiError, extractTokensFromPayload, setTokens } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
 
-type AuthTab = 'login' | 'register' | 'otp' | 'forgot'
+type AuthTab = 'login' | 'register' | 'otp' | 'forgot' | 'reset_token'
 
 export function AuthPage() {
   const { user, login, refreshUser } = useAuth()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const urlToken = searchParams.get('token') || ''
+  const urlEmail = searchParams.get('email') || ''
 
-  const [tab, setTab] = useState<AuthTab>('login')
+  const [tab, setTab] = useState<AuthTab>(urlToken ? 'reset_token' : 'login')
   const [termsVersionId, setTermsVersionId] = useState<string>('')
   const [termsVersionNumber, setTermsVersionNumber] = useState<string>('')
 
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(urlEmail)
+  const [resetToken, setResetToken] = useState(urlToken)
   const [password, setPassword] = useState('')
   const [passwordConfirm, setPasswordConfirm] = useState('')
   const [nama, setNama] = useState('')
@@ -171,6 +175,33 @@ export function AuthPage() {
       setTab('login')
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Gagal memperbarui kata sandi.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleResetByToken(e: React.FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    setInfo(null)
+    try {
+      const res = await apiRequest('/auth/reset-password', {
+        method: 'POST',
+        body: {
+          email: email.trim(),
+          token: resetToken.trim(),
+          password: resetNewPass,
+          password_confirmation: resetNewPassConfirm,
+        },
+      })
+      setInfo(res.message || 'Kata sandi berhasil diperbarui. Silakan masuk kembali.')
+      setResetToken('')
+      setResetNewPass('')
+      setResetNewPassConfirm('')
+      setTab('login')
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Tautan reset tidak valid atau sudah kedaluwarsa.')
     } finally {
       setBusy(false)
     }
@@ -494,6 +525,13 @@ export function AuthPage() {
             >
               {busy ? 'Mengirim...' : 'Kirim tautan pemulihan'}
             </button>
+            <button
+              type="button"
+              onClick={() => setTab('reset_token')}
+              className="w-full text-center text-xs font-semibold text-ink-2 hover:text-brand"
+            >
+              Sudah punya token reset dari email?
+            </button>
           </form>
 
           {resetStep === 'request' ? (
@@ -579,6 +617,78 @@ export function AuthPage() {
             </form>
           )}
         </div>
+      )}
+
+      {tab === 'reset_token' && (
+        <form onSubmit={handleResetByToken} className="rounded-lg border border-line bg-surface p-6 space-y-4">
+          <h2 className="text-sm font-bold text-ink">Atur ulang kata sandi melalui tautan email</h2>
+          <div>
+            <label htmlFor="rt-email" className="mb-1.5 block text-sm font-semibold text-ink">
+              Email akun
+            </label>
+            <input
+              id="rt-email"
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="nama@mail.kampus.ac.id"
+              className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink"
+            />
+          </div>
+          <div>
+            <label htmlFor="rt-token" className="mb-1.5 block text-sm font-semibold text-ink">
+              Token pemulihan
+            </label>
+            <input
+              id="rt-token"
+              type="text"
+              required
+              minLength={40}
+              value={resetToken}
+              onChange={(e) => setResetToken(e.target.value)}
+              placeholder="Tempel token dari tautan email"
+              className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 font-mono text-xs text-ink"
+            />
+          </div>
+          <div>
+            <label htmlFor="rt-pass" className="mb-1.5 block text-sm font-semibold text-ink">
+              Kata sandi baru
+            </label>
+            <input
+              id="rt-pass"
+              type="password"
+              required
+              minLength={8}
+              value={resetNewPass}
+              onChange={(e) => setResetNewPass(e.target.value)}
+              placeholder="Minimal 8 karakter"
+              className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink"
+            />
+          </div>
+          <div>
+            <label htmlFor="rt-pass-conf" className="mb-1.5 block text-sm font-semibold text-ink">
+              Konfirmasi kata sandi baru
+            </label>
+            <input
+              id="rt-pass-conf"
+              type="password"
+              required
+              minLength={8}
+              value={resetNewPassConfirm}
+              onChange={(e) => setResetNewPassConfirm(e.target.value)}
+              placeholder="Ulangi kata sandi baru"
+              className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={busy}
+            className="min-h-12 w-full rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+          >
+            {busy ? 'Menyimpan...' : 'Perbarui kata sandi'}
+          </button>
+        </form>
       )}
     </div>
   )

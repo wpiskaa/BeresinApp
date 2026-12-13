@@ -51,8 +51,23 @@ interface AppealItem {
   created_at?: string
 }
 
+interface NotificationPref {
+  kanal: 'in_app' | 'email' | 'whatsapp'
+  tipe: string
+  aktif: boolean
+}
+
+const DEFAULT_NOTIF_PREFS: NotificationPref[] = [
+  { kanal: 'in_app', tipe: 'pesanan', aktif: true },
+  { kanal: 'email', tipe: 'pesanan', aktif: true },
+  { kanal: 'whatsapp', tipe: 'pesanan', aktif: true },
+  { kanal: 'email', tipe: 'pembayaran', aktif: true },
+  { kanal: 'whatsapp', tipe: 'pembayaran', aktif: true },
+  { kanal: 'in_app', tipe: 'pengumuman', aktif: true },
+]
+
 export function ProfilePage() {
-  const { user, refreshUser, logoutAll } = useAuth()
+  const { user, refreshUser, logout, logoutAll } = useAuth()
   const [tab, setTab] = useState<ProfileTab>('profil')
 
   const [nama, setNama] = useState('')
@@ -70,9 +85,13 @@ export function ProfilePage() {
 
   const [devices, setDevices] = useState<DeviceItem[]>([])
   const [notifications, setNotifications] = useState<NotificationItem[]>([])
+  const [notifPrefs, setNotifPrefs] = useState<NotificationPref[]>(DEFAULT_NOTIF_PREFS)
   const [favorites, setFavorites] = useState<FavoriteItem[]>([])
   const [sanctions, setSanctions] = useState<SanctionItem[]>([])
   const [appeals, setAppeals] = useState<AppealItem[]>([])
+
+  const [deletePassword, setDeletePassword] = useState('')
+  const [confirmDelete, setConfirmDelete] = useState(false)
 
   const [appealSanctionId, setAppealSanctionId] = useState('')
   const [appealReason, setAppealReason] = useState('')
@@ -90,10 +109,11 @@ export function ProfilePage() {
     setLoading(true)
     setError(null)
     try {
-      const [pRes, dRes, nRes, fRes, sRes, aRes] = await Promise.allSettled([
+      const [pRes, dRes, nRes, npRes, fRes, sRes, aRes] = await Promise.allSettled([
         apiRequest<Record<string, unknown>>('/profile'),
         apiRequest<DeviceItem[]>('/devices'),
         apiRequest<NotificationItem[]>('/notifications', { query: { per_page: 30 } }),
+        apiRequest<NotificationPref[]>('/notification-preferences'),
         apiRequest<FavoriteItem[]>('/favorites'),
         apiRequest<SanctionItem[]>('/sanctions/mine'),
         apiRequest<AppealItem[]>('/appeals/mine'),
@@ -112,6 +132,9 @@ export function ProfilePage() {
 
       if (dRes.status === 'fulfilled' && Array.isArray(dRes.value.data)) setDevices(dRes.value.data)
       if (nRes.status === 'fulfilled' && Array.isArray(nRes.value.data)) setNotifications(nRes.value.data)
+      if (npRes.status === 'fulfilled' && Array.isArray(npRes.value.data) && npRes.value.data.length > 0) {
+        setNotifPrefs(npRes.value.data)
+      }
       if (fRes.status === 'fulfilled' && Array.isArray(fRes.value.data)) setFavorites(fRes.value.data)
       if (sRes.status === 'fulfilled' && Array.isArray(sRes.value.data)) {
         setSanctions(sRes.value.data)
@@ -266,6 +289,48 @@ export function ProfilePage() {
       const res = await apiRequest('/notifications/read-all', { method: 'POST' })
       setNotice(res.message || 'Semua notifikasi ditandai sudah dibaca.')
       await loadAccountData()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function toggleNotifPref(pref: NotificationPref) {
+    const nextAktif = !pref.aktif
+    setNotifPrefs((prev) =>
+      prev.map((item) =>
+        item.kanal === pref.kanal && item.tipe === pref.tipe ? { ...item, aktif: nextAktif } : item,
+      ),
+    )
+    try {
+      const res = await apiRequest('/notification-preferences', {
+        method: 'PUT',
+        body: { kanal: pref.kanal, tipe: pref.tipe, aktif: nextAktif },
+      })
+      setNotice(res.message || 'Preferensi notifikasi diperbarui.')
+    } catch (err) {
+      setNotice(err instanceof ApiError ? err.message : 'Gagal memperbarui preferensi notifikasi.')
+      await loadAccountData()
+    }
+  }
+
+  async function deactivateAccount(e: React.FormEvent) {
+    e.preventDefault()
+    if (!confirmDelete || !deletePassword) {
+      setNotice('Centang konfirmasi dan masukkan kata sandi saat ini untuk menonaktifkan akun.')
+      return
+    }
+    setBusy(true)
+    setNotice(null)
+    try {
+      const res = await apiRequest('/account', {
+        method: 'DELETE',
+        query: { password: deletePassword },
+      })
+      setNotice(res.message || 'Akun dinonaktifkan dan data pribadi dianonimkan.')
+      setDeletePassword('')
+      await logout()
+    } catch (err) {
+      setNotice(err instanceof ApiError ? err.message : 'Gagal menonaktifkan akun.')
     } finally {
       setBusy(false)
     }
@@ -583,6 +648,52 @@ export function ProfilePage() {
                   </form>
                 )}
               </div>
+
+              {/* Self-service Account Deactivation & Anonymization (UU PDP) */}
+              <form
+                onSubmit={deactivateAccount}
+                className="lg:col-span-2 rounded-lg border border-[#FECDD3] bg-surface p-6 space-y-4"
+              >
+                <div className="space-y-1">
+                  <h2 className="text-base font-bold text-err-text">Nonaktifkan akun & anonimisasi data pribadi</h2>
+                  <p className="text-xs leading-relaxed text-ink-2">
+                    Sesuai UU Pelindungan Data Pribadi, kamu dapat menonaktifkan akun dan menganonimkan data pribadimu. Pastikan seluruh pesanan aktif dan pencairan saldo sudah selesai sebelum melanjutkan.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-end">
+                  <div>
+                    <label htmlFor="del-acc-pw" className="mb-1 block text-xs font-semibold text-ink">
+                      Konfirmasi kata sandi saat ini
+                    </label>
+                    <input
+                      id="del-acc-pw"
+                      type="password"
+                      required
+                      value={deletePassword}
+                      onChange={(e) => setDeletePassword(e.target.value)}
+                      placeholder="Masukkan kata sandimu"
+                      className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
+                    />
+                  </div>
+                  <label htmlFor="del-acc-chk" className="flex min-h-11 items-center gap-2.5 text-xs text-ink">
+                    <input
+                      id="del-acc-chk"
+                      type="checkbox"
+                      checked={confirmDelete}
+                      onChange={(e) => setConfirmDelete(e.target.checked)}
+                      className="h-4 w-4 accent-err-text"
+                    />
+                    <span>Saya paham akun akan dinonaktifkan dan data pribadi dianonimkan permanen.</span>
+                  </label>
+                </div>
+                <button
+                  type="submit"
+                  disabled={busy || !confirmDelete || !deletePassword}
+                  className="min-h-11 rounded-lg bg-err-text px-5 text-sm font-semibold text-white disabled:opacity-50"
+                >
+                  Nonaktifkan akun saya
+                </button>
+              </form>
             </div>
           )}
 
@@ -637,53 +748,82 @@ export function ProfilePage() {
           )}
 
           {tab === 'notifikasi' && (
-            <section className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-base font-bold text-ink">Kotak masuk notifikasi</h2>
-                {unreadCount > 0 && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void markAllNotificationsRead()}
-                    className="text-xs font-semibold text-brand hover:underline"
-                  >
-                    Tandai semua dibaca
-                  </button>
-                )}
-              </div>
-              {notifications.length === 0 ? (
-                <EmptyState
-                  title="Belum ada notifikasi"
-                  description="Pembaruan pesanan, pembayaran escrow, verifikasi KTM, dan pengumuman akan muncul di sini."
-                />
-              ) : (
-                <div className="divide-y divide-line rounded-lg border border-line bg-surface">
-                  {notifications.map((n) => (
-                    <div
-                      key={n.id}
-                      className={`flex flex-wrap items-start justify-between gap-3 p-4 ${
-                        n.dibaca_pada ? '' : 'bg-brand-soft/40'
-                      }`}
+            <div className="space-y-6">
+              <section className="rounded-lg border border-line bg-surface p-5 space-y-3">
+                <div>
+                  <h2 className="text-base font-bold text-ink">Preferensi kanal notifikasi</h2>
+                  <p className="text-xs text-ink-2">
+                    Pilih kanal pemberitahuan yang ingin kamu aktifkan untuk pembaruan pesanan, pembayaran, dan pengumuman.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {notifPrefs.map((pref) => (
+                    <label
+                      key={`${pref.kanal}-${pref.tipe}`}
+                      className="flex min-h-12 items-center justify-between gap-3 rounded-lg border border-line bg-canvas px-3.5 text-xs"
                     >
-                      <div className="space-y-1">
-                        <p className="text-sm font-semibold text-ink">{n.judul || 'Pemberitahuan'}</p>
-                        <p className="text-xs text-ink-2">{n.isi || n.pesan || '-'}</p>
-                        <p className="text-[11px] text-ink-muted">{formatDateWib(n.created_at)}</p>
-                      </div>
-                      {!n.dibaca_pada && (
-                        <button
-                          type="button"
-                          onClick={() => void markNotificationRead(n.id)}
-                          className="min-h-9 rounded-lg border border-line-strong bg-surface px-3 text-xs font-semibold text-ink hover:bg-subtle"
-                        >
-                          Tandai dibaca
-                        </button>
-                      )}
-                    </div>
+                      <span className="font-semibold text-ink capitalize">
+                        {pref.tipe.replaceAll('_', ' ')} ({pref.kanal.replace('_', ' ')})
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={pref.aktif}
+                        onChange={() => void toggleNotifPref(pref)}
+                        className="h-4 w-4 accent-brand"
+                      />
+                    </label>
                   ))}
                 </div>
-              )}
-            </section>
+              </section>
+
+              <section className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-base font-bold text-ink">Kotak masuk notifikasi</h2>
+                  {unreadCount > 0 && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void markAllNotificationsRead()}
+                      className="text-xs font-semibold text-brand hover:underline"
+                    >
+                      Tandai semua dibaca
+                    </button>
+                  )}
+                </div>
+                {notifications.length === 0 ? (
+                  <EmptyState
+                    title="Belum ada notifikasi"
+                    description="Pembaruan pesanan, pembayaran escrow, verifikasi KTM, dan pengumuman akan muncul di sini."
+                  />
+                ) : (
+                  <div className="divide-y divide-line rounded-lg border border-line bg-surface">
+                    {notifications.map((n) => (
+                      <div
+                        key={n.id}
+                        className={`flex flex-wrap items-start justify-between gap-3 p-4 ${
+                          n.dibaca_pada ? '' : 'bg-brand-soft/40'
+                        }`}
+                      >
+                        <div className="space-y-1">
+                          <p className="text-sm font-semibold text-ink">{n.judul || 'Pemberitahuan'}</p>
+                          <p className="text-xs text-ink-2">{n.isi || n.pesan || '-'}</p>
+                          <p className="text-[11px] text-ink-muted">{formatDateWib(n.created_at)}</p>
+                        </div>
+                        {!n.dibaca_pada && (
+                          <button
+                            type="button"
+                            onClick={() => void markNotificationRead(n.id)}
+                            className="min-h-9 rounded-lg border border-line-strong bg-surface px-3 text-xs font-semibold text-ink hover:bg-subtle"
+                          >
+                            Tandai dibaca
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </div>
           )}
 
           {tab === 'favorit' && (

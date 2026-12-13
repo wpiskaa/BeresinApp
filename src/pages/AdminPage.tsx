@@ -87,6 +87,10 @@ export function AdminPage() {
   const [termsSummary, setTermsSummary] = useState('')
   const [termsBody, setTermsBody] = useState('')
 
+  const [annTitle, setAnnTitle] = useState('')
+  const [annBody, setAnnBody] = useState('')
+  const [annSegment, setAnnSegment] = useState<'semua' | 'penyedia' | 'pemesan' | 'pesanan_aktif'>('semua')
+
   // AI KB & Topic forms
   const [artTitle, setArtTitle] = useState('')
   const [artCat, setArtCat] = useState('pemesanan')
@@ -414,6 +418,23 @@ export function AdminPage() {
       setTermsSummary('')
       setTermsBody('')
       return res.message || 'Versi S&K baru berhasil diterbitkan.'
+    })
+  }
+
+  async function broadcastAnnouncement(e: React.FormEvent) {
+    e.preventDefault()
+    await runAdminAction(async () => {
+      const res = await apiRequest('/admin/announcements', {
+        method: 'POST',
+        body: {
+          judul: annTitle.trim(),
+          isi: annBody.trim(),
+          segmen: annSegment,
+        },
+      })
+      setAnnTitle('')
+      setAnnBody('')
+      return res.message || 'Pengumuman berhasil dikirim ke segmen terpilih.'
     })
   }
 
@@ -1267,6 +1288,52 @@ export function AdminPage() {
                   className="min-h-10 rounded-lg bg-brand px-4 text-xs font-semibold text-white"
                 >
                   Terbitkan S&K baru
+                </button>
+              </form>
+
+              <form onSubmit={broadcastAnnouncement} className="lg:col-span-2 rounded-lg border border-line bg-surface p-5 space-y-3">
+                <h2 className="text-base font-bold text-ink">Kirim pengumuman platform</h2>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  <input
+                    type="text"
+                    required
+                    minLength={3}
+                    value={annTitle}
+                    onChange={(e) => setAnnTitle(e.target.value)}
+                    placeholder="Judul pengumuman"
+                    aria-label="Judul pengumuman"
+                    className="min-h-10 rounded-lg border border-line-strong bg-canvas px-3 text-xs sm:col-span-2"
+                  />
+                  <select
+                    value={annSegment}
+                    onChange={(e) =>
+                      setAnnSegment(e.target.value as 'semua' | 'penyedia' | 'pemesan' | 'pesanan_aktif')
+                    }
+                    aria-label="Segmen penerima pengumuman"
+                    className="min-h-10 rounded-lg border border-line-strong bg-canvas px-3 text-xs"
+                  >
+                    <option value="semua">Semua pengguna</option>
+                    <option value="penyedia">Hanya penyedia jasa</option>
+                    <option value="pemesan">Hanya pencari jasa</option>
+                    <option value="pesanan_aktif">Pengguna dengan pesanan aktif</option>
+                  </select>
+                </div>
+                <textarea
+                  rows={2}
+                  required
+                  minLength={10}
+                  value={annBody}
+                  onChange={(e) => setAnnBody(e.target.value)}
+                  placeholder="Isi pengumuman (minimal 10 karakter)"
+                  aria-label="Isi pengumuman"
+                  className="w-full rounded-lg border border-line-strong bg-canvas p-2.5 text-xs"
+                />
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="min-h-10 rounded-lg bg-brand px-4 text-xs font-semibold text-white"
+                >
+                  Kirim pengumuman
                 </button>
               </form>
             </div>

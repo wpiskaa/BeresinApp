@@ -1,9 +1,12 @@
 {
+  "id": "/",
   "name": "Beresin",
   "short_name": "Beresin",
   "description": "Marketplace jasa mahasiswa satu kampus dengan escrow payment gateway dan Asisten AI.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "portrait-primary",
   "background_color": "#FAFAF9",
   "theme_color": "#047857",
   "lang": "id",
@@ -11,7 +14,8 @@
     {
       "src": "/favicon.svg",
       "sizes": "any",
-      "type": "image/svg+xml"
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
     }
   ]
 }

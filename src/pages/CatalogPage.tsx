@@ -46,17 +46,29 @@ interface ServiceStatusInfo {
   gateway?: { vendor?: string; sehat?: boolean }
 }
 
+interface AnnouncementItem {
+  id: string
+  judul?: string
+  isi?: string
+}
+
 export function CatalogPage() {
   const [categories, setCategories] = useState<Category[]>([])
   const [meetingPoints, setMeetingPoints] = useState<MeetingPoint[]>([])
   const [services, setServices] = useState<ServiceItem[]>([])
   const [gatewayStatus, setGatewayStatus] = useState<ServiceStatusInfo | null>(null)
+  const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([])
+  const [dismissedAnn, setDismissedAnn] = useState(false)
 
   const [q, setQ] = useState('')
+  const [suggestions, setSuggestions] = useState<string[]>([])
   const [kategori, setKategori] = useState('')
   const [titikTemu, setTitikTemu] = useState('')
   const [sort, setSort] = useState('relevansi')
   const [hargaMax, setHargaMax] = useState('')
+  const [jarakMax, setJarakMax] = useState('')
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null)
+  const [geoMsg, setGeoMsg] = useState<string | null>(null)
   const [tersediaHariIni, setTersediaHariIni] = useState(false)
   const [terverifikasi, setTerverifikasi] = useState(true)
   const [showMobileFilter, setShowMobileFilter] = useState(false)
@@ -68,10 +80,11 @@ export function CatalogPage() {
   useEffect(() => {
     void (async () => {
       try {
-        const [catRes, mpRes, stRes] = await Promise.allSettled([
+        const [catRes, mpRes, stRes, annRes] = await Promise.allSettled([
           apiRequest<Category[]>('/categories'),
           apiRequest<MeetingPoint[]>('/meeting-points'),
           apiRequest<ServiceStatusInfo>('/status'),
+          apiRequest<AnnouncementItem[]>('/announcements'),
         ])
         if (catRes.status === 'fulfilled' && Array.isArray(catRes.value.data)) {
           setCategories(catRes.value.data)
@@ -82,11 +95,40 @@ export function CatalogPage() {
         if (stRes.status === 'fulfilled' && stRes.value.data) {
           setGatewayStatus(stRes.value.data)
         }
+        if (annRes.status === 'fulfilled' && Array.isArray(annRes.value.data)) {
+          setAnnouncements(annRes.value.data)
+        }
       } catch {
         // Non-blocking metadata
       }
     })()
   }, [])
+
+  // Debounced keyword suggestions from GET /services/suggestions
+  useEffect(() => {
+    const trimmed = q.trim()
+    if (trimmed.length < 2) {
+      setSuggestions([])
+      return
+    }
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const res = await apiRequest<unknown[]>('/services/suggestions', { query: { q: trimmed } })
+          if (Array.isArray(res.data)) {
+            const labels = res.data
+              .map((item) => (typeof item === 'string' ? item : String((item as Record<string, unknown>)?.judul || '')))
+              .filter(Boolean)
+              .slice(0, 5)
+            setSuggestions(labels)
+          }
+        } catch {
+          setSuggestions([])
+        }
+      })()
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [q])
 
   const fetchServices = useCallback(async () => {
     setLoading(true)
@@ -98,6 +140,9 @@ export function CatalogPage() {
           kategori: kategori || undefined,
           titik_temu: titikTemu || undefined,
           harga_max: hargaMax || undefined,
+          jarak_max: coords && jarakMax ? jarakMax : undefined,
+          lat: coords ? coords.lat : undefined,
+          lng: coords ? coords.lng : undefined,
           tersedia_hari_ini: tersediaHariIni ? 1 : undefined,
           terverifikasi: terverifikasi ? 1 : undefined,
           sort,
@@ -112,17 +157,43 @@ export function CatalogPage() {
     } finally {
       setLoading(false)
     }
-  }, [q, kategori, titikTemu, hargaMax, tersediaHariIni, terverifikasi, sort])
+  }, [q, kategori, titikTemu, hargaMax, jarakMax, coords, tersediaHariIni, terverifikasi, sort])
 
   useEffect(() => {
     void fetchServices()
   }, [fetchServices])
 
+  function requestLocation() {
+    if (!('geolocation' in navigator)) {
+      setGeoMsg('Peramban tidak mendukung deteksi lokasi.')
+      return
+    }
+    setGeoMsg('Mengambil koordinat lokasi kampus...')
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setCoords({
+          lat: Number(pos.coords.latitude.toFixed(6)),
+          lng: Number(pos.coords.longitude.toFixed(6)),
+        })
+        setJarakMax((prev) => prev || '3')
+        setGeoMsg('Lokasi aktif. Jarak dihitung dari posisimu.')
+      },
+      () => {
+        setGeoMsg('Izin lokasi ditolak. Kamu tetap bisa memilih titik temu resmi di atas.')
+      },
+      { timeout: 8000 },
+    )
+  }
+
   function handleResetFilters() {
     setQ('')
+    setSuggestions([])
     setKategori('')
     setTitikTemu('')
     setHargaMax('')
+    setJarakMax('')
+    setCoords(null)
+    setGeoMsg(null)
     setTersediaHariIni(false)
     setTerverifikasi(true)
     setSort('relevansi')
@@ -130,6 +201,27 @@ export function CatalogPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10 space-y-8">
+      {/* Live Admin Announcements Banner (only rendered when backend returns active announcements) */}
+      {!dismissedAnn && announcements.length > 0 && (
+        <div
+          role="region"
+          aria-label="Pengumuman resmi"
+          className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-brand/30 bg-brand-soft px-4 py-3 text-xs text-ink"
+        >
+          <div className="space-y-0.5">
+            <p className="font-bold text-brand">{announcements[0].judul || 'Pengumuman Beresin'}</p>
+            {announcements[0].isi && <p className="text-ink-2">{announcements[0].isi}</p>}
+          </div>
+          <button
+            type="button"
+            onClick={() => setDismissedAnn(true)}
+            className="font-semibold text-brand hover:underline"
+          >
+            Tutup
+          </button>
+        </div>
+      )}
+
       {/* Calm Utilitarian Page Header (One Focal Point: Search & Find Campus Service) */}
       <section className="space-y-5 border-b border-line pb-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -197,6 +289,25 @@ export function CatalogPage() {
             </button>
           </div>
         </form>
+
+        {suggestions.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 text-xs" aria-label="Saran pencarian">
+            <span className="font-medium text-ink-2">Saran:</span>
+            {suggestions.map((sg) => (
+              <button
+                key={sg}
+                type="button"
+                onClick={() => {
+                  setQ(sg)
+                  setSuggestions([])
+                }}
+                className="min-h-8 rounded-md border border-line bg-surface px-2.5 font-medium text-ink hover:border-brand hover:text-brand"
+              >
+                {sg}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Category Horizontal Strip (wraps cleanly, zero clipped chips) */}
         {categories.length > 0 && (
@@ -305,6 +416,48 @@ export function CatalogPage() {
                 <option value="jarak">Jarak terdekat</option>
                 <option value="terlaris">Paling banyak dipesan</option>
               </select>
+            </div>
+
+            <div className="space-y-2 border-t border-line pt-4">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="filter-radius" className="text-xs font-semibold text-ink-2">
+                  Radius jarak (GPS)
+                </label>
+                {coords && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCoords(null)
+                      setJarakMax('')
+                      setGeoMsg(null)
+                    }}
+                    className="text-[11px] font-semibold text-ink-2 hover:text-err-text"
+                  >
+                    Matikan
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={requestLocation}
+                className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-line-strong bg-canvas px-3 text-xs font-semibold text-ink hover:bg-subtle"
+              >
+                <PinIcon size={14} className="text-brand" />
+                {coords ? 'Perbarui lokasi saya' : 'Gunakan lokasi saya'}
+              </button>
+              {coords && (
+                <select
+                  id="filter-radius"
+                  value={jarakMax}
+                  onChange={(e) => setJarakMax(e.target.value)}
+                  className="min-h-10 w-full rounded-lg border border-line-strong bg-canvas px-3 text-xs text-ink"
+                >
+                  <option value="1">Maksimal 1 km</option>
+                  <option value="2">Maksimal 2 km</option>
+                  <option value="3">Maksimal 3 km (zona kampus)</option>
+                </select>
+              )}
+              {geoMsg && <p className="text-[11px] text-ink-2">{geoMsg}</p>}
             </div>
 
             <div className="space-y-3 border-t border-line pt-4">

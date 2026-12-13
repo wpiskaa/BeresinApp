@@ -11,10 +11,22 @@ type ProviderTab = 'jasa' | 'portofolio' | 'penawaran' | 'verifikasi' | 'saldo'
 interface ProviderService {
   id: string
   judul: string
+  deskripsi?: string
+  kategori_id?: string
   harga: number
-  satuan?: string
+  satuan?: 'per_proyek' | 'per_jam' | 'per_hari' | string
+  durasi_menit?: number
+  harga_termasuk_biaya?: boolean
   status?: string
   fotos?: Array<{ id?: number | string; url?: string }>
+}
+
+interface ServiceStats {
+  dilihat: number
+  jumlah_dipesan: number
+  rating_rata: number
+  jumlah_ulasan: number
+  jumlah_selesai: number
 }
 
 interface BalanceInfo {
@@ -140,6 +152,16 @@ export function ProviderPage() {
   const [declBukanTerlarang, setDeclBukanTerlarang] = useState(false)
   const [declKeahlian, setDeclKeahlian] = useState(false)
   const [declDiverifikasi, setDeclDiverifikasi] = useState(false)
+
+  // Inline Edit Service & Stats
+  const [editingServiceId, setEditingServiceId] = useState<string | null>(null)
+  const [editJudul, setEditJudul] = useState('')
+  const [editDeskripsi, setEditDeskripsi] = useState('')
+  const [editHarga, setEditHarga] = useState('')
+  const [editSatuan, setEditSatuan] = useState<'per_proyek' | 'per_jam' | 'per_hari'>('per_proyek')
+  const [editDurasi, setEditDurasi] = useState('60')
+  const [editTermasukBiaya, setEditTermasukBiaya] = useState(false)
+  const [statsByService, setStatsByService] = useState<Record<string, ServiceStats>>({})
 
   // Portfolio Form
   const [portTitle, setPortTitle] = useState('')
@@ -329,6 +351,69 @@ export function ProviderPage() {
       await loadProvider()
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Gagal mengunggah foto jasa.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function startEditService(svc: ProviderService) {
+    setEditingServiceId(svc.id)
+    setEditJudul(svc.judul || '')
+    setEditDeskripsi(svc.deskripsi || '')
+    setEditHarga(String(svc.harga || ''))
+    const unit = svc.satuan === 'per_jam' || svc.satuan === 'per_hari' ? svc.satuan : 'per_proyek'
+    setEditSatuan(unit)
+    setEditDurasi(String(svc.durasi_menit || 60))
+    setEditTermasukBiaya(Boolean(svc.harga_termasuk_biaya))
+  }
+
+  async function saveEditService(e: React.FormEvent, serviceId: string) {
+    e.preventDefault()
+    setBusy(true)
+    setNotice(null)
+    try {
+      const fd = new FormData()
+      fd.append('judul', editJudul.trim())
+      if (editDeskripsi.trim().length >= 20) fd.append('deskripsi', editDeskripsi.trim())
+      fd.append('harga', editHarga)
+      fd.append('satuan', editSatuan)
+      fd.append('durasi_menit', editDurasi)
+      fd.append('harga_termasuk_biaya', editTermasukBiaya ? '1' : '0')
+      const res = await apiRequest(`/provider/services/${serviceId}`, { method: 'PATCH', body: fd })
+      setEditingServiceId(null)
+      setNotice(res.message || 'Perubahan jasa berhasil disimpan.')
+      await loadProvider()
+    } catch (err) {
+      setNotice(err instanceof ApiError ? err.message : 'Gagal memperbarui jasa.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function deleteServicePhoto(serviceId: string, fotoId: number | string) {
+    setBusy(true)
+    setNotice(null)
+    try {
+      const res = await apiRequest(`/provider/services/${serviceId}/photos/${fotoId}`, { method: 'DELETE' })
+      setNotice(res.message || 'Foto jasa berhasil dihapus.')
+      await loadProvider()
+    } catch (err) {
+      setNotice(err instanceof ApiError ? err.message : 'Gagal menghapus foto jasa.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function loadServiceStats(serviceId: string) {
+    setBusy(true)
+    setNotice(null)
+    try {
+      const res = await apiRequest<ServiceStats>(`/provider/services/${serviceId}/stats`)
+      if (res.data && typeof res.data === 'object') {
+        setStatsByService((prev) => ({ ...prev, [serviceId]: res.data }))
+      }
+    } catch (err) {
+      setNotice(err instanceof ApiError ? err.message : 'Gagal memuat statistik jasa.')
     } finally {
       setBusy(false)
     }
@@ -602,6 +687,8 @@ export function ProviderPage() {
                   <div className="divide-y divide-line rounded-lg border border-line bg-surface">
                     {services.map((s) => {
                       const st = (s.status || 'draf').toLowerCase()
+                      const stats = statsByService[s.id]
+                      const isEditing = editingServiceId === s.id
                       return (
                         <div key={s.id} className="p-4 space-y-3">
                           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -609,10 +696,67 @@ export function ProviderPage() {
                               <p className="text-sm font-bold text-ink">{s.judul}</p>
                               <p className="text-xs text-ink-2">
                                 {formatRupiah(s.harga)} / {s.satuan || 'per_proyek'}
+                                {s.durasi_menit ? ` · ${s.durasi_menit} menit` : ''}
                               </p>
                             </div>
                             <StatusTag label={s.status || 'DRAF'} tone={orderStatusTone(s.status)} />
                           </div>
+
+                          {s.fotos && s.fotos.length > 0 && (
+                            <div className="flex flex-wrap gap-2">
+                              {s.fotos.map((f, idx) => (
+                                <div
+                                  key={String(f.id ?? idx)}
+                                  className="relative h-14 w-20 overflow-hidden rounded-md border border-line bg-subtle"
+                                >
+                                  {f.url && (
+                                    <img
+                                      src={f.url}
+                                      alt={`Foto ${idx + 1} ${s.judul}`}
+                                      className="h-full w-full object-cover"
+                                    />
+                                  )}
+                                  {f.id !== undefined && (
+                                    <button
+                                      type="button"
+                                      disabled={busy}
+                                      onClick={() => void deleteServicePhoto(s.id, f.id!)}
+                                      aria-label={`Hapus foto ${idx + 1} dari ${s.judul}`}
+                                      className="absolute right-0.5 top-0.5 rounded bg-ink/80 px-1.5 py-0.5 text-[10px] font-semibold text-white hover:bg-err-text"
+                                    >
+                                      Hapus
+                                    </button>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+
+                          {stats && (
+                            <div className="grid grid-cols-2 gap-2 rounded-lg border border-line bg-canvas p-3 text-xs sm:grid-cols-5">
+                              <div>
+                                <p className="text-ink-2">Dilihat</p>
+                                <p className="font-mono font-bold text-ink">{stats.dilihat}</p>
+                              </div>
+                              <div>
+                                <p className="text-ink-2">Dipesan</p>
+                                <p className="font-mono font-bold text-ink">{stats.jumlah_dipesan}</p>
+                              </div>
+                              <div>
+                                <p className="text-ink-2">Selesai</p>
+                                <p className="font-mono font-bold text-brand">{stats.jumlah_selesai}</p>
+                              </div>
+                              <div>
+                                <p className="text-ink-2">Rating</p>
+                                <p className="font-mono font-bold text-ink">{Number(stats.rating_rata || 0).toFixed(1)}</p>
+                              </div>
+                              <div>
+                                <p className="text-ink-2">Ulasan</p>
+                                <p className="font-mono font-bold text-ink">{stats.jumlah_ulasan}</p>
+                              </div>
+                            </div>
+                          )}
+
                           <div className="flex flex-wrap items-center gap-2">
                             {st !== 'aktif' && (
                               <button
@@ -624,6 +768,22 @@ export function ProviderPage() {
                                 Publikasikan
                               </button>
                             )}
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => (isEditing ? setEditingServiceId(null) : startEditService(s))}
+                              className="min-h-9 rounded-lg border border-line-strong bg-surface px-3 text-xs font-semibold text-ink hover:bg-subtle"
+                            >
+                              {isEditing ? 'Batal edit' : 'Edit jasa'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void loadServiceStats(s.id)}
+                              className="min-h-9 rounded-lg border border-line-strong bg-surface px-3 text-xs font-semibold text-ink hover:bg-subtle"
+                            >
+                              Statistik
+                            </button>
                             <label className="inline-flex min-h-9 items-center rounded-lg border border-line-strong bg-canvas px-3 text-xs font-semibold text-ink hover:bg-subtle cursor-pointer">
                               Tambah foto
                               <input
@@ -645,6 +805,106 @@ export function ProviderPage() {
                               </button>
                             )}
                           </div>
+
+                          {isEditing && (
+                            <form
+                              onSubmit={(e) => void saveEditService(e, s.id)}
+                              className="rounded-lg border border-line bg-canvas p-4 space-y-3"
+                            >
+                              <p className="text-xs font-bold text-ink">Perbarui informasi jasa</p>
+                              <div>
+                                <label htmlFor={`ed-title-${s.id}`} className="mb-1 block text-xs font-semibold text-ink">
+                                  Judul jasa
+                                </label>
+                                <input
+                                  id={`ed-title-${s.id}`}
+                                  type="text"
+                                  required
+                                  minLength={5}
+                                  value={editJudul}
+                                  onChange={(e) => setEditJudul(e.target.value)}
+                                  className="min-h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-xs"
+                                />
+                              </div>
+                              <div className="grid grid-cols-3 gap-2">
+                                <div>
+                                  <label htmlFor={`ed-price-${s.id}`} className="mb-1 block text-xs font-semibold text-ink">
+                                    Harga (Rp)
+                                  </label>
+                                  <input
+                                    id={`ed-price-${s.id}`}
+                                    type="number"
+                                    min={1000}
+                                    required
+                                    value={editHarga}
+                                    onChange={(e) => setEditHarga(e.target.value)}
+                                    className="min-h-10 w-full rounded-lg border border-line-strong bg-surface px-2.5 text-xs"
+                                  />
+                                </div>
+                                <div>
+                                  <label htmlFor={`ed-unit-${s.id}`} className="mb-1 block text-xs font-semibold text-ink">
+                                    Satuan
+                                  </label>
+                                  <select
+                                    id={`ed-unit-${s.id}`}
+                                    value={editSatuan}
+                                    onChange={(e) =>
+                                      setEditSatuan(e.target.value as 'per_proyek' | 'per_jam' | 'per_hari')
+                                    }
+                                    className="min-h-10 w-full rounded-lg border border-line-strong bg-surface px-2 text-xs"
+                                  >
+                                    <option value="per_proyek">Per proyek</option>
+                                    <option value="per_jam">Per jam</option>
+                                    <option value="per_hari">Per hari</option>
+                                  </select>
+                                </div>
+                                <div>
+                                  <label htmlFor={`ed-dur-${s.id}`} className="mb-1 block text-xs font-semibold text-ink">
+                                    Durasi (menit)
+                                  </label>
+                                  <input
+                                    id={`ed-dur-${s.id}`}
+                                    type="number"
+                                    min={15}
+                                    max={1440}
+                                    required
+                                    value={editDurasi}
+                                    onChange={(e) => setEditDurasi(e.target.value)}
+                                    className="min-h-10 w-full rounded-lg border border-line-strong bg-surface px-2.5 text-xs"
+                                  />
+                                </div>
+                              </div>
+                              <div>
+                                <label htmlFor={`ed-desc-${s.id}`} className="mb-1 block text-xs font-semibold text-ink">
+                                  Deskripsi layanan (min. 20 karakter)
+                                </label>
+                                <textarea
+                                  id={`ed-desc-${s.id}`}
+                                  rows={2}
+                                  value={editDeskripsi}
+                                  onChange={(e) => setEditDeskripsi(e.target.value)}
+                                  className="w-full rounded-lg border border-line-strong bg-surface p-2.5 text-xs"
+                                />
+                              </div>
+                              <label htmlFor={`ed-incl-${s.id}`} className="flex items-center gap-2 text-xs text-ink">
+                                <input
+                                  id={`ed-incl-${s.id}`}
+                                  type="checkbox"
+                                  checked={editTermasukBiaya}
+                                  onChange={(e) => setEditTermasukBiaya(e.target.checked)}
+                                  className="h-4 w-4 accent-brand"
+                                />
+                                <span>Harga termasuk biaya layanan</span>
+                              </label>
+                              <button
+                                type="submit"
+                                disabled={busy}
+                                className="min-h-10 rounded-lg bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+                              >
+                                Simpan perubahan
+                              </button>
+                            </form>
+                          )}
                         </div>
                       )
                     })}
