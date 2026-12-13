@@ -7,7 +7,9 @@ import { CatalogPage } from './pages/CatalogPage'
 import { CheckoutPage } from './pages/CheckoutPage'
 import { OrdersPage } from './pages/OrdersPage'
 import { PaymentPage } from './pages/PaymentPage'
+import { ProfilePage } from './pages/ProfilePage'
 import { ProviderPage } from './pages/ProviderPage'
+import { ProviderPublicPage } from './pages/ProviderPublicPage'
 import { RequestsPage } from './pages/RequestsPage'
 import { ServiceDetailPage } from './pages/ServiceDetailPage'
 import { TermsStatusPage } from './pages/TermsStatusPage'
@@ -26,6 +28,8 @@ export default function App() {
             <Route path="/pesanan/:orderId" element={<OrdersPage />} />
             <Route path="/permintaan" element={<RequestsPage />} />
             <Route path="/penyedia" element={<ProviderPage />} />
+            <Route path="/penyedia/:userId" element={<ProviderPublicPage />} />
+            <Route path="/profil" element={<ProfilePage />} />
             <Route path="/ketentuan" element={<TermsStatusPage />} />
             <Route path="/admin" element={<AdminPage />} />
             <Route path="/auth" element={<AuthPage />} />

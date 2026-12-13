@@ -36,6 +36,7 @@ export function CheckoutPage() {
   const [catatan, setCatatan] = useState('')
   const [voucherCode, setVoucherCode] = useState('')
   const [alamat, setAlamat] = useState('')
+  const [fotoFiles, setFotoFiles] = useState<File[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
 
@@ -83,6 +84,7 @@ export function CheckoutPage() {
       if (catatan.trim()) fd.append('catatan', catatan.trim())
       if (voucherCode.trim()) fd.append('voucher_code', voucherCode.trim())
       if (alamat.trim()) fd.append('alamat', alamat.trim())
+      fotoFiles.slice(0, 5).forEach((f) => fd.append('foto[]', f))
 
       const res = await apiRequest<{ id?: string; pesanan?: { id?: string } }>('/orders', {
         method: 'POST',
@@ -243,6 +245,20 @@ export function CheckoutPage() {
               onChange={(e) => setCatatan(e.target.value)}
               placeholder="Tuliskan spesifikasi, ukuran, atau detail hasil yang diharapkan"
               className="w-full rounded-lg border border-line-strong bg-canvas p-3 text-sm text-ink"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="ord-photos" className="mb-1.5 block text-sm font-semibold text-ink">
+              Foto referensi kebutuhan (opsional, maks. 5 foto, 5 MB/foto)
+            </label>
+            <input
+              id="ord-photos"
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={(e) => setFotoFiles(Array.from(e.target.files || []).slice(0, 5))}
+              className="block w-full rounded-lg border border-line-strong bg-canvas p-2.5 text-sm"
             />
           </div>
 

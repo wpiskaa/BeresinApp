@@ -1,108 +1,536 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { AlertIcon, ChevronLeftIcon, SendIcon } from '../components/Icons'
+import { FileIcon, RefreshIcon, SendIcon, ShieldCheckIcon } from '../components/Icons'
 import { orderStatusTone, StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
 import { apiRequest, ApiError, formatDateWib, formatRupiah } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
 
-interface OrderRow {
+interface RescheduleItem {
   id: string
-  kode?: string
-  status: string
-  status_bayar?: string
-  jadwal_mulai?: string
-  total?: number
-  catatan?: string
-  jasa?: { id?: string; judul?: string } | null
-  penyedia?: { nama?: string } | null
-  user?: { nama?: string } | null
-  titik_temu?: { nama?: string } | null
-  status_logs?: Array<{ status_baru?: string; catatan?: string; created_at?: string }>
+  jadwal_baru: string
+  alasan?: string
+  status?: string
+  pengaju_id?: string
 }
 
-interface ChatMsg {
+interface ReviewSummary {
   id: string
-  isi?: string
-  pengirim_id?: string
-  pengirim?: { nama?: string } | null
-  ditandai_pelanggaran?: boolean
-  created_at?: string
+  rating: number
+  komentar?: string
+  tags?: string[]
+  balasan?: string
 }
+
+interface DisputeSummary {
+  id: string
+  status?: string
+  alasan_kategori?: string
+  kronologi?: string
+}
+
+interface OrderRecord {
+  id: string
+  nomor?: string
+  status?: string
+  jadwal_mulai?: string
+  total_bayar?: number
+  harga_jasa?: number
+  biaya_admin?: number
+  catatan?: string
+  alamat?: string
+  kode_pertemuan?: string
+  pembeli_id?: string
+  penyedia_id?: string
+  jasa?: { id?: string; judul?: string } | null
+  pembeli?: { id?: string; nama?: string } | null
+  penyedia?: { id?: string; nama?: string; nama_tampilan?: string } | null
+  titik_temu?: { nama?: string; alamat?: string } | null
+  perubahan_jadwals?: RescheduleItem[]
+  ulasan?: ReviewSummary | null
+  sengketa?: DisputeSummary | null
+}
+
+interface ChatMessage {
+  id: string | number
+  isi?: string
+  lampiran_url?: string | null
+  created_at?: string
+  pengirim_id?: string
+  pengirim?: { id?: string; nama?: string } | null
+}
+
+const REVIEW_TAGS = ['Tepat waktu', 'Rapi', 'Ramah', 'Sesuai deskripsi', 'Responsif'] as const
+
+const DISPUTE_REASONS = [
+  { value: 'pekerjaan_tidak_sesuai', label: 'Hasil pekerjaan tidak sesuai kesepakatan' },
+  { value: 'tidak_selesai', label: 'Pekerjaan tidak diselesaikan' },
+  { value: 'keterlambatan', label: 'Keterlambatan di luar kesepakatan' },
+  { value: 'komunikasi_buruk', label: 'Komunikasi bermasalah atau tidak responsif' },
+  { value: 'lainnya', label: 'Alasan lainnya' },
+] as const
+
+const ORDER_STATUS_FILTERS = [
+  '',
+  'MENUNGGU_KONFIRMASI',
+  'MENUNGGU_BAYAR',
+  'DIPROSES',
+  'DIKERJAKAN',
+  'SELESAI',
+  'DITUTUP',
+  'SENGKETA',
+  'DIBATALKAN',
+] as const
 
 export function OrdersPage() {
-  const { orderId } = useParams<{ orderId: string }>()
-  if (orderId) return <OrderDetailView orderId={orderId} />
-  return <OrderListView />
-}
-
-function OrderListView() {
+  const { orderId } = useParams<{ orderId?: string }>()
   const { user } = useAuth()
-  const [orders, setOrders] = useState<OrderRow[]>([])
-  const [statusFilter, setStatusFilter] = useState('')
-  const [peran, setPeran] = useState<'user' | 'jasa'>('user')
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+
+  const [roleView, setRoleView] = useState<'user' | 'penyedia'>(
+    user?.role_aktif === 'jasa' ? 'penyedia' : 'user',
+  )
+  const [statusFilter, setStatusFilter] = useState<string>('')
+  const [orders, setOrders] = useState<OrderRecord[]>([])
+  const [selectedId, setSelectedId] = useState<string | null>(orderId || null)
+  const [activeOrder, setActiveOrder] = useState<OrderRecord | null>(null)
+  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [receipt, setReceipt] = useState<Record<string, unknown> | null>(null)
+
+  const [loadingList, setLoadingList] = useState(true)
+  const [listError, setListError] = useState<string | null>(null)
+  const [actionBusy, setActionBusy] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [warningMsg, setWarningMsg] = useState<string | null>(null)
+
+  // Chat state
+  const [chatText, setChatText] = useState('')
+  const [chatFile, setChatFile] = useState<File | null>(null)
+  const [showReportChat, setShowReportChat] = useState(false)
+  const [reportCat, setReportCat] = useState('transaksi_luar_platform')
+  const [reportDesc, setReportDesc] = useState('')
+
+  // Provider actions state
+  const [showRejectBox, setShowRejectBox] = useState(false)
+  const [rejectReason, setRejectReason] = useState('')
+  const [finishPhoto, setFinishPhoto] = useState<File | null>(null)
+
+  // Cancel & Reschedule state
+  const [showCancelBox, setShowCancelBox] = useState(false)
+  const [cancelReason, setCancelReason] = useState('')
+  const [showRescheduleBox, setShowRescheduleBox] = useState(false)
+  const [rescheduleDate, setRescheduleDate] = useState('')
+  const [rescheduleTime, setRescheduleTime] = useState('14:00')
+  const [rescheduleReason, setRescheduleReason] = useState('')
+
+  // Dispute & Evidence state
+  const [showDisputeBox, setShowDisputeBox] = useState(false)
+  const [disputeCategory, setDisputeCategory] = useState<string>('pekerjaan_tidak_sesuai')
+  const [disputeChronology, setDisputeChronology] = useState('')
+  const [disputeFiles, setDisputeFiles] = useState<File[]>([])
+  const [evidenceFile, setEvidenceFile] = useState<File | null>(null)
+  const [evidenceNote, setEvidenceNote] = useState('')
+
+  // Review & Reply state
+  const [reviewRating, setReviewRating] = useState<number>(5)
+  const [reviewTags, setReviewTags] = useState<string[]>(['Tepat waktu'])
+  const [reviewComment, setReviewComment] = useState('')
+  const [reviewPhoto, setReviewPhoto] = useState<File | null>(null)
+  const [replyText, setReplyText] = useState('')
+
+  useEffect(() => {
+    if (orderId) setSelectedId(orderId)
+  }, [orderId])
 
   const loadOrders = useCallback(async () => {
     if (!user) {
-      setLoading(false)
+      setLoadingList(false)
       return
     }
-    setLoading(true)
-    setError(null)
+    setLoadingList(true)
+    setListError(null)
     try {
-      const res = await apiRequest<OrderRow[]>('/orders', {
-        query: { peran, status: statusFilter || undefined, per_page: 20 },
+      const res = await apiRequest<OrderRecord[]>('/orders', {
+        query: {
+          peran: roleView,
+          status: statusFilter || undefined,
+          per_page: 30,
+        },
       })
-      setOrders(Array.isArray(res.data) ? res.data : [])
+      const rows = Array.isArray(res.data) ? res.data : []
+      setOrders(rows)
+      setSelectedId((prev) => {
+        if (orderId) return orderId
+        if (prev && rows.some((r) => r.id === prev)) return prev
+        return rows[0]?.id || null
+      })
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Gagal memuat riwayat pesanan.')
+      setListError(err instanceof ApiError ? err.message : 'Gagal memuat daftar pesanan.')
     } finally {
-      setLoading(false)
+      setLoadingList(false)
     }
-  }, [user, peran, statusFilter])
+  }, [user, roleView, statusFilter, orderId])
 
   useEffect(() => {
     void loadOrders()
   }, [loadOrders])
 
+  const loadActiveDetail = useCallback(async () => {
+    if (!user || !selectedId) {
+      setActiveOrder(null)
+      setMessages([])
+      return
+    }
+    try {
+      const [ordRes, msgRes] = await Promise.allSettled([
+        apiRequest<OrderRecord>(`/orders/${selectedId}`),
+        apiRequest<ChatMessage[]>(`/orders/${selectedId}/messages`),
+      ])
+      if (ordRes.status === 'fulfilled' && ordRes.value.data) {
+        setActiveOrder(ordRes.value.data)
+      }
+      if (msgRes.status === 'fulfilled' && Array.isArray(msgRes.value.data)) {
+        setMessages(msgRes.value.data)
+      }
+    } catch {
+      // Keep prior view on silent refresh error
+    }
+  }, [user, selectedId])
+
+  useEffect(() => {
+    setReceipt(null)
+    void loadActiveDetail()
+  }, [loadActiveDetail])
+
+  // Poll order status & in-app chat every 5 seconds while viewing an active order
+  useEffect(() => {
+    if (!user || !selectedId) return
+    const timer = window.setInterval(() => {
+      void loadActiveDetail()
+    }, 5000)
+    return () => window.clearInterval(timer)
+  }, [user, selectedId, loadActiveDetail])
+
+  const isProviderOnOrder = Boolean(
+    user &&
+      activeOrder &&
+      (activeOrder.penyedia_id === user.id || activeOrder.penyedia?.id === user.id || roleView === 'penyedia'),
+  )
+  const isBuyerOnOrder = Boolean(
+    user &&
+      activeOrder &&
+      (activeOrder.pembeli_id === user.id || activeOrder.pembeli?.id === user.id || !isProviderOnOrder),
+  )
+
+  const orderStatus = (activeOrder?.status || '').toUpperCase()
+
+  async function runAction(fn: () => Promise<void>) {
+    setActionBusy(true)
+    setNotice(null)
+    setWarningMsg(null)
+    try {
+      await fn()
+      await Promise.all([loadActiveDetail(), loadOrders()])
+    } catch (err) {
+      setNotice(err instanceof ApiError ? err.message : 'Tindakan gagal diproses.')
+    } finally {
+      setActionBusy(false)
+    }
+  }
+
+  async function handleAcceptOrder() {
+    if (!activeOrder) return
+    await runAction(async () => {
+      const res = await apiRequest(`/provider/orders/${activeOrder.id}/accept`, { method: 'POST' })
+      setNotice(res.message || 'Pesanan diterima. Menunggu pembayaran dari pembeli.')
+    })
+  }
+
+  async function handleRejectOrder(e: React.FormEvent) {
+    e.preventDefault()
+    if (!activeOrder || rejectReason.trim().length < 10) {
+      setNotice('Alasan penolakan minimal 10 karakter.')
+      return
+    }
+    await runAction(async () => {
+      const res = await apiRequest(`/provider/orders/${activeOrder.id}/reject`, {
+        method: 'POST',
+        body: { alasan: rejectReason.trim() },
+      })
+      setRejectReason('')
+      setShowRejectBox(false)
+      setNotice(res.message || 'Pesanan ditolak dengan alasan tercatat.')
+    })
+  }
+
+  async function handleStartOrder() {
+    if (!activeOrder) return
+    await runAction(async () => {
+      const res = await apiRequest(`/provider/orders/${activeOrder.id}/start`, { method: 'POST' })
+      setNotice(res.message || 'Status pekerjaan diperbarui menjadi sedang dikerjakan.')
+    })
+  }
+
+  async function handleFinishOrder(e: React.FormEvent) {
+    e.preventDefault()
+    if (!activeOrder || !finishPhoto) {
+      setNotice('Unggah foto bukti hasil pekerjaan terlebih dahulu (maks. 5 MB).')
+      return
+    }
+    await runAction(async () => {
+      const fd = new FormData()
+      fd.append('foto', finishPhoto)
+      const res = await apiRequest(`/provider/orders/${activeOrder.id}/finish`, {
+        method: 'POST',
+        body: fd,
+      })
+      setFinishPhoto(null)
+      setNotice(res.message || 'Pekerjaan ditandai selesai. Menunggu konfirmasi pembeli.')
+    })
+  }
+
+  async function handleConfirmOrder() {
+    if (!activeOrder) return
+    await runAction(async () => {
+      const res = await apiRequest(`/orders/${activeOrder.id}/confirm`, { method: 'POST' })
+      setNotice(res.message || 'Pesanan dikonfirmasi selesai dan dana escrow dilepas ke penyedia.')
+    })
+  }
+
+  async function handleCancelOrder(e: React.FormEvent) {
+    e.preventDefault()
+    if (!activeOrder || cancelReason.trim().length < 10) {
+      setNotice('Tuliskan alasan pembatalan minimal 10 karakter.')
+      return
+    }
+    await runAction(async () => {
+      const res = await apiRequest(`/orders/${activeOrder.id}/cancel`, {
+        method: 'POST',
+        body: { alasan: cancelReason.trim() },
+      })
+      setCancelReason('')
+      setShowCancelBox(false)
+      setNotice(res.message || 'Pesanan dibatalkan sesuai ketentuan pembatalan.')
+    })
+  }
+
+  async function handleRequestReschedule(e: React.FormEvent) {
+    e.preventDefault()
+    if (!activeOrder || !rescheduleDate || rescheduleReason.trim().length < 10) {
+      setNotice('Pilih tanggal baru dan isi alasan minimal 10 karakter.')
+      return
+    }
+    await runAction(async () => {
+      const res = await apiRequest(`/orders/${activeOrder.id}/reschedule`, {
+        method: 'POST',
+        body: {
+          jadwal_baru: `${rescheduleDate} ${rescheduleTime}:00`,
+          alasan: rescheduleReason.trim(),
+        },
+      })
+      setRescheduleReason('')
+      setShowRescheduleBox(false)
+      setNotice(res.message || 'Pengajuan perubahan jadwal dikirim ke pihak lain.')
+    })
+  }
+
+  async function handleDecideReschedule(perubahanId: string, decision: 'approve' | 'reject') {
+    if (!activeOrder) return
+    await runAction(async () => {
+      const res = await apiRequest(`/orders/${activeOrder.id}/reschedule/${perubahanId}/${decision}`, {
+        method: 'POST',
+      })
+      setNotice(res.message || 'Keputusan perubahan jadwal dicatat.')
+    })
+  }
+
+  async function handleSendMessage(e: React.FormEvent) {
+    e.preventDefault()
+    if (!activeOrder || (!chatText.trim() && !chatFile)) return
+    setActionBusy(true)
+    setWarningMsg(null)
+    try {
+      const fd = new FormData()
+      if (chatText.trim()) fd.append('isi', chatText.trim())
+      if (chatFile) fd.append('lampiran', chatFile)
+      const res = await apiRequest<{ peringatan?: { bukti?: string } | null }>(
+        `/orders/${activeOrder.id}/messages`,
+        { method: 'POST', body: fd },
+      )
+      setChatText('')
+      setChatFile(null)
+      if (res.data?.peringatan?.bukti) {
+        setWarningMsg(
+          `Peringatan keamanan: ${res.data.peringatan.bukti} Seluruh transaksi wajib melalui payment gateway Beresin.`,
+        )
+      }
+      await loadActiveDetail()
+    } catch (err) {
+      setNotice(err instanceof ApiError ? err.message : 'Gagal mengirim pesan.')
+    } finally {
+      setActionBusy(false)
+    }
+  }
+
+  async function handleReportConversation(e: React.FormEvent) {
+    e.preventDefault()
+    if (!activeOrder || reportDesc.trim().length < 20) {
+      setNotice('Uraian laporan percakapan minimal 20 karakter.')
+      return
+    }
+    await runAction(async () => {
+      const res = await apiRequest(`/orders/${activeOrder.id}/conversation/report`, {
+        method: 'POST',
+        body: { kategori: reportCat, uraian: reportDesc.trim() },
+      })
+      setReportDesc('')
+      setShowReportChat(false)
+      setNotice(res.message || 'Laporan percakapan dikirim ke antrean Admin.')
+    })
+  }
+
+  async function handleSubmitDispute(e: React.FormEvent) {
+    e.preventDefault()
+    if (!activeOrder || disputeChronology.trim().length < 20) {
+      setNotice('Kronologi sengketa minimal 20 karakter.')
+      return
+    }
+    await runAction(async () => {
+      const fd = new FormData()
+      fd.append('alasan_kategori', disputeCategory)
+      fd.append('kronologi', disputeChronology.trim())
+      disputeFiles.slice(0, 10).forEach((f) => fd.append('bukti[]', f))
+      const res = await apiRequest(`/orders/${activeOrder.id}/disputes`, {
+        method: 'POST',
+        body: fd,
+      })
+      setDisputeChronology('')
+      setDisputeFiles([])
+      setShowDisputeBox(false)
+      setNotice(res.message || 'Sengketa diajukan. Dana escrow dibekukan hingga keputusan Admin.')
+    })
+  }
+
+  async function handleUploadEvidence(e: React.FormEvent) {
+    e.preventDefault()
+    if (!activeOrder?.sengketa?.id || !evidenceFile) {
+      setNotice('Pilih file bukti tambahan terlebih dahulu (maks. 10 MB).')
+      return
+    }
+    await runAction(async () => {
+      const fd = new FormData()
+      fd.append('bukti', evidenceFile)
+      if (evidenceNote.trim()) fd.append('keterangan', evidenceNote.trim())
+      const res = await apiRequest(`/disputes/${activeOrder.sengketa!.id}/evidence`, {
+        method: 'POST',
+        body: fd,
+      })
+      setEvidenceFile(null)
+      setEvidenceNote('')
+      setNotice(res.message || 'Bukti tambahan sengketa berhasil diunggah.')
+    })
+  }
+
+  async function handleSubmitReview(e: React.FormEvent) {
+    e.preventDefault()
+    if (!activeOrder) return
+    await runAction(async () => {
+      const fd = new FormData()
+      fd.append('rating', String(reviewRating))
+      if (reviewComment.trim()) fd.append('komentar', reviewComment.trim())
+      reviewTags.forEach((t) => fd.append('tags[]', t))
+      if (reviewPhoto) fd.append('foto', reviewPhoto)
+      const res = await apiRequest(`/orders/${activeOrder.id}/review`, {
+        method: 'POST',
+        body: fd,
+      })
+      setReviewComment('')
+      setReviewPhoto(null)
+      setNotice(res.message || 'Ulasan berhasil dikirim. Terima kasih.')
+    })
+  }
+
+  async function handleReplyReview(e: React.FormEvent) {
+    e.preventDefault()
+    if (!activeOrder?.ulasan?.id || replyText.trim().length < 2) return
+    await runAction(async () => {
+      const res = await apiRequest(`/provider/reviews/${activeOrder.ulasan!.id}/reply`, {
+        method: 'POST',
+        body: { balasan: replyText.trim() },
+      })
+      setReplyText('')
+      setNotice(res.message || 'Balasan ulasan berhasil dikirim.')
+    })
+  }
+
+  async function handleLoadReceipt() {
+    if (!activeOrder) return
+    setActionBusy(true)
+    try {
+      const res = await apiRequest<Record<string, unknown>>(`/orders/${activeOrder.id}/receipt`)
+      setReceipt(res.data || (res as unknown as Record<string, unknown>))
+    } catch (err) {
+      setNotice(err instanceof ApiError ? err.message : 'Bukti transaksi belum tersedia untuk pesanan ini.')
+    } finally {
+      setActionBusy(false)
+    }
+  }
+
+  const canCancel = ['MENUNGGU_KONFIRMASI', 'MENUNGGU_BAYAR', 'DIPROSES'].includes(orderStatus)
+  const canReschedule = ['DIPROSES', 'DIKERJAKAN'].includes(orderStatus)
+  const canOpenDispute = ['DIPROSES', 'DIKERJAKAN', 'SELESAI'].includes(orderStatus) && !activeOrder?.sengketa
+
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-10 space-y-6">
+    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10 space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6">
         <div className="space-y-1">
-          <h1 className="text-2xl font-bold tracking-tight text-ink">Pesanan saya</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-ink">Pesanan dan percakapan</h1>
           <p className="text-sm text-ink-2">
-            Pantau status pesanan, pembayaran escrow, kode titik temu 6 karakter, dan percakapan dalam pesanan.
+            Pantau status pesanan, konfirmasi pengerjaan, chat aman di dalam aplikasi, ubah jadwal, ulasan, serta mediasi sengketa.
           </p>
         </div>
 
         {user && (
           <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-lg border border-line bg-subtle p-1" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={roleView === 'user'}
+                onClick={() => setRoleView('user')}
+                className={`min-h-9 rounded-md px-3 text-xs font-semibold ${
+                  roleView === 'user' ? 'bg-surface text-ink' : 'text-ink-2 hover:text-ink'
+                }`}
+              >
+                Sebagai Pembeli
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={roleView === 'penyedia'}
+                onClick={() => setRoleView('penyedia')}
+                className={`min-h-9 rounded-md px-3 text-xs font-semibold ${
+                  roleView === 'penyedia' ? 'bg-surface text-ink' : 'text-ink-2 hover:text-ink'
+                }`}
+              >
+                Sebagai Penyedia
+              </button>
+            </div>
+
+            <label htmlFor="order-status-filter" className="sr-only">
+              Filter status pesanan
+            </label>
             <select
-              aria-label="Filter peran pesanan"
-              value={peran}
-              onChange={(e) => setPeran(e.target.value as 'user' | 'jasa')}
-              className="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink"
-            >
-              <option value="user">Sebagai Pencari Jasa</option>
-              <option value="jasa">Sebagai Penyedia Jasa</option>
-            </select>
-            <select
-              aria-label="Filter status pesanan"
+              id="order-status-filter"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink"
+              className="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-xs font-semibold text-ink"
             >
               <option value="">Semua status</option>
-              <option value="MENUNGGU_KONFIRMASI">Menunggu Konfirmasi</option>
-              <option value="MENUNGGU_BAYAR">Menunggu Bayar</option>
-              <option value="DIPROSES">Diproses</option>
-              <option value="DIKERJAKAN">Dikerjakan</option>
-              <option value="SELESAI">Selesai</option>
-              <option value="DITUTUP">Ditutup</option>
-              <option value="SENGKETA">Sengketa</option>
-              <option value="DIBATALKAN">Dibatalkan</option>
+              {ORDER_STATUS_FILTERS.filter(Boolean).map((st) => (
+                <option key={st} value={st}>
+                  {st.replaceAll('_', ' ')}
+                </option>
+              ))}
             </select>
           </div>
         )}
@@ -111,359 +539,856 @@ function OrderListView() {
       {!user ? (
         <EmptyState
           title="Masuk untuk melihat pesananmu"
-          description="Riwayat pesanan, pembayaran escrow, dan percakapan dengan penyedia hanya dapat diakses setelah masuk akun."
+          description="Riwayat pesanan, chat dengan penyedia, pembayaran escrow, dan status sengketa tersedia setelah kamu masuk."
           action={
             <Link
               to="/auth"
               className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
             >
-              Masuk atau daftar
+              Masuk atau daftar akun
             </Link>
           }
         />
-      ) : loading ? (
-        <LoadingState label="Memuat daftar pesanan dari GET /orders..." />
-      ) : error ? (
-        <ErrorState message={error} onRetry={() => void loadOrders()} />
-      ) : orders.length === 0 ? (
+      ) : loadingList ? (
+        <LoadingState label="Memuat daftar pesanan dari server..." />
+      ) : listError ? (
+        <ErrorState message={listError} onRetry={() => void loadOrders()} />
+      ) : orders.length === 0 && !activeOrder ? (
         <EmptyState
-          title="Belum ada pesanan"
-          description="Pesanan yang kamu buat dari katalog jasa atau penawaran yang diterima akan muncul di sini."
+          title={roleView === 'penyedia' ? 'Belum ada pesanan masuk' : 'Belum ada pesanan'}
+          description={
+            roleView === 'penyedia'
+              ? 'Pesanan dari mahasiswa yang memilih jasamu akan muncul di sini dan diperbarui otomatis.'
+              : 'Cari jasa di katalog kampus atau buat permintaan jasa untuk memulai transaksi escrow pertama.'
+          }
           action={
             <Link
-              to="/"
+              to={roleView === 'penyedia' ? '/penyedia' : '/'}
               className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
             >
-              Cari jasa di katalog
+              {roleView === 'penyedia' ? 'Kelola etalase jasa' : 'Jelajahi katalog jasa'}
             </Link>
           }
         />
       ) : (
-        <div className="divide-y divide-line rounded-lg border border-line bg-surface">
-          {orders.map((ord) => (
-            <div key={ord.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <StatusTag label={ord.status} tone={orderStatusTone(ord.status)} />
-                  {ord.kode && <span className="font-mono text-xs font-bold text-ink-2">Kode: {ord.kode}</span>}
-                </div>
-                <h2 className="text-base font-bold text-ink">
-                  <Link to={`/pesanan/${ord.id}`} className="hover:text-brand hover:underline">
-                    {ord.jasa?.judul || `Pesanan #${ord.id}`}
-                  </Link>
-                </h2>
-                <p className="text-xs text-ink-2">
-                  Jadwal: {formatDateWib(ord.jadwal_mulai)}
-                  {ord.titik_temu?.nama ? ` · Titik temu: ${ord.titik_temu.nama}` : ''}
-                </p>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="text-base font-bold text-ink">{formatRupiah(ord.total)}</span>
-                <Link
-                  to={`/pesanan/${ord.id}`}
-                  className="inline-flex min-h-10 items-center rounded-lg border border-line-strong bg-canvas px-3.5 text-xs font-semibold text-ink hover:bg-subtle"
-                >
-                  Detail
-                </Link>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
-
-function OrderDetailView({ orderId }: { orderId: string }) {
-  const { user } = useAuth()
-  const [order, setOrder] = useState<OrderRow | null>(null)
-  const [messages, setMessages] = useState<ChatMsg[]>([])
-  const [msgText, setMsgText] = useState('')
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [actionMsg, setActionMsg] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-
-  // Dispute form toggle
-  const [showDispute, setShowDispute] = useState(false)
-  const [disputeCategory, setDisputeCategory] = useState('hasil_tidak_sesuai')
-  const [disputeReason, setDisputeReason] = useState('')
-
-  const loadAll = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const [ordRes, msgRes] = await Promise.all([
-        apiRequest<OrderRow>(`/orders/${orderId}`),
-        apiRequest<ChatMsg[]>(`/orders/${orderId}/messages`).catch(() => ({ data: [] as ChatMsg[] })),
-      ])
-      setOrder(ordRes.data)
-      setMessages(Array.isArray(msgRes.data) ? msgRes.data : [])
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Gagal memuat detail pesanan.')
-    } finally {
-      setLoading(false)
-    }
-  }, [orderId])
-
-  useEffect(() => {
-    void loadAll()
-  }, [loadAll])
-
-  async function sendChat(e: React.FormEvent) {
-    e.preventDefault()
-    if (!msgText.trim()) return
-    setBusy(true)
-    setActionMsg(null)
-    try {
-      const fd = new FormData()
-      fd.append('isi', msgText.trim())
-      await apiRequest(`/orders/${orderId}/messages`, { method: 'POST', body: fd })
-      setMsgText('')
-      await loadAll()
-    } catch (err) {
-      setActionMsg(err instanceof ApiError ? err.message : 'Gagal mengirim pesan.')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function confirmOrder() {
-    setBusy(true)
-    setActionMsg(null)
-    try {
-      await apiRequest(`/orders/${orderId}/confirm`, { method: 'POST' })
-      setActionMsg('Pesanan dikonfirmasi selesai. Dana escrow dilepas ke penyedia.')
-      await loadAll()
-    } catch (err) {
-      setActionMsg(err instanceof ApiError ? err.message : 'Gagal mengonfirmasi selesai.')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function submitDispute(e: React.FormEvent) {
-    e.preventDefault()
-    if (!disputeReason.trim()) return
-    setBusy(true)
-    setActionMsg(null)
-    try {
-      const fd = new FormData()
-      fd.append('alasan_kategori', disputeCategory)
-      fd.append('kronologi', disputeReason.trim())
-      await apiRequest(`/orders/${orderId}/disputes`, { method: 'POST', body: fd })
-      setShowDispute(false)
-      setDisputeReason('')
-      setActionMsg('Sengketa diajukan. Dana escrow dibekukan sampai keputusan Admin.')
-      await loadAll()
-    } catch (err) {
-      setActionMsg(err instanceof ApiError ? err.message : 'Gagal mengajukan sengketa.')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-10 space-y-6">
-      <Link
-        to="/pesanan"
-        className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-ink-2 hover:text-ink"
-      >
-        <ChevronLeftIcon size={18} />
-        Kembali ke daftar pesanan
-      </Link>
-
-      {loading ? (
-        <LoadingState label="Memuat detail pesanan dan percakapan..." />
-      ) : error ? (
-        <ErrorState message={error} onRetry={() => void loadAll()} />
-      ) : order ? (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[360px_1fr]">
-          {/* Left: Status, 6-Char Code & Actions */}
-          <div className="space-y-4">
-            <section className="rounded-lg border border-line bg-surface p-5 space-y-4">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-xs text-ink-2">Pesanan #{order.id}</p>
-                  <h1 className="text-lg font-bold text-ink">{order.jasa?.judul || 'Detail pesanan'}</h1>
-                </div>
-                <StatusTag label={order.status} tone={orderStatusTone(order.status)} />
-              </div>
-
-              <div className="space-y-1.5 border-y border-line py-3 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-ink-2">Total escrow</span>
-                  <span className="font-bold text-ink">{formatRupiah(order.total)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-ink-2">Jadwal</span>
-                  <span className="text-ink">{formatDateWib(order.jadwal_mulai)}</span>
-                </div>
-                {order.titik_temu?.nama && (
-                  <div className="flex justify-between">
-                    <span className="text-ink-2">Titik temu</span>
-                    <span className="text-ink">{order.titik_temu.nama}</span>
-                  </div>
-                )}
-              </div>
-
-              {order.kode && (
-                <div className="rounded-lg bg-ink p-4 text-white space-y-1">
-                  <p className="text-xs text-[#D6D3D1]">Kode titik temu 6 karakter</p>
-                  <p className="font-mono text-2xl font-bold tracking-[0.25em]">{order.kode}</p>
-                  <p className="text-xs text-[#D6D3D1]">
-                    Tunjukkan kode ini kepada penyedia di titik temu untuk memulai pekerjaan.
-                  </p>
-                </div>
-              )}
-
-              {actionMsg && (
-                <p role="status" className="rounded-lg bg-brand-soft px-3 py-2 text-xs font-medium text-brand">
-                  {actionMsg}
-                </p>
-              )}
-
-              <div className="space-y-2">
-                {order.status === 'MENUNGGU_BAYAR' && (
-                  <Link
-                    to={`/pembayaran/${order.id}`}
-                    className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
-                  >
-                    Lanjutkan ke pembayaran
-                  </Link>
-                )}
-                {order.status === 'SELESAI' && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[320px_1fr]">
+          {/* Left rail: Orders list */}
+          <aside aria-label="Daftar pesanan" className="space-y-2">
+            <div className="divide-y divide-line rounded-lg border border-line bg-surface">
+              {orders.map((ord) => {
+                const isSelected = ord.id === selectedId
+                return (
                   <button
+                    key={ord.id}
                     type="button"
-                    disabled={busy}
-                    onClick={() => void confirmOrder()}
-                    className="min-h-11 w-full rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+                    onClick={() => setSelectedId(ord.id)}
+                    className={`w-full p-4 text-left transition-colors ${
+                      isSelected ? 'bg-brand-soft' : 'hover:bg-subtle'
+                    }`}
                   >
-                    Konfirmasi pekerjaan selesai
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setShowDispute((v) => !v)}
-                  className="min-h-11 w-full rounded-lg border border-[#FECDD3] bg-surface px-4 text-sm font-semibold text-err-text hover:bg-err-bg"
-                >
-                  Ajukan sengketa (batas 3x24 jam)
-                </button>
-              </div>
-            </section>
-
-            {showDispute && (
-              <form onSubmit={submitDispute} className="rounded-lg border border-[#FECDD3] bg-surface p-5 space-y-3">
-                <h2 className="text-sm font-bold text-err-text">Formulir pengajuan sengketa</h2>
-                <div>
-                  <label htmlFor="disp-cat" className="mb-1 block text-xs font-semibold text-ink">
-                    Kategori masalah
-                  </label>
-                  <select
-                    id="disp-cat"
-                    value={disputeCategory}
-                    onChange={(e) => setDisputeCategory(e.target.value)}
-                    className="min-h-10 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
-                  >
-                    <option value="hasil_tidak_sesuai">Hasil pekerjaan tidak sesuai</option>
-                    <option value="penyedia_tidak_hadir">Penyedia tidak hadir di titik temu</option>
-                    <option value="terlambat">Keterlambatan di luar kesepakatan</option>
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="disp-reason" className="mb-1 block text-xs font-semibold text-ink">
-                    Kronologi sengketa
-                  </label>
-                  <textarea
-                    id="disp-reason"
-                    rows={3}
-                    required
-                    value={disputeReason}
-                    onChange={(e) => setDisputeReason(e.target.value)}
-                    placeholder="Jelaskan kronologi agar Admin dapat meninjau bukti dan memutuskan refund"
-                    className="w-full rounded-lg border border-line-strong bg-canvas p-3 text-sm"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="min-h-11 w-full rounded-lg bg-err-text px-4 text-sm font-semibold text-white disabled:opacity-50"
-                >
-                  Kirim sengketa dan bekukan escrow
-                </button>
-              </form>
-            )}
-          </div>
-
-          {/* Right: In-Order Chat with Anti-Bypass Warning */}
-          <section className="flex flex-col rounded-lg border border-line bg-surface">
-            <div className="border-b border-line px-5 py-4 space-y-2">
-              <h2 className="text-base font-bold text-ink">Percakapan pesanan</h2>
-              <div className="flex items-start gap-2 rounded-lg bg-err-bg px-3 py-2 text-xs text-err-text">
-                <AlertIcon size={15} className="mt-0.5" />
-                <span>
-                  Dilarang mengirim nomor rekening, nomor telepon, atau mengajak pembayaran di luar Beresin. Transaksi luar platform tidak dilindungi escrow.
-                </span>
-              </div>
-            </div>
-
-            <div className="flex-1 space-y-3 p-5 min-h-[280px]">
-              {messages.length === 0 ? (
-                <p className="text-sm text-ink-2">
-                  Belum ada pesan dalam pesanan ini. Gunakan kolom di bawah untuk koordinasi titik temu dan progres.
-                </p>
-              ) : (
-                messages.map((m) => {
-                  const isMine = user && m.pengirim_id === user.id
-                  return (
-                    <div
-                      key={m.id}
-                      className={`max-w-lg rounded-lg px-4 py-3 text-sm ${
-                        isMine ? 'ml-auto bg-brand-soft text-ink' : 'border border-line bg-canvas text-ink'
-                      }`}
-                    >
-                      <div className="mb-1 flex items-center justify-between gap-4 text-xs text-ink-2">
-                        <span className="font-semibold text-ink">{m.pengirim?.nama || (isMine ? 'Kamu' : 'Lawan transaksi')}</span>
-                        <span>{formatDateWib(m.created_at)}</span>
-                      </div>
-                      <p className="whitespace-pre-line">{m.isi}</p>
-                      {m.ditandai_pelanggaran && (
-                        <p className="mt-1.5 text-xs font-semibold text-err-text">
-                          Peringatan: pesan ini terdeteksi mengandung pola transaksi luar platform.
-                        </p>
-                      )}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-xs text-ink-2">#{ord.nomor || ord.id.slice(0, 8)}</span>
+                      <StatusTag label={ord.status || 'MENUNGGU'} tone={orderStatusTone(ord.status)} />
                     </div>
-                  )
-                })
-              )}
+                    <p className="mt-1.5 text-sm font-bold text-ink line-clamp-1">
+                      {ord.jasa?.judul || 'Pesanan jasa'}
+                    </p>
+                    <p className="mt-1 text-xs text-ink-2">
+                      {formatRupiah(ord.total_bayar ?? ord.harga_jasa)} · {formatDateWib(ord.jadwal_mulai)}
+                    </p>
+                  </button>
+                )
+              })}
             </div>
+          </aside>
 
-            <form onSubmit={sendChat} className="border-t border-line p-4">
-              <label htmlFor="order-chat-input" className="sr-only">
-                Tulis pesan pesanan
-              </label>
-              <div className="flex gap-2">
-                <input
-                  id="order-chat-input"
-                  type="text"
-                  value={msgText}
-                  onChange={(e) => setMsgText(e.target.value)}
-                  placeholder="Tulis pesan terkait pesanan ini..."
-                  className="min-h-11 flex-1 rounded-lg border border-line-strong bg-canvas px-3.5 text-sm text-ink"
-                />
-                <button
-                  type="submit"
-                  disabled={busy || !msgText.trim()}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
-                >
-                  <SendIcon size={16} />
-                  Kirim
-                </button>
+          {/* Right column: Active Order Detail, Actions, Chat, Reschedule, Review, Dispute */}
+          <section aria-label="Detail pesanan" className="space-y-5">
+            {notice && (
+              <div role="status" className="rounded-lg bg-brand-soft px-4 py-3 text-sm font-medium text-brand">
+                {notice}
               </div>
-            </form>
+            )}
+            {warningMsg && (
+              <div role="alert" className="rounded-lg bg-wait-bg px-4 py-3 text-sm font-medium text-wait-text">
+                {warningMsg}
+              </div>
+            )}
+
+            {!activeOrder ? (
+              <EmptyState
+                title="Pilih pesanan di sebelah kiri"
+                description="Detail transaksi, tindakan penyedia atau pembeli, serta ruang percakapan akan tampil di sini."
+              />
+            ) : (
+              <>
+                {/* Order Summary Card */}
+                <div className="rounded-lg border border-line bg-surface p-5 sm:p-6 space-y-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-xs text-ink-2">
+                          #{activeOrder.nomor || activeOrder.id}
+                        </span>
+                        <StatusTag
+                          label={activeOrder.status || 'MENUNGGU'}
+                          tone={orderStatusTone(activeOrder.status)}
+                          showLiveDot={['DIPROSES', 'DIKERJAKAN'].includes(orderStatus)}
+                        />
+                      </div>
+                      <h2 className="text-lg font-bold text-ink">
+                        {activeOrder.jasa?.judul || 'Detail pesanan jasa'}
+                      </h2>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void loadActiveDetail()}
+                        className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-xs font-semibold text-ink hover:bg-subtle"
+                      >
+                        <RefreshIcon size={14} />
+                        Segarkan
+                      </button>
+                      <button
+                        type="button"
+                        disabled={actionBusy}
+                        onClick={() => void handleLoadReceipt()}
+                        className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-xs font-semibold text-ink hover:bg-subtle"
+                      >
+                        <FileIcon size={14} />
+                        Bukti transaksi
+                      </button>
+                    </div>
+                  </div>
+
+                  <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+                    <div>
+                      <dt className="text-xs text-ink-2">Jadwal pengerjaan</dt>
+                      <dd className="font-semibold text-ink">{formatDateWib(activeOrder.jadwal_mulai)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-ink-2">Total pembayaran escrow</dt>
+                      <dd className="font-bold text-brand">
+                        {formatRupiah(activeOrder.total_bayar ?? activeOrder.harga_jasa)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-ink-2">Titik temu resmi</dt>
+                      <dd className="font-medium text-ink">
+                        {activeOrder.titik_temu?.nama || activeOrder.alamat || '-'}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-ink-2">
+                        {isProviderOnOrder ? 'Pembeli' : 'Penyedia jasa'}
+                      </dt>
+                      <dd className="font-medium text-ink">
+                        {isProviderOnOrder
+                          ? activeOrder.pembeli?.nama || 'Pembeli'
+                          : activeOrder.penyedia?.nama_tampilan || activeOrder.penyedia?.nama || 'Penyedia'}
+                      </dd>
+                    </div>
+                  </dl>
+
+                  {activeOrder.kode_pertemuan && (
+                    <div className="rounded-lg border border-line bg-subtle px-4 py-3 flex items-center justify-between">
+                      <span className="text-xs font-semibold text-ink-2">Kode pertemuan 6 karakter</span>
+                      <span className="font-mono text-base font-bold tracking-widest text-ink">
+                        {activeOrder.kode_pertemuan}
+                      </span>
+                    </div>
+                  )}
+
+                  {activeOrder.catatan && (
+                    <p className="rounded-lg bg-canvas p-3 text-xs text-ink-2 border border-line">
+                      Catatan pesanan: {activeOrder.catatan}
+                    </p>
+                  )}
+
+                  {/* Receipt Preview */}
+                  {receipt && (
+                    <div className="rounded-lg border border-brand bg-brand-soft p-4 space-y-2 text-xs text-ink">
+                      <div className="flex items-center justify-between">
+                        <p className="font-bold text-brand">Ringkasan bukti transaksi</p>
+                        <button
+                          type="button"
+                          onClick={() => setReceipt(null)}
+                          className="font-semibold text-brand hover:underline"
+                        >
+                          Tutup
+                        </button>
+                      </div>
+                      <pre className="overflow-x-auto whitespace-pre-wrap font-mono text-[11px] text-ink">
+                        {JSON.stringify(receipt, null, 2)}
+                      </pre>
+                    </div>
+                  )}
+
+                  {/* Role-based primary lifecycle actions */}
+                  <div className="flex flex-wrap gap-2.5 border-t border-line pt-4">
+                    {isBuyerOnOrder && orderStatus === 'MENUNGGU_BAYAR' && (
+                      <Link
+                        to={`/pembayaran/${activeOrder.id}`}
+                        className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
+                      >
+                        Bayar via payment gateway
+                      </Link>
+                    )}
+
+                    {isBuyerOnOrder && orderStatus === 'SELESAI' && (
+                      <button
+                        type="button"
+                        disabled={actionBusy}
+                        onClick={() => void handleConfirmOrder()}
+                        className="min-h-11 rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+                      >
+                        Konfirmasi selesai & lepas dana
+                      </button>
+                    )}
+
+                    {isProviderOnOrder && orderStatus === 'MENUNGGU_KONFIRMASI' && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={actionBusy}
+                          onClick={() => void handleAcceptOrder()}
+                          className="min-h-11 rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+                        >
+                          Terima pesanan
+                        </button>
+                        <button
+                          type="button"
+                          disabled={actionBusy}
+                          onClick={() => setShowRejectBox((v) => !v)}
+                          className="min-h-11 rounded-lg border border-[#FECDD3] px-4 text-sm font-semibold text-err-text hover:bg-err-bg"
+                        >
+                          Tolak pesanan
+                        </button>
+                      </>
+                    )}
+
+                    {isProviderOnOrder && orderStatus === 'DIPROSES' && (
+                      <button
+                        type="button"
+                        disabled={actionBusy}
+                        onClick={() => void handleStartOrder()}
+                        className="min-h-11 rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+                      >
+                        Mulai kerjakan sekarang
+                      </button>
+                    )}
+
+                    {canReschedule && (
+                      <button
+                        type="button"
+                        onClick={() => setShowRescheduleBox((v) => !v)}
+                        className="min-h-11 rounded-lg border border-line-strong bg-surface px-4 text-xs font-semibold text-ink hover:bg-subtle"
+                      >
+                        Ajukan ubah jadwal
+                      </button>
+                    )}
+
+                    {canCancel && (
+                      <button
+                        type="button"
+                        onClick={() => setShowCancelBox((v) => !v)}
+                        className="min-h-11 rounded-lg border border-[#FECDD3] px-4 text-xs font-semibold text-err-text hover:bg-err-bg"
+                      >
+                        Batalkan pesanan
+                      </button>
+                    )}
+
+                    {canOpenDispute && (
+                      <button
+                        type="button"
+                        onClick={() => setShowDisputeBox((v) => !v)}
+                        className="min-h-11 rounded-lg border border-line-strong bg-surface px-4 text-xs font-semibold text-ink hover:bg-subtle"
+                      >
+                        Ajukan sengketa
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Provider Reject Order Form */}
+                  {showRejectBox && isProviderOnOrder && (
+                    <form onSubmit={handleRejectOrder} className="rounded-lg border border-line bg-canvas p-4 space-y-3">
+                      <label htmlFor="ord-reject-reason" className="block text-xs font-semibold text-ink">
+                        Alasan penolakan pesanan (min. 10 karakter)
+                      </label>
+                      <textarea
+                        id="ord-reject-reason"
+                        rows={2}
+                        required
+                        minLength={10}
+                        value={rejectReason}
+                        onChange={(e) => setRejectReason(e.target.value)}
+                        placeholder="Contoh: Jadwal bentrok dengan kelas praktikum"
+                        className="w-full rounded-lg border border-line-strong bg-surface p-2.5 text-sm"
+                      />
+                      <button
+                        type="submit"
+                        disabled={actionBusy}
+                        className="min-h-10 rounded-lg bg-err-text px-4 text-xs font-semibold text-white disabled:opacity-50"
+                      >
+                        Kirim penolakan
+                      </button>
+                    </form>
+                  )}
+
+                  {/* Provider Finish Order + Mandatory Proof Photo */}
+                  {isProviderOnOrder && orderStatus === 'DIKERJAKAN' && (
+                    <form onSubmit={handleFinishOrder} className="rounded-lg border border-brand bg-brand-soft p-4 space-y-3">
+                      <p className="text-xs font-bold text-brand">Tandai pekerjaan selesai</p>
+                      <div>
+                        <label htmlFor="ord-finish-photo" className="mb-1 block text-xs font-semibold text-ink">
+                          Unggah foto bukti hasil pekerjaan (wajib, maks. 5 MB)
+                        </label>
+                        <input
+                          id="ord-finish-photo"
+                          type="file"
+                          accept="image/*"
+                          required
+                          onChange={(e) => setFinishPhoto(e.target.files?.[0] || null)}
+                          className="block w-full rounded-lg border border-line-strong bg-surface p-2 text-xs"
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={actionBusy || !finishPhoto}
+                        className="min-h-10 rounded-lg bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+                      >
+                        {actionBusy ? 'Mengunggah bukti...' : 'Kirim bukti & tandai selesai'}
+                      </button>
+                    </form>
+                  )}
+
+                  {/* Cancel Order Form */}
+                  {showCancelBox && canCancel && (
+                    <form onSubmit={handleCancelOrder} className="rounded-lg border border-[#FECDD3] bg-canvas p-4 space-y-3">
+                      <p className="text-xs text-ink-2">
+                        Ketentuan pembatalan: pembatalan lebih dari 24 jam sebelum jadwal mendapat pengembalian dana 100%, kurang dari 24 jam mendapat pengembalian 50%.
+                      </p>
+                      <div>
+                        <label htmlFor="ord-cancel-reason" className="mb-1 block text-xs font-semibold text-ink">
+                          Alasan pembatalan (min. 10 karakter)
+                        </label>
+                        <textarea
+                          id="ord-cancel-reason"
+                          rows={2}
+                          required
+                          minLength={10}
+                          value={cancelReason}
+                          onChange={(e) => setCancelReason(e.target.value)}
+                          className="w-full rounded-lg border border-line-strong bg-surface p-2.5 text-sm"
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={actionBusy}
+                        className="min-h-10 rounded-lg bg-err-text px-4 text-xs font-semibold text-white disabled:opacity-50"
+                      >
+                        Konfirmasi pembatalan
+                      </button>
+                    </form>
+                  )}
+
+                  {/* Reschedule Form */}
+                  {showRescheduleBox && canReschedule && (
+                    <form onSubmit={handleRequestReschedule} className="rounded-lg border border-line bg-canvas p-4 space-y-3">
+                      <p className="text-xs font-bold text-ink">Ajukan perubahan jadwal</p>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label htmlFor="rs-date" className="mb-1 block text-xs font-semibold text-ink">
+                            Tanggal baru
+                          </label>
+                          <input
+                            id="rs-date"
+                            type="date"
+                            required
+                            value={rescheduleDate}
+                            onChange={(e) => setRescheduleDate(e.target.value)}
+                            className="min-h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="rs-time" className="mb-1 block text-xs font-semibold text-ink">
+                            Jam baru (WIB)
+                          </label>
+                          <input
+                            id="rs-time"
+                            type="time"
+                            required
+                            value={rescheduleTime}
+                            onChange={(e) => setRescheduleTime(e.target.value)}
+                            className="min-h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm"
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <label htmlFor="rs-reason" className="mb-1 block text-xs font-semibold text-ink">
+                          Alasan perubahan jadwal (min. 10 karakter)
+                        </label>
+                        <textarea
+                          id="rs-reason"
+                          rows={2}
+                          required
+                          minLength={10}
+                          value={rescheduleReason}
+                          onChange={(e) => setRescheduleReason(e.target.value)}
+                          className="w-full rounded-lg border border-line-strong bg-surface p-2.5 text-sm"
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={actionBusy}
+                        className="min-h-10 rounded-lg bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+                      >
+                        Kirim pengajuan jadwal baru
+                      </button>
+                    </form>
+                  )}
+
+                  {/* Pending Reschedule Requests */}
+                  {activeOrder.perubahan_jadwals && activeOrder.perubahan_jadwals.length > 0 && (
+                    <div className="space-y-2 border-t border-line pt-4">
+                      <p className="text-xs font-bold text-ink">Riwayat pengajuan ubah jadwal</p>
+                      {activeOrder.perubahan_jadwals.map((rs) => (
+                        <div
+                          key={rs.id}
+                          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-canvas p-3 text-xs"
+                        >
+                          <div className="space-y-0.5">
+                            <p className="font-semibold text-ink">Usulan: {formatDateWib(rs.jadwal_baru)}</p>
+                            {rs.alasan && <p className="text-ink-2">{rs.alasan}</p>}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <StatusTag label={rs.status || 'MENUNGGU'} tone={orderStatusTone(rs.status)} />
+                            {(rs.status || '').toUpperCase() === 'MENUNGGU' && rs.pengaju_id !== user.id && (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={actionBusy}
+                                  onClick={() => void handleDecideReschedule(rs.id, 'approve')}
+                                  className="min-h-9 rounded-md bg-brand px-3 font-semibold text-white"
+                                >
+                                  Setujui
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={actionBusy}
+                                  onClick={() => void handleDecideReschedule(rs.id, 'reject')}
+                                  className="min-h-9 rounded-md border border-[#FECDD3] px-3 font-semibold text-err-text"
+                                >
+                                  Tolak
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Dispute Submission Form */}
+                  {showDisputeBox && canOpenDispute && (
+                    <form onSubmit={handleSubmitDispute} className="rounded-lg border border-[#FECDD3] bg-canvas p-4 space-y-3">
+                      <p className="text-xs font-bold text-err-text">
+                        Ajukan sengketa (dana escrow dibekukan hingga keputusan Admin)
+                      </p>
+                      <div>
+                        <label htmlFor="disp-cat" className="mb-1 block text-xs font-semibold text-ink">
+                          Kategori masalah
+                        </label>
+                        <select
+                          id="disp-cat"
+                          value={disputeCategory}
+                          onChange={(e) => setDisputeCategory(e.target.value)}
+                          className="min-h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm"
+                        >
+                          {DISPUTE_REASONS.map((r) => (
+                            <option key={r.value} value={r.value}>
+                              {r.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label htmlFor="disp-kron" className="mb-1 block text-xs font-semibold text-ink">
+                          Kronologi lengkap (min. 20 karakter)
+                        </label>
+                        <textarea
+                          id="disp-kron"
+                          rows={3}
+                          required
+                          minLength={20}
+                          value={disputeChronology}
+                          onChange={(e) => setDisputeChronology(e.target.value)}
+                          placeholder="Jelaskan kronologi kejadian dan bukti pendukung yang kamu miliki"
+                          className="w-full rounded-lg border border-line-strong bg-surface p-2.5 text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="disp-files" className="mb-1 block text-xs font-semibold text-ink">
+                          Lampiran bukti (opsional, maks. 10 file, 10 MB/file)
+                        </label>
+                        <input
+                          id="disp-files"
+                          type="file"
+                          multiple
+                          onChange={(e) => setDisputeFiles(Array.from(e.target.files || []))}
+                          className="block w-full rounded-lg border border-line-strong bg-surface p-2 text-xs"
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={actionBusy}
+                        className="min-h-10 rounded-lg bg-err-text px-4 text-xs font-semibold text-white disabled:opacity-50"
+                      >
+                        Kirim pengajuan sengketa
+                      </button>
+                    </form>
+                  )}
+
+                  {/* Active Dispute Evidence Upload */}
+                  {activeOrder.sengketa && (
+                    <form onSubmit={handleUploadEvidence} className="rounded-lg border border-[#FECDD3] bg-err-bg/40 p-4 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-bold text-err-text">
+                          Sengketa aktif #{activeOrder.sengketa.id}
+                        </p>
+                        <StatusTag
+                          label={activeOrder.sengketa.status || 'DIAJUKAN'}
+                          tone={orderStatusTone(activeOrder.sengketa.status)}
+                        />
+                      </div>
+                      {activeOrder.sengketa.kronologi && (
+                        <p className="text-xs text-ink-2">{activeOrder.sengketa.kronologi}</p>
+                      )}
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <div>
+                          <label htmlFor="ev-file" className="mb-1 block text-xs font-semibold text-ink">
+                            Unggah bukti tambahan (maks. 10 MB)
+                          </label>
+                          <input
+                            id="ev-file"
+                            type="file"
+                            required
+                            onChange={(e) => setEvidenceFile(e.target.files?.[0] || null)}
+                            className="block w-full rounded-lg border border-line-strong bg-surface p-2 text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="ev-note" className="mb-1 block text-xs font-semibold text-ink">
+                            Keterangan bukti (opsional)
+                          </label>
+                          <input
+                            id="ev-note"
+                            type="text"
+                            value={evidenceNote}
+                            onChange={(e) => setEvidenceNote(e.target.value)}
+                            placeholder="Contoh: Tangkapan layar hasil revisi"
+                            className="min-h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-xs"
+                          />
+                        </div>
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={actionBusy || !evidenceFile}
+                        className="min-h-10 rounded-lg bg-ink px-4 text-xs font-semibold text-white disabled:opacity-50"
+                      >
+                        Tambahkan bukti sengketa
+                      </button>
+                    </form>
+                  )}
+                </div>
+
+                {/* Review Section (when DITUTUP) */}
+                {orderStatus === 'DITUTUP' && (
+                  <section className="rounded-lg border border-line bg-surface p-5 space-y-4">
+                    <h3 className="text-base font-bold text-ink">Ulasan transaksi</h3>
+                    {activeOrder.ulasan ? (
+                      <div className="space-y-3">
+                        <div className="rounded-lg bg-canvas p-4 border border-line space-y-1.5">
+                          <p className="text-sm font-bold text-ink">Rating {activeOrder.ulasan.rating} / 5</p>
+                          {activeOrder.ulasan.tags && activeOrder.ulasan.tags.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {activeOrder.ulasan.tags.map((t) => (
+                                <StatusTag key={t} label={t} tone="ok" />
+                              ))}
+                            </div>
+                          )}
+                          {activeOrder.ulasan.komentar && (
+                            <p className="text-sm text-ink-2">{activeOrder.ulasan.komentar}</p>
+                          )}
+                          {activeOrder.ulasan.balasan && (
+                            <p className="border-l-2 border-brand pl-3 text-xs text-ink-2">
+                              Balasan penyedia: {activeOrder.ulasan.balasan}
+                            </p>
+                          )}
+                        </div>
+
+                        {isProviderOnOrder && !activeOrder.ulasan.balasan && (
+                          <form onSubmit={handleReplyReview} className="space-y-2">
+                            <label htmlFor="rev-reply" className="block text-xs font-semibold text-ink">
+                              Balas ulasan pembeli (1 kali balasan)
+                            </label>
+                            <textarea
+                              id="rev-reply"
+                              rows={2}
+                              required
+                              minLength={2}
+                              value={replyText}
+                              onChange={(e) => setReplyText(e.target.value)}
+                              placeholder="Tulis ucapan terima kasih atau klarifikasi secara sopan"
+                              className="w-full rounded-lg border border-line-strong bg-canvas p-2.5 text-sm"
+                            />
+                            <button
+                              type="submit"
+                              disabled={actionBusy}
+                              className="min-h-10 rounded-lg bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+                            >
+                              Kirim balasan ulasan
+                            </button>
+                          </form>
+                        )}
+                      </div>
+                    ) : isBuyerOnOrder ? (
+                      <form onSubmit={handleSubmitReview} className="space-y-4">
+                        <div>
+                          <span className="mb-1.5 block text-xs font-semibold text-ink">Pilih rating (1 sampai 5)</span>
+                          <div className="flex flex-wrap gap-2">
+                            {[1, 2, 3, 4, 5].map((star) => (
+                              <button
+                                key={star}
+                                type="button"
+                                onClick={() => setReviewRating(star)}
+                                className={`min-h-10 min-w-11 rounded-lg border px-3 text-sm font-bold ${
+                                  reviewRating === star
+                                    ? 'border-brand bg-brand text-white'
+                                    : 'border-line-strong bg-canvas text-ink'
+                                }`}
+                              >
+                                {star}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div>
+                          <span className="mb-1.5 block text-xs font-semibold text-ink">Label penilaian cepat</span>
+                          <div className="flex flex-wrap gap-2">
+                            {REVIEW_TAGS.map((tag) => {
+                              const active = reviewTags.includes(tag)
+                              return (
+                                <button
+                                  key={tag}
+                                  type="button"
+                                  onClick={() =>
+                                    setReviewTags((prev) =>
+                                      active ? prev.filter((x) => x !== tag) : [...prev, tag].slice(0, 5),
+                                    )
+                                  }
+                                  className={`min-h-9 rounded-lg border px-3 text-xs font-semibold ${
+                                    active
+                                      ? 'border-brand bg-brand-soft text-brand'
+                                      : 'border-line bg-canvas text-ink-2'
+                                  }`}
+                                >
+                                  {tag}
+                                </button>
+                              )
+                            })}
+                          </div>
+                        </div>
+
+                        <div>
+                          <label htmlFor="rev-comment" className="mb-1 block text-xs font-semibold text-ink">
+                            Ulasan tertulis (opsional)
+                          </label>
+                          <textarea
+                            id="rev-comment"
+                            rows={3}
+                            value={reviewComment}
+                            onChange={(e) => setReviewComment(e.target.value)}
+                            placeholder="Ceritakan pengalamanmu bekerja sama dengan penyedia"
+                            className="w-full rounded-lg border border-line-strong bg-canvas p-3 text-sm"
+                          />
+                        </div>
+
+                        <div>
+                          <label htmlFor="rev-photo" className="mb-1 block text-xs font-semibold text-ink">
+                            Foto hasil (opsional, maks. 5 MB)
+                          </label>
+                          <input
+                            id="rev-photo"
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) => setReviewPhoto(e.target.files?.[0] || null)}
+                            className="block w-full rounded-lg border border-line-strong bg-canvas p-2 text-xs"
+                          />
+                        </div>
+
+                        <button
+                          type="submit"
+                          disabled={actionBusy}
+                          className="min-h-11 rounded-lg bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+                        >
+                          {actionBusy ? 'Mengirim ulasan...' : 'Kirim ulasan'}
+                        </button>
+                      </form>
+                    ) : (
+                      <p className="text-sm text-ink-2">Menunggu ulasan dari pembeli.</p>
+                    )}
+                  </section>
+                )}
+
+                {/* In-app Chat Panel */}
+                <section className="rounded-lg border border-line bg-surface p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+                    <div>
+                      <h3 className="text-base font-bold text-ink">Percakapan pesanan</h3>
+                      <p className="text-xs text-ink-2">
+                        Diperbarui otomatis setiap 5 detik. Hindari berbagi nomor rekening atau ajakan bayar di luar platform.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowReportChat((v) => !v)}
+                      className="min-h-9 rounded-lg border border-line-strong px-3 text-xs font-semibold text-ink-2 hover:text-err-text"
+                    >
+                      Laporkan percakapan
+                    </button>
+                  </div>
+
+                  {showReportChat && (
+                    <form onSubmit={handleReportConversation} className="rounded-lg border border-line bg-canvas p-4 space-y-3">
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                          <label htmlFor="rep-cat" className="mb-1 block text-xs font-semibold text-ink">
+                            Kategori laporan
+                          </label>
+                          <select
+                            id="rep-cat"
+                            value={reportCat}
+                            onChange={(e) => setReportCat(e.target.value)}
+                            className="min-h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-xs"
+                          >
+                            <option value="transaksi_luar_platform">Ajakan transaksi di luar platform</option>
+                            <option value="pelecehan">Bahasa kasar atau pelecehan</option>
+                            <option value="penipuan">Indikasi penipuan</option>
+                            <option value="lainnya">Pelanggaran lainnya</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label htmlFor="rep-desc" className="mb-1 block text-xs font-semibold text-ink">
+                            Uraian (min. 20 karakter)
+                          </label>
+                          <input
+                            id="rep-desc"
+                            type="text"
+                            required
+                            minLength={20}
+                            value={reportDesc}
+                            onChange={(e) => setReportDesc(e.target.value)}
+                            placeholder="Jelaskan kronologi pelanggaran di percakapan"
+                            className="min-h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-xs"
+                          />
+                        </div>
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={actionBusy}
+                        className="min-h-9 rounded-lg bg-err-text px-4 text-xs font-semibold text-white"
+                      >
+                        Kirim laporan ke Admin
+                      </button>
+                    </form>
+                  )}
+
+                  <div className="max-h-80 overflow-y-auto space-y-3 rounded-lg bg-canvas p-4 border border-line">
+                    {messages.length === 0 ? (
+                      <p className="text-xs text-ink-2">
+                        Belum ada pesan. Mulai percakapan untuk koordinasi lokasi titik temu dan detail pengerjaan.
+                      </p>
+                    ) : (
+                      messages.map((m) => {
+                        const mine = m.pengirim_id === user.id || m.pengirim?.id === user.id
+                        return (
+                          <div
+                            key={String(m.id)}
+                            className={`max-w-[85%] rounded-lg px-3.5 py-2.5 text-sm space-y-1.5 ${
+                              mine
+                                ? 'ml-auto bg-ink text-white'
+                                : 'mr-auto border border-line bg-surface text-ink'
+                            }`}
+                          >
+                            <p className={`text-[11px] font-semibold ${mine ? 'text-[#D6D3D1]' : 'text-ink-2'}`}>
+                              {m.pengirim?.nama || (mine ? 'Kamu' : 'Pihak terkait')} · {formatDateWib(m.created_at)}
+                            </p>
+                            {m.isi && <p className="whitespace-pre-line">{m.isi}</p>}
+                            {m.lampiran_url && (
+                              <a
+                                href={m.lampiran_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className={`inline-flex items-center gap-1.5 text-xs font-semibold underline ${
+                                  mine ? 'text-mint' : 'text-brand'
+                                }`}
+                              >
+                                <FileIcon size={14} />
+                                Lihat lampiran
+                              </a>
+                            )}
+                          </div>
+                        )
+                      })
+                    )}
+                  </div>
+
+                  <form onSubmit={handleSendMessage} className="space-y-2.5">
+                    <div className="flex items-start gap-2 rounded-lg bg-brand-soft px-3 py-2 text-xs text-brand">
+                      <ShieldCheckIcon size={15} className="mt-0.5" />
+                      <span>Percakapan disimpan sebagai bukti mediasi jika terjadi sengketa.</span>
+                    </div>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <label htmlFor="chat-input" className="sr-only">
+                        Tulis pesan
+                      </label>
+                      <input
+                        id="chat-input"
+                        type="text"
+                        value={chatText}
+                        onChange={(e) => setChatText(e.target.value)}
+                        placeholder="Tulis pesan untuk koordinasi pesanan..."
+                        className="min-h-11 flex-1 rounded-lg border border-line-strong bg-canvas px-3.5 text-sm text-ink"
+                      />
+                      <button
+                        type="submit"
+                        disabled={actionBusy || (!chatText.trim() && !chatFile)}
+                        className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+                      >
+                        <SendIcon size={16} />
+                        Kirim
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label htmlFor="chat-file" className="text-xs font-medium text-ink-2">
+                        Lampiran opsional (gambar/PDF, maks. 5 MB):
+                      </label>
+                      <input
+                        id="chat-file"
+                        type="file"
+                        onChange={(e) => setChatFile(e.target.files?.[0] || null)}
+                        className="text-xs text-ink-2"
+                      />
+                    </div>
+                  </form>
+                </section>
+              </>
+            )}
           </section>
         </div>
-      ) : null}
+      )}
     </div>
   )
 }

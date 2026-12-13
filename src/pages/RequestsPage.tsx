@@ -51,6 +51,8 @@ export function RequestsPage() {
   const [anggaran, setAnggaran] = useState('')
   const [tenggat, setTenggat] = useState('')
   const [titikTemuId, setTitikTemuId] = useState('')
+  const [fotoFiles, setFotoFiles] = useState<File[]>([])
+  const [acceptSchedule, setAcceptSchedule] = useState<Record<string, string>>({})
   const [submitting, setSubmitting] = useState(false)
   const [formMsg, setFormMsg] = useState<string | null>(null)
 
@@ -95,11 +97,13 @@ export function RequestsPage() {
       fd.append('tenggat', `${tenggat} 23:59:00`)
       if (anggaran) fd.append('anggaran', anggaran)
       if (titikTemuId) fd.append('titik_temu_id', titikTemuId)
+      fotoFiles.slice(0, 5).forEach((f) => fd.append('foto[]', f))
 
       await apiRequest('/requests', { method: 'POST', body: fd })
       setJudul('')
       setDeskripsi('')
       setAnggaran('')
+      setFotoFiles([])
       setShowCreate(false)
       setFormMsg('Permintaan jasa berhasil dipublikasikan ke penyedia terverifikasi.')
       await loadData()
@@ -111,17 +115,40 @@ export function RequestsPage() {
   }
 
   async function acceptOffer(reqId: string, offerId: string) {
+    const rawSchedule = acceptSchedule[offerId]
+    if (!rawSchedule) {
+      setFormMsg('Pilih tanggal dan jam mulai pengerjaan sebelum menerima penawaran.')
+      return
+    }
     setFormMsg(null)
     try {
+      const normalized = rawSchedule.includes('T') ? `${rawSchedule.replace('T', ' ')}:00` : rawSchedule
       const res = await apiRequest<{ pesanan?: { id?: string }; id?: string }>(
         `/requests/${reqId}/offers/${offerId}/accept`,
-        { method: 'POST' },
+        {
+          method: 'POST',
+          body: { jadwal_mulai: normalized },
+        },
       )
       const orderId = res.data?.pesanan?.id || res.data?.id
       if (orderId) navigate(`/pesanan/${orderId}`)
       else await loadData()
     } catch (err) {
       setFormMsg(err instanceof ApiError ? err.message : 'Gagal menerima penawaran.')
+    }
+  }
+
+  async function closeRequest(reqId: string) {
+    setFormMsg(null)
+    try {
+      const res = await apiRequest(`/requests/${reqId}/close`, {
+        method: 'POST',
+        body: { alasan: 'Permintaan ditutup oleh pembuat.' },
+      })
+      setFormMsg(res.message || 'Permintaan jasa ditutup.')
+      await loadData()
+    } catch (err) {
+      setFormMsg(err instanceof ApiError ? err.message : 'Gagal menutup permintaan.')
     }
   }
 
@@ -250,10 +277,25 @@ export function RequestsPage() {
                 id="req-desc"
                 rows={3}
                 required
+                minLength={20}
                 value={deskripsi}
                 onChange={(e) => setDeskripsi(e.target.value)}
-                placeholder="Jelaskan ruang lingkup, durasi, dan hasil yang diinginkan"
+                placeholder="Jelaskan ruang lingkup, durasi, dan hasil yang diinginkan (minimal 20 karakter)"
                 className="w-full rounded-lg border border-line-strong bg-canvas p-3 text-sm"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label htmlFor="req-photos" className="mb-1.5 block text-sm font-semibold text-ink">
+                Foto pendukung (opsional, maks. 5 foto, 5 MB/foto)
+              </label>
+              <input
+                id="req-photos"
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={(e) => setFotoFiles(Array.from(e.target.files || []).slice(0, 5))}
+                className="block w-full rounded-lg border border-line-strong bg-canvas p-2.5 text-sm"
               />
             </div>
           </div>
@@ -282,7 +324,7 @@ export function RequestsPage() {
           }
         />
       ) : loading ? (
-        <LoadingState label="Memuat permintaan jasa dari GET /requests..." />
+        <LoadingState label="Memuat permintaan jasa..." />
       ) : error ? (
         <ErrorState message={error} onRetry={() => void loadData()} />
       ) : requests.length === 0 ? (
@@ -311,13 +353,22 @@ export function RequestsPage() {
                     Anggaran: {formatRupiah(rq.anggaran)} · Tenggat: {formatDateWib(rq.tenggat)}
                   </p>
                 </div>
+                {(rq.status || '').toUpperCase() !== 'DITUTUP' && (
+                  <button
+                    type="button"
+                    onClick={() => void closeRequest(rq.id)}
+                    className="min-h-9 rounded-lg border border-line-strong px-3 text-xs font-semibold text-ink-2 hover:bg-subtle hover:text-ink"
+                  >
+                    Tutup permintaan
+                  </button>
+                )}
               </div>
               {rq.deskripsi && <p className="text-sm text-ink-2">{rq.deskripsi}</p>}
 
               {rq.penawarans && rq.penawarans.length > 0 && (
                 <div className="divide-y divide-line border-t border-line pt-3">
                   {rq.penawarans.map((of) => (
-                    <div key={of.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                    <div key={of.id} className="flex flex-wrap items-end justify-between gap-3 py-3">
                       <div className="space-y-0.5">
                         <p className="text-sm font-semibold text-ink">
                           {of.penyedia?.nama_tampilan || 'Penyedia Terverifikasi'}
@@ -327,13 +378,29 @@ export function RequestsPage() {
                         </p>
                         {of.catatan && <p className="text-xs text-ink-2">{of.catatan}</p>}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => void acceptOffer(rq.id, of.id)}
-                        className="min-h-10 rounded-lg bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-dark"
-                      >
-                        Terima penawaran
-                      </button>
+                      <div className="flex flex-wrap items-end gap-2">
+                        <div>
+                          <label htmlFor={`acc-dt-${of.id}`} className="mb-1 block text-[11px] font-semibold text-ink-2">
+                            Jadwal mulai (WIB)
+                          </label>
+                          <input
+                            id={`acc-dt-${of.id}`}
+                            type="datetime-local"
+                            value={acceptSchedule[of.id] || ''}
+                            onChange={(e) =>
+                              setAcceptSchedule((prev) => ({ ...prev, [of.id]: e.target.value }))
+                            }
+                            className="min-h-10 rounded-lg border border-line-strong bg-canvas px-2.5 text-xs text-ink"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void acceptOffer(rq.id, of.id)}
+                          className="min-h-10 rounded-lg bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-dark"
+                        >
+                          Terima penawaran
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>

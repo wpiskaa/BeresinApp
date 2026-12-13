@@ -1,18 +1,20 @@
-const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) || '/api'
+const ACCESS_TOKEN_KEY = 'beresin_access_token'
+const REFRESH_TOKEN_KEY = 'beresin_refresh_token'
 
-const ACCESS_KEY = 'beresin_access_token'
-const REFRESH_KEY = 'beresin_refresh_token'
+export const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, '') || '/api'
+
+export interface ApiMeta {
+  current_page?: number
+  per_page?: number
+  total?: number
+  last_page?: number
+}
 
 export interface ApiEnvelope<T = unknown> {
   success: boolean
   message: string
   data: T
-  meta?: {
-    current_page?: number
-    per_page?: number
-    total?: number
-    last_page?: number
-  }
+  meta?: ApiMeta
   errors?: Record<string, string[]>
 }
 
@@ -30,122 +32,252 @@ export class ApiError extends Error {
 
 export function getAccessToken(): string | null {
   try {
-    return localStorage.getItem(ACCESS_KEY)
+    return localStorage.getItem(ACCESS_TOKEN_KEY)
   } catch {
     return null
   }
 }
 
-export function setTokens(accessToken: string | null, refreshToken?: string | null) {
+export function getRefreshToken(): string | null {
   try {
-    if (accessToken) localStorage.setItem(ACCESS_KEY, accessToken)
-    else localStorage.removeItem(ACCESS_KEY)
-
-    if (refreshToken !== undefined) {
-      if (refreshToken) localStorage.setItem(REFRESH_KEY, refreshToken)
-      else localStorage.removeItem(REFRESH_KEY)
-    }
+    return localStorage.getItem(REFRESH_TOKEN_KEY)
   } catch {
-    // Ignore storage restriction errors in private contexts
+    return null
   }
 }
 
-export function clearTokens() {
-  setTokens(null, null)
+export function setTokens(accessToken: string, refreshToken?: string | null): void {
+  try {
+    localStorage.setItem(ACCESS_TOKEN_KEY, accessToken)
+    if (refreshToken) {
+      localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken)
+    }
+  } catch {
+    // Storage may be unavailable in restricted browsing modes
+  }
+}
+
+export function clearTokens(): void {
+  try {
+    localStorage.removeItem(ACCESS_TOKEN_KEY)
+    localStorage.removeItem(REFRESH_TOKEN_KEY)
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+type AuthExpiredListener = () => void
+const authExpiredListeners = new Set<AuthExpiredListener>()
+
+export function subscribeAuthExpired(listener: AuthExpiredListener): () => void {
+  authExpiredListeners.add(listener)
+  return () => {
+    authExpiredListeners.delete(listener)
+  }
+}
+
+function notifyAuthExpired(): void {
+  authExpiredListeners.forEach((fn) => fn())
+}
+
+export function extractTokensFromPayload(payload: unknown): {
+  accessToken: string | null
+  refreshToken: string | null
+} {
+  if (!payload || typeof payload !== 'object') {
+    return { accessToken: null, refreshToken: null }
+  }
+  const obj = payload as Record<string, unknown>
+  const nested = obj.token && typeof obj.token === 'object' ? (obj.token as Record<string, unknown>) : null
+
+  const accessToken =
+    (typeof nested?.access_token === 'string' && nested.access_token) ||
+    (typeof obj.access_token === 'string' && obj.access_token) ||
+    (typeof obj.token === 'string' && obj.token) ||
+    null
+
+  const refreshToken =
+    (typeof nested?.refresh_token === 'string' && nested.refresh_token) ||
+    (typeof obj.refresh_token === 'string' && obj.refresh_token) ||
+    null
+
+  return { accessToken, refreshToken }
+}
+
+export function getApiUrl(path: string, query?: Record<string, string | number | boolean | null | undefined>): string {
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`
+  const base = `${API_BASE}${normalizedPath}`
+  if (!query) return base
+
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(query)) {
+    if (value === undefined || value === null || value === '') continue
+    params.set(key, String(value))
+  }
+  const qs = params.toString()
+  return qs ? `${base}?${qs}` : base
+}
+
+let inflightRefresh: Promise<boolean> | null = null
+
+async function attemptTokenRefresh(): Promise<boolean> {
+  if (inflightRefresh) return inflightRefresh
+
+  inflightRefresh = (async () => {
+    const refreshToken = getRefreshToken()
+    if (!refreshToken) return false
+
+    try {
+      const response = await fetch(getApiUrl('/auth/refresh'), {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          refresh_token: refreshToken,
+          device_name: 'Beresin Web',
+        }),
+      })
+      if (!response.ok) return false
+
+      const json = (await response.json()) as ApiEnvelope<Record<string, unknown>>
+      const { accessToken, refreshToken: nextRefresh } = extractTokensFromPayload(json?.data)
+      if (!accessToken) return false
+
+      setTokens(accessToken, nextRefresh || refreshToken)
+      return true
+    } catch {
+      return false
+    } finally {
+      inflightRefresh = null
+    }
+  })()
+
+  return inflightRefresh
+}
+
+export interface ApiRequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+  body?: unknown
+  query?: Record<string, string | number | boolean | null | undefined>
+  headers?: Record<string, string>
+  skipAuthRefresh?: boolean
+}
+
+function buildErrorMessage(json: Partial<ApiEnvelope<unknown>> | null, status: number): string {
+  if (json?.errors && typeof json.errors === 'object') {
+    const firstField = Object.values(json.errors)[0]
+    if (Array.isArray(firstField) && firstField[0]) {
+      return firstField[0]
+    }
+  }
+  if (typeof json?.message === 'string' && json.message.trim()) {
+    return json.message
+  }
+  if (status === 401) return 'Sesi masuk berakhir. Silakan masuk kembali.'
+  if (status === 403) return 'Kamu tidak memiliki izin untuk melakukan tindakan ini.'
+  if (status === 404) return 'Data tidak ditemukan di server.'
+  if (status === 429) return 'Terlalu banyak permintaan. Coba lagi sebentar lagi.'
+  return `Permintaan gagal dengan kode status ${status}.`
 }
 
 export async function apiRequest<T = unknown>(
   path: string,
-  options: {
-    method?: string
-    body?: Record<string, unknown> | FormData
-    query?: Record<string, string | number | boolean | undefined | null>
-    signal?: AbortSignal
-  } = {},
+  options: ApiRequestOptions = {},
 ): Promise<ApiEnvelope<T>> {
-  const { method = 'GET', body, query, signal } = options
-  const url = new URL(`${API_BASE}${path}`, window.location.origin)
+  const { method = 'GET', body, query, headers = {}, skipAuthRefresh = false } = options
+  const url = getApiUrl(path, query)
 
-  if (query) {
-    for (const [k, v] of Object.entries(query)) {
-      if (v !== undefined && v !== null && v !== '') {
-        url.searchParams.set(k, String(v))
-      }
+  const performFetch = async () => {
+    const token = getAccessToken()
+    const isFormData = typeof FormData !== 'undefined' && body instanceof FormData
+    const reqHeaders: Record<string, string> = {
+      Accept: 'application/json',
+      ...headers,
+    }
+    if (token) {
+      reqHeaders.Authorization = `Bearer ${token}`
+    }
+    if (body !== undefined && !isFormData && !reqHeaders['Content-Type']) {
+      reqHeaders['Content-Type'] = 'application/json'
+    }
+
+    return fetch(url, {
+      method,
+      headers: reqHeaders,
+      body:
+        body === undefined
+          ? undefined
+          : isFormData
+            ? body
+            : JSON.stringify(body),
+    })
+  }
+
+  let response: Response
+  try {
+    response = await performFetch()
+  } catch {
+    throw new ApiError('Tidak dapat terhubung ke server. Periksa koneksi internetmu lalu coba lagi.', 0)
+  }
+
+  if (response.status === 401 && !skipAuthRefresh && !path.startsWith('/auth/')) {
+    const refreshed = await attemptTokenRefresh()
+    if (refreshed) {
+      response = await performFetch()
+    } else if (getAccessToken() || getRefreshToken()) {
+      clearTokens()
+      notifyAuthExpired()
     }
   }
 
-  const headers: Record<string, string> = {
-    Accept: 'application/json',
-  }
-  const token = getAccessToken()
-  if (token) {
-    headers.Authorization = `Bearer ${token}`
-  }
-
-  let fetchBody: BodyInit | undefined
-  if (body instanceof FormData) {
-    fetchBody = body
-  } else if (body !== undefined) {
-    headers['Content-Type'] = 'application/json'
-    fetchBody = JSON.stringify(body)
+  let json: Partial<ApiEnvelope<T>> | null = null
+  const contentType = response.headers.get('content-type') || ''
+  if (contentType.includes('application/json')) {
+    try {
+      json = (await response.json()) as Partial<ApiEnvelope<T>>
+    } catch {
+      json = null
+    }
   }
 
-  let res: Response
-  try {
-    res = await fetch(url.toString(), { method, headers, body: fetchBody, signal })
-  } catch {
-    throw new ApiError('Tidak dapat terhubung ke server API. Periksa koneksi internet lalu coba lagi.', 0)
-  }
-
-  const text = await res.text()
-  let parsed: Partial<ApiEnvelope<T>> = {}
-  try {
-    parsed = text ? (JSON.parse(text) as Partial<ApiEnvelope<T>>) : {}
-  } catch {
-    parsed = { success: false, message: 'Respons server tidak valid.' }
-  }
-
-  if (!res.ok) {
-    const firstFieldError = parsed.errors
-      ? Object.values(parsed.errors).flat()[0]
-      : undefined
-    throw new ApiError(
-      firstFieldError || parsed.message || `Permintaan gagal (kode ${res.status}).`,
-      res.status,
-      parsed.errors,
-    )
+  if (!response.ok) {
+    throw new ApiError(buildErrorMessage(json, response.status), response.status, json?.errors)
   }
 
   return {
-    success: parsed.success ?? true,
-    message: parsed.message ?? '',
-    data: parsed.data as T,
-    meta: parsed.meta,
-    errors: parsed.errors,
+    success: json?.success ?? true,
+    message: json?.message ?? '',
+    data: (json?.data as T) ?? (null as T),
+    meta: json?.meta,
+    errors: json?.errors,
   }
 }
 
-export function formatRupiah(nominal?: number | string | null): string {
-  if (nominal === undefined || nominal === null || nominal === '') return 'Rp0'
-  const num = typeof nominal === 'string' ? Number(nominal) : nominal
+export function formatRupiah(amount?: number | string | null): string {
+  if (amount === undefined || amount === null || amount === '') return 'Rp0'
+  const num = typeof amount === 'string' ? Number(amount) : amount
   if (Number.isNaN(num)) return 'Rp0'
-  return `Rp${Math.round(num).toLocaleString('id-ID')}`
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    maximumFractionDigits: 0,
+  }).format(num)
 }
 
-export function formatDateWib(value?: string | null): string {
-  if (!value) return '-'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  const pad = (n: number) => String(n).padStart(2, '0')
-  const wib = new Date(date.getTime() + 7 * 60 * 60 * 1000)
-  const dd = pad(wib.getUTCDate())
-  const mm = pad(wib.getUTCMonth() + 1)
-  const yyyy = wib.getUTCFullYear()
-  const hh = pad(wib.getUTCHours())
-  const min = pad(wib.getUTCMinutes())
-  return `${dd}-${mm}-${yyyy} ${hh}:${min} WIB`
-}
-
-export function getApiUrl(path: string): string {
-  return `${API_BASE}${path}`
+export function formatDateWib(iso?: string | null): string {
+  if (!iso) return '-'
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return iso
+  return (
+    new Intl.DateTimeFormat('id-ID', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'Asia/Jakarta',
+    }).format(date) + ' WIB'
+  )
 }

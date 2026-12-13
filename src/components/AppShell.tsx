@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
+import { apiRequest } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
 import { AiAssistantDrawer } from './AiAssistantDrawer'
 import { BrandLogo } from './BrandLogo'
@@ -15,11 +16,36 @@ const DESKTOP_LINKS = [
 ]
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { user, switchRole, logout } = useAuth()
+  const { user, sessionNotice, clearSessionNotice, switchRole, logout } = useAuth()
   const [aiOpen, setAiOpen] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [roleBusy, setRoleBusy] = useState(false)
+  const [unreadCount, setUnreadCount] = useState(0)
   const location = useLocation()
+
+  useEffect(() => {
+    if (!user) {
+      setUnreadCount(0)
+      return
+    }
+    let active = true
+    const fetchUnread = async () => {
+      try {
+        const res = await apiRequest<{ belum_dibaca?: number }>('/notifications/unread-count')
+        if (active && typeof res.data?.belum_dibaca === 'number') {
+          setUnreadCount(res.data.belum_dibaca)
+        }
+      } catch {
+        // Ignore transient badge error
+      }
+    }
+    void fetchUnread()
+    const timer = window.setInterval(() => void fetchUnread(), 30000)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+    }
+  }, [user, location.pathname])
 
   const activeOrderMatch = location.pathname.match(/^\/pesanan\/([^/]+)/)
   const activeOrderId = activeOrderMatch ? activeOrderMatch[1] : undefined
@@ -94,10 +120,22 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <span className="h-2 w-2 rounded-full bg-mint" aria-hidden="true" />
                   {isProviderMode ? 'Mode Penyedia' : 'Mode Pencari'}
                 </button>
+                <Link
+                  to="/profil"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-xs font-semibold text-ink hover:bg-subtle"
+                >
+                  <UserIcon size={15} />
+                  <span>Akun</span>
+                  {unreadCount > 0 && (
+                    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[10px] font-bold text-white">
+                      {unreadCount > 99 ? '99+' : unreadCount}
+                    </span>
+                  )}
+                </Link>
                 <button
                   type="button"
                   onClick={() => void logout()}
-                  className="inline-flex min-h-11 items-center rounded-lg px-3 text-xs font-semibold text-ink-2 hover:bg-subtle hover:text-ink"
+                  className="inline-flex min-h-11 items-center rounded-lg px-2.5 text-xs font-semibold text-ink-2 hover:bg-subtle hover:text-ink"
                 >
                   Keluar
                 </button>
@@ -146,6 +184,18 @@ export function AppShell({ children }: { children: ReactNode }) {
               ))}
               {user ? (
                 <>
+                  <Link
+                    to="/profil"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="inline-flex min-h-11 items-center justify-between rounded-lg border border-line px-3 text-sm font-semibold text-ink"
+                  >
+                    <span>Akun & Notifikasi</span>
+                    {unreadCount > 0 && (
+                      <span className="rounded-full bg-brand px-2 py-0.5 text-[10px] font-bold text-white">
+                        {unreadCount}
+                      </span>
+                    )}
+                  </Link>
                   <button
                     type="button"
                     onClick={() => {
@@ -162,7 +212,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                       void logout()
                       setMobileMenuOpen(false)
                     }}
-                    className="inline-flex min-h-11 items-center rounded-lg border border-line px-3 text-sm font-semibold text-err-text"
+                    className="col-span-2 inline-flex min-h-11 items-center justify-center rounded-lg border border-line px-3 text-sm font-semibold text-err-text"
                   >
                     Keluar ({user.nama})
                   </button>
@@ -183,6 +233,20 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Main Content (bottom padding reserves space for mobile bottom nav so nothing is covered) */}
       <main id="main-content" className="flex-1 pb-24 lg:pb-12">
+        {sessionNotice && (
+          <div className="border-b border-line bg-wait-bg">
+            <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 text-xs font-medium text-wait-text sm:px-6">
+              <span>{sessionNotice}</span>
+              <button
+                type="button"
+                onClick={clearSessionNotice}
+                className="font-semibold underline hover:text-ink"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        )}
         {children}
       </main>
 
@@ -218,7 +282,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             { to: '/permintaan', label: 'Minta', icon: ListIcon },
             { to: '/pesanan', label: 'Pesanan', icon: BagIcon },
             { to: '/penyedia', label: 'Penyedia', icon: BriefcaseIcon },
-            { to: user ? '/ketentuan' : '/auth', label: user ? 'S&K' : 'Masuk', icon: UserIcon },
+            { to: user ? '/profil' : '/auth', label: user ? 'Akun' : 'Masuk', icon: UserIcon },
           ].map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}

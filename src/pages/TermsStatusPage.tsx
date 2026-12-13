@@ -34,10 +34,12 @@ export function TermsStatusPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  const [contactName, setContactName] = useState('')
   const [contactEmail, setContactEmail] = useState('')
   const [contactSubject, setContactSubject] = useState('')
   const [contactBody, setContactBody] = useState('')
   const [contactStatus, setContactStatus] = useState<string | null>(null)
+  const [acceptMsg, setAcceptMsg] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
 
   const loadAll = useCallback(async () => {
@@ -65,17 +67,40 @@ export function TermsStatusPage() {
     void loadAll()
   }, [loadAll])
 
+  async function handleAcceptTerms() {
+    if (!terms?.id || !user) return
+    setSending(true)
+    setAcceptMsg(null)
+    try {
+      const res = await apiRequest('/terms/accept', {
+        method: 'POST',
+        body: { terms_version_id: terms.id, konteks: 'pembaruan' },
+      })
+      setAcceptMsg(res.message || 'Persetujuan Syarat dan Ketentuan berhasil dicatat.')
+      await loadAll()
+    } catch (err) {
+      setAcceptMsg(err instanceof ApiError ? err.message : 'Gagal mencatat persetujuan S&K.')
+    } finally {
+      setSending(false)
+    }
+  }
+
   async function handleContact(e: React.FormEvent) {
     e.preventDefault()
+    if (contactBody.trim().length < 20) {
+      setContactStatus('Isi pesan minimal 20 karakter agar Admin dapat memahami kendalamu.')
+      return
+    }
     setSending(true)
     setContactStatus(null)
     try {
       const res = await apiRequest('/help/contact', {
         method: 'POST',
         body: {
-          email: contactEmail || user?.email,
-          subjek: contactSubject,
-          pesan: contactBody,
+          nama: contactName.trim() || user?.nama || 'Pengguna Beresin',
+          email: contactEmail.trim() || user?.email,
+          subjek: contactSubject.trim(),
+          pesan: contactBody.trim(),
         },
       })
       setContactStatus(res.message || 'Pesan bantuan berhasil dikirim ke Admin.')
@@ -127,11 +152,28 @@ export function TermsStatusPage() {
                   <div className="whitespace-pre-line leading-relaxed text-ink">
                     {terms.isi_markdown}
                   </div>
+                  {user && (
+                    <div className="border-t border-line pt-4 space-y-2">
+                      <button
+                        type="button"
+                        disabled={sending}
+                        onClick={() => void handleAcceptTerms()}
+                        className="min-h-11 rounded-lg bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+                      >
+                        Saya menyetujui S&K versi {terms.nomor_versi}
+                      </button>
+                      {acceptMsg && (
+                        <p role="status" className="text-xs font-medium text-brand">
+                          {acceptMsg}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-4 text-sm leading-relaxed text-ink-2">
                   <p>
-                    Endpoint <code className="font-mono text-xs text-ink">GET /terms/current</code> belum memiliki versi S&K yang diterbitkan Admin. Ringkasan kebijakan inti sesuai SRS-KJ-003 v1.2:
+                    Versi naskah lengkap Syarat dan Ketentuan belum diterbitkan oleh Admin di server. Berikut ringkasan kebijakan inti Beresin:
                   </p>
                   <div className="space-y-3 border-t border-line pt-4">
                     <div>
@@ -224,20 +266,36 @@ export function TermsStatusPage() {
                 Untuk kendala pembayaran, laporan pelanggaran, atau permintaan hapus data pribadi (tenggat 14 hari kerja).
               </p>
               {!user && (
-                <div>
-                  <label htmlFor="help-email" className="mb-1 block text-xs font-semibold text-ink">
-                    Email kontak
-                  </label>
-                  <input
-                    id="help-email"
-                    type="email"
-                    required
-                    value={contactEmail}
-                    onChange={(e) => setContactEmail(e.target.value)}
-                    placeholder="nama@mail.kampus.ac.id"
-                    className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
-                  />
-                </div>
+                <>
+                  <div>
+                    <label htmlFor="help-name" className="mb-1 block text-xs font-semibold text-ink">
+                      Nama lengkap
+                    </label>
+                    <input
+                      id="help-name"
+                      type="text"
+                      required
+                      value={contactName}
+                      onChange={(e) => setContactName(e.target.value)}
+                      placeholder="Nama kamu"
+                      className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="help-email" className="mb-1 block text-xs font-semibold text-ink">
+                      Email kontak
+                    </label>
+                    <input
+                      id="help-email"
+                      type="email"
+                      required
+                      value={contactEmail}
+                      onChange={(e) => setContactEmail(e.target.value)}
+                      placeholder="nama@mail.kampus.ac.id"
+                      className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
+                    />
+                  </div>
+                </>
               )}
               <div>
                 <label htmlFor="help-subj" className="mb-1 block text-xs font-semibold text-ink">

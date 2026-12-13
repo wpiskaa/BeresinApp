@@ -1,60 +1,52 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import { apiRequest, clearTokens, getAccessToken, setTokens } from './api'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  apiRequest,
+  clearTokens,
+  extractTokensFromPayload,
+  getAccessToken,
+  getRefreshToken,
+  setTokens,
+  subscribeAuthExpired,
+} from './api'
 
-export interface UserProfile {
+export interface AuthUser {
   id: string
   nama: string
   email: string
-  no_whatsapp?: string
-  role_aktif?: 'user' | 'jasa' | 'admin' | string
+  no_whatsapp?: string | null
+  bio?: string | null
+  foto_url?: string | null
+  role_aktif?: 'user' | 'jasa' | string
   roles?: string[]
+  is_admin?: boolean
   status?: string
-  email_verified_at?: string | null
-  avatar_url?: string | null
-  penyedia_profil?: {
-    id?: string
-    nama_tampilan?: string
-    status_verifikasi?: string
-    rating_rata?: number
-    jumlah_selesai?: number
-    skor_keandalan?: number
-  } | null
+  status_verifikasi?: string
 }
 
 interface AuthContextValue {
-  user: UserProfile | null
+  user: AuthUser | null
   loading: boolean
-  refreshUser: () => Promise<void>
+  sessionNotice: string | null
+  clearSessionNotice: () => void
   login: (email: string, password: string) => Promise<void>
   logout: () => Promise<void>
+  logoutAll: () => Promise<void>
   switchRole: (role: 'user' | 'jasa') => Promise<void>
+  refreshUser: () => Promise<void>
 }
 
+const IDLE_TIMEOUT_MS = 30 * 60 * 1000
 const AuthContext = createContext<AuthContextValue | null>(null)
 
-function extractUser(data: unknown): UserProfile | null {
-  if (!data || typeof data !== 'object') return null
-  const rec = data as Record<string, unknown>
-  if (rec.user && typeof rec.user === 'object') return rec.user as UserProfile
-  if (rec.id && rec.email) return rec as unknown as UserProfile
-  return null
-}
-
-function extractTokens(data: unknown): { access?: string; refresh?: string } {
-  if (!data || typeof data !== 'object') return {}
-  const rec = data as Record<string, unknown>
-  const access =
-    (typeof rec.access_token === 'string' && rec.access_token) ||
-    (typeof rec.token === 'string' && rec.token) ||
-    undefined
-  const refresh =
-    (typeof rec.refresh_token === 'string' && rec.refresh_token) || undefined
-  return { access, refresh }
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<UserProfile | null>(null)
-  const [loading, setLoading] = useState<boolean>(true)
+  const [user, setUser] = useState<AuthUser | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null)
+  const idleTimerRef = useRef<number | null>(null)
+
+  const clearSessionNotice = useCallback(() => {
+    setSessionNotice(null)
+  }, [])
 
   const refreshUser = useCallback(async () => {
     const token = getAccessToken()
@@ -64,8 +56,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return
     }
     try {
-      const res = await apiRequest('/me')
-      setUser(extractUser(res.data))
+      const res = await apiRequest<AuthUser>('/me')
+      if (res.data && typeof res.data === 'object') {
+        setUser(res.data)
+      } else {
+        setUser(null)
+      }
     } catch {
       clearTokens()
       setUser(null)
@@ -78,43 +74,124 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void refreshUser()
   }, [refreshUser])
 
-  const login = useCallback(async (email: string, password: string) => {
-    const res = await apiRequest('/auth/login', {
-      method: 'POST',
-      body: { email, password, device_name: 'Beresin Web' },
+  useEffect(() => {
+    return subscribeAuthExpired(() => {
+      setUser(null)
+      setSessionNotice('Sesi masuk telah kedaluwarsa. Silakan masuk kembali untuk melanjutkan.')
     })
-    const { access, refresh } = extractTokens(res.data)
-    if (access) setTokens(access, refresh ?? null)
-    const u = extractUser(res.data)
-    if (u) setUser(u)
-    else await refreshUser()
-  }, [refreshUser])
+  }, [])
 
   const logout = useCallback(async () => {
+    const refreshToken = getRefreshToken()
     try {
-      await apiRequest('/auth/logout', { method: 'POST' })
+      if (getAccessToken()) {
+        await apiRequest('/auth/logout', {
+          method: 'POST',
+          body: refreshToken ? { refresh_token: refreshToken } : {},
+          skipAuthRefresh: true,
+        })
+      }
     } catch {
-      // Clear local session even if server token already expired
+      // Clear local session even if network fails
     } finally {
       clearTokens()
       setUser(null)
     }
   }, [])
 
-  const switchRole = useCallback(async (role: 'user' | 'jasa') => {
-    await apiRequest('/auth/role', { method: 'POST', body: { role } })
-    await refreshUser()
-  }, [refreshUser])
+  const logoutAll = useCallback(async () => {
+    try {
+      await apiRequest('/auth/logout-all', { method: 'POST', skipAuthRefresh: true })
+    } finally {
+      clearTokens()
+      setUser(null)
+    }
+  }, [])
+
+  // 30-minute inactivity auto-logout for authenticated sessions
+  useEffect(() => {
+    if (!user) {
+      if (idleTimerRef.current !== null) {
+        window.clearTimeout(idleTimerRef.current)
+        idleTimerRef.current = null
+      }
+      return
+    }
+
+    const resetIdleTimer = () => {
+      if (idleTimerRef.current !== null) {
+        window.clearTimeout(idleTimerRef.current)
+      }
+      idleTimerRef.current = window.setTimeout(() => {
+        void logout()
+        setSessionNotice('Kamu keluar otomatis karena tidak ada aktivitas selama 30 menit.')
+      }, IDLE_TIMEOUT_MS)
+    }
+
+    const events: Array<keyof WindowEventMap> = ['pointerdown', 'keydown', 'scroll', 'touchstart']
+    events.forEach((ev) => window.addEventListener(ev, resetIdleTimer, { passive: true }))
+    resetIdleTimer()
+
+    return () => {
+      if (idleTimerRef.current !== null) {
+        window.clearTimeout(idleTimerRef.current)
+        idleTimerRef.current = null
+      }
+      events.forEach((ev) => window.removeEventListener(ev, resetIdleTimer))
+    }
+  }, [user, logout])
+
+  const login = useCallback(
+    async (email: string, password: string) => {
+      setSessionNotice(null)
+      const res = await apiRequest<Record<string, unknown>>('/auth/login', {
+        method: 'POST',
+        body: { email, password, device_name: 'Beresin Web' },
+        skipAuthRefresh: true,
+      })
+      const { accessToken, refreshToken } = extractTokensFromPayload(res.data)
+      if (accessToken) {
+        setTokens(accessToken, refreshToken)
+      }
+      await refreshUser()
+    },
+    [refreshUser],
+  )
+
+  const switchRole = useCallback(
+    async (role: 'user' | 'jasa') => {
+      await apiRequest('/auth/role', {
+        method: 'POST',
+        body: { role },
+      })
+      await refreshUser()
+    },
+    [refreshUser],
+  )
 
   return (
-    <AuthContext.Provider value={{ user, loading, refreshUser, login, logout, switchRole }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        sessionNotice,
+        clearSessionNotice,
+        login,
+        logout,
+        logoutAll,
+        switchRole,
+        refreshUser,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   )
 }
 
-export function useAuth() {
+export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext)
-  if (!ctx) throw new Error('useAuth harus dipakai di dalam AuthProvider')
+  if (!ctx) {
+    throw new Error('useAuth harus digunakan di dalam AuthProvider')
+  }
   return ctx
 }

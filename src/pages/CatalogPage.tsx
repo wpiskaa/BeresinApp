@@ -30,6 +30,8 @@ interface ServiceItem {
   fotos?: Array<{ url?: string }>
   kategori?: { id?: string; nama?: string } | null
   penyedia?: {
+    id?: string
+    user_id?: string
     nama_tampilan?: string
     nama?: string
     status_verifikasi?: string
@@ -297,10 +299,11 @@ export function CatalogPage() {
                 className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink"
               >
                 <option value="relevansi">Relevansi</option>
-                <option value="harga_terendah">Harga terendah</option>
-                <option value="rating_tertinggi">Rating tertinggi</option>
-                <option value="jarak_terdekat">Jarak terdekat</option>
-                <option value="paling_banyak_dipesan">Paling banyak dipesan</option>
+                <option value="harga_asc">Harga terendah</option>
+                <option value="harga_desc">Harga tertinggi</option>
+                <option value="rating_desc">Rating tertinggi</option>
+                <option value="jarak">Jarak terdekat</option>
+                <option value="terlaris">Paling banyak dipesan</option>
               </select>
             </div>
 
@@ -357,7 +360,7 @@ export function CatalogPage() {
           </div>
 
           {loading ? (
-            <LoadingState label="Memuat daftar jasa dari GET /services..." />
+            <LoadingState label="Memuat daftar jasa..." />
           ) : error ? (
             <ErrorState message={error} onRetry={() => void fetchServices()} />
           ) : services.length === 0 ? (
@@ -433,7 +436,16 @@ export function CatalogPage() {
 
                         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                           <div className="flex flex-wrap items-center gap-3 text-xs text-ink-2">
-                            <span className="font-semibold text-ink">{providerName}</span>
+                            {svc.penyedia?.user_id || svc.penyedia?.id ? (
+                              <Link
+                                to={`/penyedia/${svc.penyedia.user_id || svc.penyedia.id}`}
+                                className="font-semibold text-ink hover:text-brand hover:underline"
+                              >
+                                {providerName}
+                              </Link>
+                            ) : (
+                              <span className="font-semibold text-ink">{providerName}</span>
+                            )}
                             {typeof svc.penyedia?.rating_rata === 'number' && (
                               <span>
                                 Rating {svc.penyedia.rating_rata.toFixed(1)}

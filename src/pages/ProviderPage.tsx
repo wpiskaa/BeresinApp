@@ -3,10 +3,10 @@ import { Link } from 'react-router-dom'
 import { FileIcon } from '../components/Icons'
 import { orderStatusTone, StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
-import { apiRequest, ApiError, formatRupiah, getApiUrl } from '../lib/api'
+import { apiRequest, ApiError, formatDateWib, formatRupiah, getApiUrl } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
 
-type ProviderTab = 'jasa' | 'verifikasi' | 'saldo'
+type ProviderTab = 'jasa' | 'portofolio' | 'penawaran' | 'verifikasi' | 'saldo'
 
 interface ProviderService {
   id: string
@@ -14,11 +14,14 @@ interface ProviderService {
   harga: number
   satuan?: string
   status?: string
+  fotos?: Array<{ id?: number | string; url?: string }>
 }
 
 interface BalanceInfo {
   saldo_tersedia?: number
   saldo_tertahan?: number
+  saldo_diblokir?: number
+  mutasi?: Array<{ id?: string; tipe?: string; nominal?: number; keterangan?: string; created_at?: string }>
 }
 
 interface BankAccount {
@@ -27,6 +30,14 @@ interface BankAccount {
   nomor: string
   nama_pemilik: string
   status_cocok?: boolean | string
+  dikonfirmasi_admin?: boolean
+}
+
+interface PayoutItem {
+  id: string
+  nominal: number
+  status?: string
+  created_at?: string
 }
 
 interface VerificationInfo {
@@ -39,13 +50,71 @@ interface Category {
   nama: string
 }
 
+interface MeetingPoint {
+  id: string
+  nama: string
+}
+
+interface PortfolioItem {
+  id: string
+  judul: string
+  deskripsi?: string
+  foto_url?: string
+  jasa_id?: string | null
+}
+
+interface IncomingRequest {
+  id: string
+  judul: string
+  deskripsi?: string
+  anggaran?: number | null
+  tenggat?: string
+  kategori?: { nama?: string } | null
+}
+
+interface MyOfferItem {
+  id: string
+  harga: number
+  durasi_menit?: number
+  catatan?: string
+  status?: string
+  permintaan?: { judul?: string } | null
+}
+
+interface OpsiDraft {
+  nama: string
+  harga_tambahan: string
+}
+
+interface JadwalDraft {
+  hari: number
+  jam_mulai: string
+  jam_selesai: string
+  kuota: string
+}
+
+const DAY_LABELS: Record<number, string> = {
+  1: 'Senin',
+  2: 'Selasa',
+  3: 'Rabu',
+  4: 'Kamis',
+  5: 'Jumat',
+  6: 'Sabtu',
+  7: 'Minggu',
+}
+
 export function ProviderPage() {
   const { user, switchRole } = useAuth()
   const [tab, setTab] = useState<ProviderTab>('jasa')
   const [services, setServices] = useState<ProviderService[]>([])
   const [categories, setCategories] = useState<Category[]>([])
+  const [meetingPoints, setMeetingPoints] = useState<MeetingPoint[]>([])
+  const [portfolio, setPortfolio] = useState<PortfolioItem[]>([])
+  const [incomingRequests, setIncomingRequests] = useState<IncomingRequest[]>([])
+  const [myOffers, setMyOffers] = useState<MyOfferItem[]>([])
   const [balance, setBalance] = useState<BalanceInfo | null>(null)
   const [banks, setBanks] = useState<BankAccount[]>([])
+  const [payouts, setPayouts] = useState<PayoutItem[]>([])
   const [verification, setVerification] = useState<VerificationInfo | null>(null)
   const [modeLibur, setModeLibur] = useState(false)
 
@@ -59,13 +128,41 @@ export function ProviderPage() {
   const [kategoriId, setKategoriId] = useState('')
   const [deskripsi, setDeskripsi] = useState('')
   const [harga, setHarga] = useState('')
-  const [satuan, setSatuan] = useState('per_proyek')
+  const [satuan, setSatuan] = useState<'per_proyek' | 'per_jam' | 'per_hari'>('per_proyek')
   const [durasiMenit, setDurasiMenit] = useState('60')
-  const [pernyataan, setPernyataan] = useState(false)
+  const [hargaTermasukBiaya, setHargaTermasukBiaya] = useState(false)
+  const [servicePhotos, setServicePhotos] = useState<File[]>([])
+  const [selectedMps, setSelectedMps] = useState<string[]>([])
+  const [opsiList, setOpsiList] = useState<OpsiDraft[]>([])
+  const [jadwalList, setJadwalList] = useState<JadwalDraft[]>([
+    { hari: 1, jam_mulai: '09:00', jam_selesai: '17:00', kuota: '3' },
+  ])
+  const [declBukanTerlarang, setDeclBukanTerlarang] = useState(false)
+  const [declKeahlian, setDeclKeahlian] = useState(false)
+  const [declDiverifikasi, setDeclDiverifikasi] = useState(false)
+
+  // Portfolio Form
+  const [portTitle, setPortTitle] = useState('')
+  const [portDesc, setPortDesc] = useState('')
+  const [portServiceId, setPortServiceId] = useState('')
+  const [portPhoto, setPortPhoto] = useState<File | null>(null)
+
+  // Incoming Request Offer Form state keyed by requestId
+  const [offerDrafts, setOfferDrafts] = useState<Record<string, { harga: string; durasi: string; catatan: string }>>(
+    {},
+  )
 
   // Verification Upload
   const [ktmFile, setKtmFile] = useState<File | null>(null)
   const [selfieFile, setSelfieFile] = useState<File | null>(null)
+
+  // Bank Account + OTP Form
+  const [bankKanal, setBankKanal] = useState<'email' | 'whatsapp'>('email')
+  const [bankOtpSent, setBankOtpSent] = useState(false)
+  const [bankName, setBankName] = useState('')
+  const [bankNumber, setBankNumber] = useState('')
+  const [bankOwner, setBankOwner] = useState('')
+  const [bankOtp, setBankOtp] = useState('')
 
   // Payout Form
   const [rekeningId, setRekeningId] = useState('')
@@ -79,21 +176,31 @@ export function ProviderPage() {
     setLoading(true)
     setError(null)
     try {
-      const [sRes, bRes, bkRes, vRes, cRes] = await Promise.allSettled([
+      const [sRes, bRes, bkRes, poRes, vRes, cRes, mpRes, pfRes, rqRes, ofRes] = await Promise.allSettled([
         apiRequest<ProviderService[]>('/provider/services'),
         apiRequest<BalanceInfo>('/provider/balance'),
         apiRequest<BankAccount[]>('/provider/bank-accounts'),
+        apiRequest<PayoutItem[]>('/provider/payouts'),
         apiRequest<VerificationInfo>('/verification/mine'),
         apiRequest<Category[]>('/categories'),
+        apiRequest<MeetingPoint[]>('/meeting-points'),
+        apiRequest<PortfolioItem[]>('/provider/portfolio'),
+        apiRequest<IncomingRequest[]>('/provider/requests'),
+        apiRequest<MyOfferItem[]>('/provider/offers'),
       ])
       if (sRes.status === 'fulfilled' && Array.isArray(sRes.value.data)) setServices(sRes.value.data)
       if (bRes.status === 'fulfilled' && bRes.value.data) setBalance(bRes.value.data)
       if (bkRes.status === 'fulfilled' && Array.isArray(bkRes.value.data)) {
         setBanks(bkRes.value.data)
-        if (bkRes.value.data[0]?.id) setRekeningId(bkRes.value.data[0].id)
+        if (bkRes.value.data[0]?.id) setRekeningId((prev) => prev || bkRes.value.data[0].id)
       }
+      if (poRes.status === 'fulfilled' && Array.isArray(poRes.value.data)) setPayouts(poRes.value.data)
       if (vRes.status === 'fulfilled' && vRes.value.data) setVerification(vRes.value.data)
       if (cRes.status === 'fulfilled' && Array.isArray(cRes.value.data)) setCategories(cRes.value.data)
+      if (mpRes.status === 'fulfilled' && Array.isArray(mpRes.value.data)) setMeetingPoints(mpRes.value.data)
+      if (pfRes.status === 'fulfilled' && Array.isArray(pfRes.value.data)) setPortfolio(pfRes.value.data)
+      if (rqRes.status === 'fulfilled' && Array.isArray(rqRes.value.data)) setIncomingRequests(rqRes.value.data)
+      if (ofRes.status === 'fulfilled' && Array.isArray(ofRes.value.data)) setMyOffers(ofRes.value.data)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Gagal memuat data penyedia.')
     } finally {
@@ -125,8 +232,8 @@ export function ProviderPage() {
 
   async function createService(e: React.FormEvent) {
     e.preventDefault()
-    if (!pernyataan) {
-      setNotice('Centang pernyataan wajib bahwa jasa bukan layanan terlarang sebelum menyimpan.')
+    if (!declBukanTerlarang || !declKeahlian || !declDiverifikasi) {
+      setNotice('Centang seluruh 3 pernyataan wajib penyedia sebelum menyimpan jasa.')
       return
     }
     setBusy(true)
@@ -139,14 +246,162 @@ export function ProviderPage() {
       fd.append('harga', harga)
       fd.append('satuan', satuan)
       fd.append('durasi_menit', durasiMenit)
+      fd.append('harga_termasuk_biaya', hargaTermasukBiaya ? '1' : '0')
+
+      selectedMps.forEach((mpId) => fd.append('titik_temu_ids[]', mpId))
+      servicePhotos.slice(0, 5).forEach((f) => fd.append('foto[]', f))
+
+      opsiList
+        .filter((o) => o.nama.trim())
+        .forEach((o, idx) => {
+          fd.append(`opsi[${idx}][nama]`, o.nama.trim())
+          fd.append(`opsi[${idx}][harga_tambahan]`, String(Math.max(0, Number(o.harga_tambahan) || 0)))
+        })
+
+      jadwalList.forEach((j, idx) => {
+        fd.append(`jadwal[${idx}][hari]`, String(j.hari))
+        fd.append(`jadwal[${idx}][jam_mulai]`, j.jam_mulai)
+        fd.append(`jadwal[${idx}][jam_selesai]`, j.jam_selesai)
+        fd.append(`jadwal[${idx}][kuota]`, String(Math.max(1, Number(j.kuota) || 1)))
+      })
+
       await apiRequest('/provider/services', { method: 'POST', body: fd })
       setJudul('')
       setDeskripsi('')
       setHarga('')
-      setNotice('Jasa disimpan. Jasa hanya tayang di katalog setelah akun penyedia terverifikasi KTM.')
+      setServicePhotos([])
+      setOpsiList([])
+      setNotice('Jasa berhasil disimpan sebagai draf. Klik tombol Publikasikan pada daftar jasa agar tayang di katalog.')
       await loadProvider()
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Gagal menyimpan jasa.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function publishService(serviceId: string) {
+    setBusy(true)
+    setNotice(null)
+    try {
+      const res = await apiRequest(`/provider/services/${serviceId}/publish`, {
+        method: 'POST',
+        body: {
+          pernyataan_bukan_terlarang: true,
+          pernyataan_keahlian: true,
+          pernyataan_bersedia_diverifikasi: true,
+        },
+      })
+      setNotice(res.message || 'Jasa berhasil ditayangkan ke katalog publik.')
+      await loadProvider()
+    } catch (err) {
+      setNotice(err instanceof ApiError ? err.message : 'Gagal menayangkan jasa. Pastikan akun sudah terverifikasi KTM.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function archiveService(serviceId: string) {
+    setBusy(true)
+    setNotice(null)
+    try {
+      const res = await apiRequest(`/provider/services/${serviceId}`, { method: 'DELETE' })
+      setNotice(res.message || 'Jasa diarsipkan. Riwayat pesanan tetap tersimpan.')
+      await loadProvider()
+    } catch (err) {
+      setNotice(err instanceof ApiError ? err.message : 'Gagal mengarsipkan jasa.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function uploadExtraPhotos(serviceId: string, files: FileList | null) {
+    if (!files || files.length === 0) return
+    setBusy(true)
+    setNotice(null)
+    try {
+      const fd = new FormData()
+      Array.from(files)
+        .slice(0, 5)
+        .forEach((f) => fd.append('foto[]', f))
+      const res = await apiRequest(`/provider/services/${serviceId}/photos`, { method: 'POST', body: fd })
+      setNotice(res.message || 'Foto jasa berhasil diunggah.')
+      await loadProvider()
+    } catch (err) {
+      setNotice(err instanceof ApiError ? err.message : 'Gagal mengunggah foto jasa.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function addPortfolio(e: React.FormEvent) {
+    e.preventDefault()
+    if (!portPhoto) {
+      setNotice('Pilih foto karya portofolio terlebih dahulu (maks. 5 MB).')
+      return
+    }
+    if (portfolio.length >= 12) {
+      setNotice('Portofolio sudah mencapai batas maksimal 12 item.')
+      return
+    }
+    setBusy(true)
+    setNotice(null)
+    try {
+      const fd = new FormData()
+      fd.append('judul', portTitle.trim())
+      if (portDesc.trim()) fd.append('deskripsi', portDesc.trim())
+      if (portServiceId) fd.append('jasa_id', portServiceId)
+      fd.append('foto', portPhoto)
+      const res = await apiRequest('/provider/portfolio', { method: 'POST', body: fd })
+      setPortTitle('')
+      setPortDesc('')
+      setPortPhoto(null)
+      setNotice(res.message || 'Item portofolio ditambahkan.')
+      await loadProvider()
+    } catch (err) {
+      setNotice(err instanceof ApiError ? err.message : 'Gagal menambahkan portofolio.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function deletePortfolio(id: string) {
+    setBusy(true)
+    setNotice(null)
+    try {
+      const res = await apiRequest(`/provider/portfolio/${id}`, { method: 'DELETE' })
+      setNotice(res.message || 'Item portofolio dihapus.')
+      await loadProvider()
+    } catch (err) {
+      setNotice(err instanceof ApiError ? err.message : 'Gagal menghapus portofolio.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function submitOffer(requestId: string) {
+    const draft = offerDrafts[requestId]
+    const price = Number(draft?.harga)
+    const duration = Number(draft?.durasi || '60')
+    if (Number.isNaN(price) || price < 1000) {
+      setNotice('Masukkan harga penawaran minimal Rp1.000.')
+      return
+    }
+    setBusy(true)
+    setNotice(null)
+    try {
+      const res = await apiRequest(`/provider/requests/${requestId}/offers`, {
+        method: 'POST',
+        body: {
+          harga: price,
+          durasi_menit: Math.max(15, duration || 60),
+          catatan: draft?.catatan?.trim() || null,
+        },
+      })
+      setNotice(res.message || 'Penawaran berhasil dikirim ke pembuat permintaan.')
+      await loadProvider()
+    } catch (err) {
+      setNotice(err instanceof ApiError ? err.message : 'Gagal mengirim penawaran.')
     } finally {
       setBusy(false)
     }
@@ -174,6 +429,52 @@ export function ProviderPage() {
     }
   }
 
+  async function requestBankOtp() {
+    setBusy(true)
+    setNotice(null)
+    try {
+      const res = await apiRequest('/provider/bank-accounts/otp', {
+        method: 'POST',
+        body: { kanal: bankKanal },
+      })
+      setBankOtpSent(true)
+      setNotice(res.message || 'Kode OTP penambahan rekening telah dikirim.')
+    } catch (err) {
+      setNotice(err instanceof ApiError ? err.message : 'Gagal mengirim kode OTP rekening.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function submitBankAccount(e: React.FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setNotice(null)
+    try {
+      const res = await apiRequest('/provider/bank-accounts', {
+        method: 'POST',
+        body: {
+          bank: bankName.trim(),
+          nomor: bankNumber.replace(/\D/g, ''),
+          nama_pemilik: bankOwner.trim(),
+          kanal: bankKanal,
+          otp: bankOtp.trim(),
+        },
+      })
+      setBankName('')
+      setBankNumber('')
+      setBankOwner('')
+      setBankOtp('')
+      setBankOtpSent(false)
+      setNotice(res.message || 'Rekening pencairan diajukan dan menunggu konfirmasi Admin.')
+      await loadProvider()
+    } catch (err) {
+      setNotice(err instanceof ApiError ? err.message : 'Gagal menyimpan rekening pencairan.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function submitPayout(e: React.FormEvent) {
     e.preventDefault()
     const amount = Number(nominalTarik)
@@ -184,12 +485,12 @@ export function ProviderPage() {
     setBusy(true)
     setNotice(null)
     try {
-      await apiRequest('/provider/payouts', {
+      const res = await apiRequest('/provider/payouts', {
         method: 'POST',
         body: { rekening_id: rekeningId, nominal: amount },
       })
       setNominalTarik('')
-      setNotice('Pengajuan pencairan saldo masuk antrean persetujuan Admin.')
+      setNotice(res.message || 'Pengajuan pencairan saldo masuk antrean persetujuan Admin.')
       await loadProvider()
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Gagal mengajukan pencairan dana.')
@@ -199,12 +500,12 @@ export function ProviderPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-10 space-y-6">
+    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10 space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6">
         <div className="space-y-1">
           <h1 className="text-2xl font-bold tracking-tight text-ink">Workspace penyedia jasa</h1>
           <p className="text-sm text-ink-2">
-            Kelola etalase jasa, verifikasi KTM, mode libur saat ujian, dan pencairan saldo escrow.
+            Kelola etalase jasa, jadwal dan kuota, portofolio karya, penawaran permintaan masuk, verifikasi KTM, serta rekening dan pencairan saldo escrow.
           </p>
         </div>
 
@@ -256,13 +557,14 @@ export function ProviderPage() {
         <ErrorState message={error} onRetry={() => void loadProvider()} />
       ) : (
         <div className="space-y-6">
-          {/* Sub-navigation Tabs */}
           <div className="flex flex-wrap gap-2 border-b border-line pb-3" role="tablist">
             {(
               [
-                ['jasa', 'Katalog & Tambah Jasa'],
-                ['verifikasi', 'Verifikasi KTM & Selfie'],
-                ['saldo', 'Saldo Escrow & Pencairan'],
+                ['jasa', `Etalase Jasa (${services.length})`],
+                ['portofolio', `Portofolio (${portfolio.length}/12)`],
+                ['penawaran', `Permintaan Masuk (${incomingRequests.length})`],
+                ['verifikasi', 'Verifikasi KTM'],
+                ['saldo', 'Saldo & Rekening'],
               ] as const
             ).map(([k, lbl]) => (
               <button
@@ -286,48 +588,89 @@ export function ProviderPage() {
             </div>
           )}
 
+          {/* TAB 1: SERVICES + FULL CREATE FORM */}
           {tab === 'jasa' && (
-            <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_420px]">
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_460px]">
               <section className="space-y-4">
                 <h2 className="text-base font-bold text-ink">Jasa saya ({services.length})</h2>
                 {services.length === 0 ? (
                   <EmptyState
                     title="Belum ada jasa terdaftar"
-                    description="Tambahkan jasa melalui formulir di samping. Pastikan akunmu sudah terverifikasi KTM agar jasa tampil di katalog publik."
+                    description="Tambahkan jasa melalui formulir di samping. Setelah disimpan sebagai draf, klik Publikasikan setelah akun terverifikasi KTM."
                   />
                 ) : (
                   <div className="divide-y divide-line rounded-lg border border-line bg-surface">
-                    {services.map((s) => (
-                      <div key={s.id} className="flex items-center justify-between gap-3 p-4">
-                        <div>
-                          <p className="text-sm font-bold text-ink">{s.judul}</p>
-                          <p className="text-xs text-ink-2">
-                            {formatRupiah(s.harga)} / {s.satuan || 'proyek'}
-                          </p>
+                    {services.map((s) => {
+                      const st = (s.status || 'draf').toLowerCase()
+                      return (
+                        <div key={s.id} className="p-4 space-y-3">
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="space-y-0.5">
+                              <p className="text-sm font-bold text-ink">{s.judul}</p>
+                              <p className="text-xs text-ink-2">
+                                {formatRupiah(s.harga)} / {s.satuan || 'per_proyek'}
+                              </p>
+                            </div>
+                            <StatusTag label={s.status || 'DRAF'} tone={orderStatusTone(s.status)} />
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {st !== 'aktif' && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void publishService(s.id)}
+                                className="min-h-9 rounded-lg bg-brand px-3.5 text-xs font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+                              >
+                                Publikasikan
+                              </button>
+                            )}
+                            <label className="inline-flex min-h-9 items-center rounded-lg border border-line-strong bg-canvas px-3 text-xs font-semibold text-ink hover:bg-subtle cursor-pointer">
+                              Tambah foto
+                              <input
+                                type="file"
+                                accept="image/*"
+                                multiple
+                                className="sr-only"
+                                onChange={(e) => void uploadExtraPhotos(s.id, e.target.files)}
+                              />
+                            </label>
+                            {st !== 'diarsipkan' && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void archiveService(s.id)}
+                                className="min-h-9 rounded-lg border border-line-strong px-3 text-xs font-semibold text-ink-2 hover:text-err-text"
+                              >
+                                Arsipkan
+                              </button>
+                            )}
+                          </div>
                         </div>
-                        <StatusTag label={s.status || 'DRAF'} tone={orderStatusTone(s.status)} />
-                      </div>
-                    ))}
+                      )
+                    })}
                   </div>
                 )}
               </section>
 
               <form onSubmit={createService} className="rounded-lg border border-line bg-surface p-5 space-y-4">
                 <h2 className="text-base font-bold text-ink">Tambah jasa baru</h2>
+
                 <div>
                   <label htmlFor="ps-title" className="mb-1 block text-xs font-semibold text-ink">
-                    Judul jasa
+                    Judul jasa (min. 5 karakter)
                   </label>
                   <input
                     id="ps-title"
                     type="text"
                     required
+                    minLength={5}
                     value={judul}
                     onChange={(e) => setJudul(e.target.value)}
                     placeholder="Contoh: Desain poster kegiatan dan presentasi"
                     className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
                   />
                 </div>
+
                 <div>
                   <label htmlFor="ps-cat" className="mb-1 block text-xs font-semibold text-ink">
                     Kategori
@@ -347,10 +690,11 @@ export function ProviderPage() {
                     ))}
                   </select>
                 </div>
+
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label htmlFor="ps-price" className="mb-1 block text-xs font-semibold text-ink">
-                      Harga (Rp)
+                      Harga dasar (Rp)
                     </label>
                     <input
                       id="ps-price"
@@ -370,7 +714,7 @@ export function ProviderPage() {
                     <select
                       id="ps-unit"
                       value={satuan}
-                      onChange={(e) => setSatuan(e.target.value)}
+                      onChange={(e) => setSatuan(e.target.value as 'per_proyek' | 'per_jam' | 'per_hari')}
                       className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
                     >
                       <option value="per_proyek">Per proyek</option>
@@ -379,57 +723,506 @@ export function ProviderPage() {
                     </select>
                   </div>
                 </div>
-                <div>
-                  <label htmlFor="ps-dur" className="mb-1 block text-xs font-semibold text-ink">
-                    Estimasi durasi (menit)
+
+                <div className="grid grid-cols-2 gap-3 items-end">
+                  <div>
+                    <label htmlFor="ps-dur" className="mb-1 block text-xs font-semibold text-ink">
+                      Estimasi durasi (menit)
+                    </label>
+                    <input
+                      id="ps-dur"
+                      type="number"
+                      min={15}
+                      max={1440}
+                      required
+                      value={durasiMenit}
+                      onChange={(e) => setDurasiMenit(e.target.value)}
+                      className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
+                    />
+                  </div>
+                  <label htmlFor="ps-incl" className="flex min-h-11 items-center gap-2 text-xs text-ink">
+                    <input
+                      id="ps-incl"
+                      type="checkbox"
+                      checked={hargaTermasukBiaya}
+                      onChange={(e) => setHargaTermasukBiaya(e.target.checked)}
+                      className="h-4 w-4 accent-brand"
+                    />
+                    <span>Harga termasuk biaya layanan</span>
                   </label>
-                  <input
-                    id="ps-dur"
-                    type="number"
-                    min={15}
-                    required
-                    value={durasiMenit}
-                    onChange={(e) => setDurasiMenit(e.target.value)}
-                    className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
-                  />
                 </div>
+
                 <div>
                   <label htmlFor="ps-desc" className="mb-1 block text-xs font-semibold text-ink">
-                    Deskripsi layanan
+                    Deskripsi layanan (min. 20 karakter)
                   </label>
                   <textarea
                     id="ps-desc"
                     rows={3}
                     required
+                    minLength={20}
                     value={deskripsi}
                     onChange={(e) => setDeskripsi(e.target.value)}
-                    placeholder="Jelaskan hasil yang diterima pembeli dan alur revisi"
+                    placeholder="Jelaskan hasil yang diterima pembeli, batas revisi, dan bahan yang dibutuhkan"
                     className="w-full rounded-lg border border-line-strong bg-canvas p-3 text-sm"
                   />
                 </div>
-                <label htmlFor="ps-decl" className="flex items-start gap-2.5 text-xs text-ink">
+
+                <div>
+                  <label htmlFor="ps-photos" className="mb-1 block text-xs font-semibold text-ink">
+                    Foto jasa (1 sampai 5 foto, maks. 5 MB/foto)
+                  </label>
                   <input
-                    id="ps-decl"
-                    type="checkbox"
-                    checked={pernyataan}
-                    onChange={(e) => setPernyataan(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 accent-brand"
+                    id="ps-photos"
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={(e) => setServicePhotos(Array.from(e.target.files || []).slice(0, 5))}
+                    className="block w-full rounded-lg border border-line-strong bg-canvas p-2 text-xs"
                   />
-                  <span>
-                    Saya menyatakan layanan ini bukan layanan terlarang (bukan joki tugas/ujian), saya memiliki keahliannya, dan bersedia diverifikasi.
-                  </span>
-                </label>
+                  {servicePhotos.length > 0 && (
+                    <p className="mt-1 text-[11px] text-ink-2">{servicePhotos.length} foto dipilih.</p>
+                  )}
+                </div>
+
+                {/* Dynamic Add-on Options */}
+                <div className="space-y-2 border-t border-line pt-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-ink">Opsi biaya tambahan (opsional)</span>
+                    <button
+                      type="button"
+                      onClick={() => setOpsiList((prev) => [...prev, { nama: '', harga_tambahan: '10000' }])}
+                      className="text-xs font-semibold text-brand hover:underline"
+                    >
+                      + Tambah opsi
+                    </button>
+                  </div>
+                  {opsiList.map((op, i) => (
+                    <div key={i} className="grid grid-cols-[1fr_110px_auto] gap-2">
+                      <input
+                        type="text"
+                        value={op.nama}
+                        onChange={(e) =>
+                          setOpsiList((prev) =>
+                            prev.map((item, idx) => (idx === i ? { ...item, nama: e.target.value } : item)),
+                          )
+                        }
+                        placeholder="Nama opsi (mis. Kilat 6 jam)"
+                        aria-label={`Nama opsi ${i + 1}`}
+                        className="min-h-10 rounded-lg border border-line-strong bg-canvas px-2.5 text-xs"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        value={op.harga_tambahan}
+                        onChange={(e) =>
+                          setOpsiList((prev) =>
+                            prev.map((item, idx) =>
+                              idx === i ? { ...item, harga_tambahan: e.target.value } : item,
+                            ),
+                          )
+                        }
+                        aria-label={`Biaya opsi ${i + 1}`}
+                        className="min-h-10 rounded-lg border border-line-strong bg-canvas px-2.5 text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setOpsiList((prev) => prev.filter((_, idx) => idx !== i))}
+                        className="min-h-10 rounded-lg border border-line px-2.5 text-xs text-err-text"
+                      >
+                        Hapus
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Weekly Schedule & Daily Quota */}
+                <div className="space-y-2 border-t border-line pt-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-ink">Jadwal & kuota harian</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setJadwalList((prev) => [
+                          ...prev,
+                          { hari: Math.min(7, prev.length + 1), jam_mulai: '09:00', jam_selesai: '17:00', kuota: '3' },
+                        ])
+                      }
+                      className="text-xs font-semibold text-brand hover:underline"
+                    >
+                      + Tambah hari
+                    </button>
+                  </div>
+                  {jadwalList.map((j, i) => (
+                    <div key={i} className="grid grid-cols-4 gap-1.5 items-center">
+                      <select
+                        value={j.hari}
+                        onChange={(e) =>
+                          setJadwalList((prev) =>
+                            prev.map((item, idx) => (idx === i ? { ...item, hari: Number(e.target.value) } : item)),
+                          )
+                        }
+                        aria-label={`Hari jadwal ${i + 1}`}
+                        className="min-h-10 rounded-lg border border-line-strong bg-canvas px-2 text-xs"
+                      >
+                        {Object.entries(DAY_LABELS).map(([num, label]) => (
+                          <option key={num} value={num}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="time"
+                        value={j.jam_mulai}
+                        onChange={(e) =>
+                          setJadwalList((prev) =>
+                            prev.map((item, idx) => (idx === i ? { ...item, jam_mulai: e.target.value } : item)),
+                          )
+                        }
+                        aria-label={`Jam mulai ${i + 1}`}
+                        className="min-h-10 rounded-lg border border-line-strong bg-canvas px-2 text-xs"
+                      />
+                      <input
+                        type="time"
+                        value={j.jam_selesai}
+                        onChange={(e) =>
+                          setJadwalList((prev) =>
+                            prev.map((item, idx) => (idx === i ? { ...item, jam_selesai: e.target.value } : item)),
+                          )
+                        }
+                        aria-label={`Jam selesai ${i + 1}`}
+                        className="min-h-10 rounded-lg border border-line-strong bg-canvas px-2 text-xs"
+                      />
+                      <div className="flex items-center gap-1">
+                        <input
+                          type="number"
+                          min={1}
+                          max={100}
+                          value={j.kuota}
+                          onChange={(e) =>
+                            setJadwalList((prev) =>
+                              prev.map((item, idx) => (idx === i ? { ...item, kuota: e.target.value } : item)),
+                            )
+                          }
+                          aria-label={`Kuota harian ${i + 1}`}
+                          title="Kuota harian"
+                          className="min-h-10 w-full rounded-lg border border-line-strong bg-canvas px-2 text-xs"
+                        />
+                        {jadwalList.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => setJadwalList((prev) => prev.filter((_, idx) => idx !== i))}
+                            className="min-h-10 px-1.5 text-xs text-err-text"
+                            aria-label="Hapus baris jadwal"
+                          >
+                            x
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Meeting Points Checkboxes */}
+                {meetingPoints.length > 0 && (
+                  <fieldset className="space-y-1.5 border-t border-line pt-3">
+                    <legend className="text-xs font-semibold text-ink">Titik temu yang dilayani</legend>
+                    <div className="grid grid-cols-1 gap-1.5 max-h-32 overflow-y-auto">
+                      {meetingPoints.map((mp) => {
+                        const checked = selectedMps.includes(mp.id)
+                        return (
+                          <label key={mp.id} className="flex items-center gap-2 text-xs text-ink">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) =>
+                                setSelectedMps((prev) =>
+                                  e.target.checked ? [...prev, mp.id] : prev.filter((x) => x !== mp.id),
+                                )
+                              }
+                              className="h-4 w-4 accent-brand"
+                            />
+                            <span>{mp.nama}</span>
+                          </label>
+                        )
+                      })}
+                    </div>
+                  </fieldset>
+                )}
+
+                {/* 3 Mandatory Declarations */}
+                <div className="space-y-2 border-t border-line pt-3 text-xs text-ink">
+                  <label htmlFor="decl-1" className="flex items-start gap-2">
+                    <input
+                      id="decl-1"
+                      type="checkbox"
+                      checked={declBukanTerlarang}
+                      onChange={(e) => setDeclBukanTerlarang(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 accent-brand"
+                    />
+                    <span>Layanan ini bukan layanan terlarang (bukan joki tugas, skripsi, ujian, atau konten ilegal).</span>
+                  </label>
+                  <label htmlFor="decl-2" className="flex items-start gap-2">
+                    <input
+                      id="decl-2"
+                      type="checkbox"
+                      checked={declKeahlian}
+                      onChange={(e) => setDeclKeahlian(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 accent-brand"
+                    />
+                    <span>Saya memiliki keahlian langsung untuk mengerjakan layanan yang ditawarkan.</span>
+                  </label>
+                  <label htmlFor="decl-3" className="flex items-start gap-2">
+                    <input
+                      id="decl-3"
+                      type="checkbox"
+                      checked={declDiverifikasi}
+                      onChange={(e) => setDeclDiverifikasi(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 accent-brand"
+                    />
+                    <span>Saya bersedia menjalani verifikasi KTM dan mematuhi aturan escrow Beresin.</span>
+                  </label>
+                </div>
+
                 <button
                   type="submit"
                   disabled={busy}
                   className="min-h-11 w-full rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
                 >
-                  {busy ? 'Menyimpan...' : 'Simpan jasa'}
+                  {busy ? 'Menyimpan...' : 'Simpan draf jasa'}
                 </button>
               </form>
             </div>
           )}
 
+          {/* TAB 2: PORTFOLIO (MAX 12) */}
+          {tab === 'portofolio' && (
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_380px]">
+              <section className="space-y-4">
+                <h2 className="text-base font-bold text-ink">Karya portofolio ({portfolio.length} / 12)</h2>
+                {portfolio.length === 0 ? (
+                  <EmptyState
+                    title="Portofolio masih kosong"
+                    description="Tambahkan maksimal 12 contoh hasil karyamu agar mahasiswa lebih yakin saat memilih jasamu."
+                  />
+                ) : (
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    {portfolio.map((item) => (
+                      <article key={item.id} className="overflow-hidden rounded-lg border border-line bg-surface">
+                        <div className="aspect-[16/10] bg-subtle">
+                          {item.foto_url ? (
+                            <img
+                              src={item.foto_url}
+                              alt={item.judul}
+                              width={400}
+                              height={250}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-full items-center justify-center text-xs text-ink-muted">
+                              Tanpa pratinjau
+                            </div>
+                          )}
+                        </div>
+                        <div className="p-4 space-y-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <h3 className="text-sm font-bold text-ink">{item.judul}</h3>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void deletePortfolio(item.id)}
+                              className="text-xs font-semibold text-err-text hover:underline"
+                            >
+                              Hapus
+                            </button>
+                          </div>
+                          {item.deskripsi && <p className="text-xs text-ink-2">{item.deskripsi}</p>}
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              <form onSubmit={addPortfolio} className="h-fit rounded-lg border border-line bg-surface p-5 space-y-4">
+                <h2 className="text-base font-bold text-ink">Tambah karya portofolio</h2>
+                <div>
+                  <label htmlFor="pf-title" className="mb-1 block text-xs font-semibold text-ink">
+                    Judul karya
+                  </label>
+                  <input
+                    id="pf-title"
+                    type="text"
+                    required
+                    minLength={3}
+                    value={portTitle}
+                    onChange={(e) => setPortTitle(e.target.value)}
+                    placeholder="Contoh: Poster Seminar Nasional 2026"
+                    className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="pf-svc" className="mb-1 block text-xs font-semibold text-ink">
+                    Kaitkan ke jasa (opsional)
+                  </label>
+                  <select
+                    id="pf-svc"
+                    value={portServiceId}
+                    onChange={(e) => setPortServiceId(e.target.value)}
+                    className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
+                  >
+                    <option value="">Tidak dikaitkan</option>
+                    {services.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.judul}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="pf-desc" className="mb-1 block text-xs font-semibold text-ink">
+                    Deskripsi singkat (opsional)
+                  </label>
+                  <textarea
+                    id="pf-desc"
+                    rows={2}
+                    value={portDesc}
+                    onChange={(e) => setPortDesc(e.target.value)}
+                    className="w-full rounded-lg border border-line-strong bg-canvas p-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="pf-photo" className="mb-1 block text-xs font-semibold text-ink">
+                    Foto karya (wajib, maks. 5 MB)
+                  </label>
+                  <input
+                    id="pf-photo"
+                    type="file"
+                    accept="image/*"
+                    required
+                    onChange={(e) => setPortPhoto(e.target.files?.[0] || null)}
+                    className="block w-full rounded-lg border border-line-strong bg-canvas p-2 text-xs"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={busy || portfolio.length >= 12}
+                  className="min-h-11 w-full rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+                >
+                  {busy ? 'Mengunggah...' : 'Tambahkan ke portofolio'}
+                </button>
+              </form>
+            </div>
+          )}
+
+          {/* TAB 3: INCOMING REQUESTS & OFFERS */}
+          {tab === 'penawaran' && (
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_360px]">
+              <section className="space-y-4">
+                <h2 className="text-base font-bold text-ink">Permintaan jasa kampus ({incomingRequests.length})</h2>
+                {incomingRequests.length === 0 ? (
+                  <EmptyState
+                    title="Belum ada permintaan yang cocok"
+                    description="Permintaan jasa mahasiswa sesuai kategori layanan aktifmu akan tampil di sini agar kamu bisa mengirim penawaran harga."
+                  />
+                ) : (
+                  <div className="space-y-4">
+                    {incomingRequests.map((rq) => {
+                      const draft = offerDrafts[rq.id] || { harga: '', durasi: '60', catatan: '' }
+                      return (
+                        <article key={rq.id} className="rounded-lg border border-line bg-surface p-5 space-y-3">
+                          <div className="space-y-1">
+                            {rq.kategori?.nama && <StatusTag label={rq.kategori.nama} tone="neutral" />}
+                            <h3 className="text-base font-bold text-ink">{rq.judul}</h3>
+                            <p className="text-xs text-ink-2">
+                              Perkiraan anggaran: {formatRupiah(rq.anggaran)} · Tenggat: {formatDateWib(rq.tenggat)}
+                            </p>
+                          </div>
+                          {rq.deskripsi && <p className="text-sm text-ink-2">{rq.deskripsi}</p>}
+                          <div className="grid grid-cols-1 gap-2 border-t border-line pt-3 sm:grid-cols-3">
+                            <input
+                              type="number"
+                              min={1000}
+                              value={draft.harga}
+                              onChange={(e) =>
+                                setOfferDrafts((prev) => ({
+                                  ...prev,
+                                  [rq.id]: { ...draft, harga: e.target.value },
+                                }))
+                              }
+                              placeholder="Harga tawar (Rp)"
+                              aria-label={`Harga penawaran untuk ${rq.judul}`}
+                              className="min-h-10 rounded-lg border border-line-strong bg-canvas px-3 text-xs"
+                            />
+                            <input
+                              type="number"
+                              min={15}
+                              value={draft.durasi}
+                              onChange={(e) =>
+                                setOfferDrafts((prev) => ({
+                                  ...prev,
+                                  [rq.id]: { ...draft, durasi: e.target.value },
+                                }))
+                              }
+                              placeholder="Durasi (menit)"
+                              aria-label={`Estimasi durasi untuk ${rq.judul}`}
+                              className="min-h-10 rounded-lg border border-line-strong bg-canvas px-3 text-xs"
+                            />
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void submitOffer(rq.id)}
+                              className="min-h-10 rounded-lg bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+                            >
+                              Kirim penawaran
+                            </button>
+                          </div>
+                          <input
+                            type="text"
+                            value={draft.catatan}
+                            onChange={(e) =>
+                              setOfferDrafts((prev) => ({
+                                ...prev,
+                                [rq.id]: { ...draft, catatan: e.target.value },
+                              }))
+                            }
+                            placeholder="Catatan penawaran (opsional)"
+                            aria-label={`Catatan penawaran untuk ${rq.judul}`}
+                            className="min-h-10 w-full rounded-lg border border-line-strong bg-canvas px-3 text-xs"
+                          />
+                        </article>
+                      )
+                    })}
+                  </div>
+                )}
+              </section>
+
+              <section className="space-y-3">
+                <h2 className="text-base font-bold text-ink">Penawaran saya ({myOffers.length})</h2>
+                {myOffers.length === 0 ? (
+                  <p className="rounded-lg border border-line bg-surface p-4 text-sm text-ink-2">
+                    Belum ada penawaran yang dikirim.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-line rounded-lg border border-line bg-surface">
+                    {myOffers.map((of) => (
+                      <div key={of.id} className="p-4 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-bold text-ink">{formatRupiah(of.harga)}</span>
+                          <StatusTag label={of.status || 'MENUNGGU'} tone={orderStatusTone(of.status)} />
+                        </div>
+                        <p className="text-xs text-ink-2">
+                          {of.permintaan?.judul || 'Permintaan jasa'} · {of.durasi_menit ?? '-'} menit
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </div>
+          )}
+
+          {/* TAB 4: VERIFICATION */}
           {tab === 'verifikasi' && (
             <form onSubmit={submitVerification} className="max-w-xl rounded-lg border border-line bg-surface p-6 space-y-5">
               <div className="flex items-center justify-between gap-3">
@@ -481,79 +1274,208 @@ export function ProviderPage() {
             </form>
           )}
 
+          {/* TAB 5: BALANCE, BANK + OTP, AND PAYOUT */}
           {tab === 'saldo' && (
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-              <section className="rounded-lg border border-line bg-surface p-6 space-y-5">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-base font-bold text-ink">Ringkasan saldo penyedia</h2>
-                  <a
-                    href={getApiUrl('/provider/orders/export')}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-line-strong px-3 text-xs font-semibold text-ink hover:bg-subtle"
-                  >
-                    <FileIcon size={15} />
-                    Ekspor CSV
-                  </a>
-                </div>
-                <div className="grid grid-cols-2 gap-4 border-y border-line py-4">
-                  <div>
-                    <p className="text-xs text-ink-2">Saldo siap dicairkan</p>
-                    <p className="text-xl font-bold text-brand">{formatRupiah(balance?.saldo_tersedia ?? 0)}</p>
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                <section className="rounded-lg border border-line bg-surface p-6 space-y-5">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-base font-bold text-ink">Ringkasan saldo penyedia</h2>
+                    <a
+                      href={getApiUrl('/provider/orders/export')}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-line-strong px-3 text-xs font-semibold text-ink hover:bg-subtle"
+                    >
+                      <FileIcon size={15} />
+                      Ekspor CSV
+                    </a>
                   </div>
-                  <div>
-                    <p className="text-xs text-ink-2">Tertahan di escrow</p>
-                    <p className="text-xl font-bold text-ink">{formatRupiah(balance?.saldo_tertahan ?? 0)}</p>
+                  <div className="grid grid-cols-3 gap-3 border-y border-line py-4">
+                    <div>
+                      <p className="text-xs text-ink-2">Siap dicairkan</p>
+                      <p className="text-lg font-bold text-brand">{formatRupiah(balance?.saldo_tersedia ?? 0)}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-ink-2">Tertahan escrow</p>
+                      <p className="text-lg font-bold text-ink">{formatRupiah(balance?.saldo_tertahan ?? 0)}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-ink-2">Dibekukan</p>
+                      <p className="text-lg font-bold text-err-text">{formatRupiah(balance?.saldo_diblokir ?? 0)}</p>
+                    </div>
                   </div>
-                </div>
-                <p className="text-xs leading-relaxed text-ink-2">
-                  Saldo penyedia bukan uang elektronik berizin dan tidak dapat dibelanjakan di dalam platform. Pencairan minimal Rp50.000 ke rekening atas nama sendiri setelah settlement H+1 sampai H+2 hari kerja.
-                </p>
-              </section>
+                  <p className="text-xs leading-relaxed text-ink-2">
+                    Saldo penyedia bukan uang elektronik berizin dan tidak dapat dibelanjakan di dalam platform. Pencairan minimal Rp50.000 ke rekening atas nama sendiri setelah settlement H+1 sampai H+2 hari kerja.
+                  </p>
 
-              <form onSubmit={submitPayout} className="rounded-lg border border-line bg-surface p-6 space-y-4">
-                <h2 className="text-base font-bold text-ink">Ajukan pencairan dana</h2>
-                <div>
-                  <label htmlFor="po-bank" className="mb-1 block text-xs font-semibold text-ink">
-                    Rekening tujuan (nama harus cocok dengan KTM)
-                  </label>
-                  <select
-                    id="po-bank"
-                    required
-                    value={rekeningId}
-                    onChange={(e) => setRekeningId(e.target.value)}
-                    className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
+                  {payouts.length > 0 && (
+                    <div className="space-y-2 border-t border-line pt-4">
+                      <h3 className="text-xs font-bold text-ink">Riwayat pengajuan pencairan</h3>
+                      <ul className="divide-y divide-line text-xs">
+                        {payouts.slice(0, 5).map((po) => (
+                          <li key={po.id} className="flex items-center justify-between py-2">
+                            <span className="font-semibold text-ink">{formatRupiah(po.nominal)}</span>
+                            <span className="text-ink-2">{formatDateWib(po.created_at)}</span>
+                            <StatusTag label={po.status || 'MENUNGGU'} tone={orderStatusTone(po.status)} />
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </section>
+
+                <form onSubmit={submitPayout} className="rounded-lg border border-line bg-surface p-6 space-y-4">
+                  <h2 className="text-base font-bold text-ink">Ajukan pencairan dana</h2>
+                  <div>
+                    <label htmlFor="po-bank" className="mb-1 block text-xs font-semibold text-ink">
+                      Rekening tujuan (nama harus cocok dengan KTM)
+                    </label>
+                    <select
+                      id="po-bank"
+                      required
+                      value={rekeningId}
+                      onChange={(e) => setRekeningId(e.target.value)}
+                      className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
+                    >
+                      <option value="">Pilih rekening terverifikasi</option>
+                      {banks.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.bank} - {b.nomor} ({b.nama_pemilik})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="po-amt" className="mb-1 block text-xs font-semibold text-ink">
+                      Nominal penarikan (min. Rp50.000)
+                    </label>
+                    <input
+                      id="po-amt"
+                      type="number"
+                      min={50000}
+                      step={5000}
+                      required
+                      value={nominalTarik}
+                      onChange={(e) => setNominalTarik(e.target.value)}
+                      placeholder="50000"
+                      className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={busy || banks.length === 0}
+                    className="min-h-11 w-full rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
                   >
-                    <option value="">Pilih rekening terverifikasi</option>
-                    {banks.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.bank} - {b.nomor} ({b.nama_pemilik})
-                      </option>
-                    ))}
-                  </select>
+                    {busy ? 'Mengirim pengajuan...' : 'Ajukan pencairan'}
+                  </button>
+                </form>
+              </div>
+
+              {/* Add Bank Account with OTP */}
+              <form onSubmit={submitBankAccount} className="rounded-lg border border-line bg-surface p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-bold text-ink">Tambah rekening bank pencairan (wajib OTP)</h2>
+                    <p className="text-xs text-ink-2">
+                      Nama pemilik rekening harus sesuai dengan identitas KTM dan akan diverifikasi Admin sebelum digunakan.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <label htmlFor="bk-kanal" className="sr-only">
+                      Kanal OTP
+                    </label>
+                    <select
+                      id="bk-kanal"
+                      value={bankKanal}
+                      onChange={(e) => setBankKanal(e.target.value as 'email' | 'whatsapp')}
+                      className="min-h-10 rounded-lg border border-line-strong bg-canvas px-3 text-xs"
+                    >
+                      <option value="email">OTP via Email</option>
+                      <option value="whatsapp">OTP via WhatsApp</option>
+                    </select>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void requestBankOtp()}
+                      className="min-h-10 rounded-lg border border-brand bg-brand-soft px-3.5 text-xs font-semibold text-brand hover:bg-brand hover:text-white disabled:opacity-50"
+                    >
+                      {bankOtpSent ? 'Kirim ulang OTP' : 'Kirim kode OTP'}
+                    </button>
+                  </div>
                 </div>
-                <div>
-                  <label htmlFor="po-amt" className="mb-1 block text-xs font-semibold text-ink">
-                    Nominal penarikan (min. Rp50.000)
-                  </label>
-                  <input
-                    id="po-amt"
-                    type="number"
-                    min={50000}
-                    step={5000}
-                    required
-                    value={nominalTarik}
-                    onChange={(e) => setNominalTarik(e.target.value)}
-                    placeholder="50000"
-                    className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
-                  />
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+                  <div>
+                    <label htmlFor="bk-bank" className="mb-1 block text-xs font-semibold text-ink">
+                      Nama Bank
+                    </label>
+                    <input
+                      id="bk-bank"
+                      type="text"
+                      required
+                      minLength={3}
+                      value={bankName}
+                      onChange={(e) => setBankName(e.target.value)}
+                      placeholder="BCA / Mandiri / BRI"
+                      className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="bk-num" className="mb-1 block text-xs font-semibold text-ink">
+                      Nomor rekening
+                    </label>
+                    <input
+                      id="bk-num"
+                      type="text"
+                      inputMode="numeric"
+                      required
+                      minLength={6}
+                      maxLength={30}
+                      value={bankNumber}
+                      onChange={(e) => setBankNumber(e.target.value)}
+                      placeholder="1234567890"
+                      className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 font-mono text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="bk-owner" className="mb-1 block text-xs font-semibold text-ink">
+                      Nama pemilik rekening
+                    </label>
+                    <input
+                      id="bk-owner"
+                      type="text"
+                      required
+                      minLength={3}
+                      value={bankOwner}
+                      onChange={(e) => setBankOwner(e.target.value)}
+                      placeholder="Sesuai buku tabungan & KTM"
+                      className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="bk-otp" className="mb-1 block text-xs font-semibold text-ink">
+                      Kode OTP
+                    </label>
+                    <input
+                      id="bk-otp"
+                      type="text"
+                      inputMode="numeric"
+                      required
+                      value={bankOtp}
+                      onChange={(e) => setBankOtp(e.target.value)}
+                      placeholder="000000"
+                      className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 font-mono text-sm tracking-widest"
+                    />
+                  </div>
                 </div>
+
                 <button
                   type="submit"
-                  disabled={busy || banks.length === 0}
-                  className="min-h-11 w-full rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+                  disabled={busy}
+                  className="min-h-11 rounded-lg bg-ink px-5 text-sm font-semibold text-white hover:bg-brand disabled:opacity-50"
                 >
-                  {busy ? 'Mengirim pengajuan...' : 'Ajukan pencairan'}
+                  {busy ? 'Menyimpan rekening...' : 'Simpan rekening pencairan'}
                 </button>
               </form>
             </div>

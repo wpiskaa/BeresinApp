@@ -48,6 +48,7 @@ export function AiAssistantDrawer({
   const [input, setInput] = useState('')
   const [sending, setSending] = useState(false)
   const [escalating, setEscalating] = useState(false)
+  const [escalationCategory, setEscalationCategory] = useState('kendala_pesanan')
   const [escalationNote, setEscalationNote] = useState('')
   const [showEscalateForm, setShowEscalateForm] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
@@ -92,25 +93,34 @@ export function AiAssistantDrawer({
         },
       })
       const d = (res.data || {}) as Record<string, unknown>
+      const pesanObj = d.pesan && typeof d.pesan === 'object' ? (d.pesan as Record<string, unknown>) : null
       if (typeof d.conversation_id === 'string') setConversationId(d.conversation_id)
       const answerText =
+        (typeof pesanObj?.jawaban === 'string' && pesanObj.jawaban) ||
         (typeof d.jawaban === 'string' && d.jawaban) ||
         (typeof d.isi === 'string' && d.isi) ||
         res.message ||
         'Jawaban diterima dari asisten.'
 
-      const rawCitations = Array.isArray(d.rujukan)
-        ? (d.rujukan as AiCitation[])
-        : Array.isArray(d.artikel_rujukan)
-          ? (d.artikel_rujukan as AiCitation[])
+      const rawRefSource = pesanObj?.rujukan ?? d.rujukan ?? d.artikel_rujukan
+      const rawCitations: AiCitation[] = Array.isArray(rawRefSource)
+        ? (rawRefSource as AiCitation[])
+        : rawRefSource && typeof rawRefSource === 'object'
+          ? (Object.values(rawRefSource as Record<string, AiCitation>) as AiCitation[])
           : []
 
       const aiMsg: AiChatMessage = {
-        id: (typeof d.message_id === 'string' && d.message_id) || (typeof d.id_pesan === 'string' && d.id_pesan) || `a-${Date.now()}`,
+        id:
+          (typeof pesanObj?.id === 'string' && pesanObj.id) ||
+          (typeof d.message_id === 'string' && d.message_id) ||
+          (typeof d.id_pesan === 'string' && d.id_pesan) ||
+          `a-${Date.now()}`,
         role: 'assistant',
         text: answerText,
         citations: rawCitations,
-        offerEscalation: Boolean(d.tawarkan_eskalasi || d.guardrail_flag),
+        offerEscalation: Boolean(
+          pesanObj?.ditawarkan_eskalasi || pesanObj?.guardrail_flag || d.tawarkan_eskalasi || d.guardrail_flag,
+        ),
       }
       setMessages((prev) => [...prev, aiMsg])
     } catch (err) {
@@ -153,7 +163,7 @@ export function AiAssistantDrawer({
         method: 'POST',
         body: {
           conversation_id: conversationId,
-          kategori: 'kendala_pesanan',
+          kategori: escalationCategory,
           catatan: escalationNote.trim() || null,
         },
       })
@@ -229,6 +239,27 @@ export function AiAssistantDrawer({
             <p className="text-xs font-semibold text-ink">
               Teruskan percakapan ke Admin manusia (jam operasional 07.00 - 22.00 WIB)
             </p>
+            <div>
+              <label htmlFor="ai-esc-cat" className="block text-xs font-medium text-ink-2 mb-1">
+                Kategori kendala
+              </label>
+              <select
+                id="ai-esc-cat"
+                value={escalationCategory}
+                onChange={(e) => setEscalationCategory(e.target.value)}
+                className="min-h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-xs text-ink"
+              >
+                <option value="kendala_pesanan">Kendala pesanan</option>
+                <option value="pembayaran">Pembayaran</option>
+                <option value="pembatalan">Pembatalan</option>
+                <option value="pengembalian_dana">Pengembalian dana</option>
+                <option value="verifikasi_penyedia">Verifikasi penyedia</option>
+                <option value="pemesanan">Pemesanan</option>
+                <option value="syarat_ketentuan">Syarat dan Ketentuan</option>
+                <option value="akun">Akun</option>
+                <option value="luar_lingkup">Lainnya</option>
+              </select>
+            </div>
             <div>
               <label htmlFor="ai-esc-note" className="block text-xs font-medium text-ink-2 mb-1">
                 Catatan tambahan untuk Admin (opsional)

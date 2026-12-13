@@ -145,7 +145,17 @@ export function ServiceDetailPage() {
             {/* Provider profile summary */}
             {service.penyedia && (
               <section className="space-y-2 border-b border-line pb-6">
-                <h2 className="text-sm font-bold text-ink">Profil penyedia</h2>
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-sm font-bold text-ink">Profil penyedia</h2>
+                  {service.penyedia.user_id && (
+                    <Link
+                      to={`/penyedia/${service.penyedia.user_id}`}
+                      className="text-xs font-semibold text-brand hover:underline"
+                    >
+                      Lihat profil & portofolio
+                    </Link>
+                  )}
+                </div>
                 <p className="text-base font-semibold text-ink">
                   {service.penyedia.nama_tampilan || 'Penyedia Terverifikasi'}
                 </p>

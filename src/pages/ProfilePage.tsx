@@ -1,0 +1,832 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { orderStatusTone, StatusTag } from '../components/StatusTag'
+import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
+import { apiRequest, ApiError, formatDateWib, formatRupiah } from '../lib/api'
+import { useAuth } from '../lib/auth-context'
+
+type ProfileTab = 'profil' | 'keamanan' | 'perangkat' | 'notifikasi' | 'favorit' | 'sanksi'
+
+interface DeviceItem {
+  id: string | number
+  nama_perangkat: string
+  terakhir_dipakai?: string | null
+  dibuat_pada?: string | null
+  kedaluwarsa_pada?: string | null
+  perangkat_ini?: boolean
+}
+
+interface NotificationItem {
+  id: string
+  judul?: string
+  isi?: string
+  pesan?: string
+  dibaca_pada?: string | null
+  created_at?: string
+}
+
+interface FavoriteItem {
+  id: string
+  jasa_id?: string
+  judul?: string
+  harga?: number
+  satuan?: string
+  jasa?: { id: string; judul: string; harga?: number; satuan?: string } | null
+}
+
+interface SanctionItem {
+  id: string
+  tingkat: string
+  alasan?: string
+  sampai?: string | null
+  created_at?: string
+}
+
+interface AppealItem {
+  id: string
+  sanksi_id?: string
+  alasan?: string
+  status?: string
+  catatan_admin?: string | null
+  created_at?: string
+}
+
+export function ProfilePage() {
+  const { user, refreshUser, logoutAll } = useAuth()
+  const [tab, setTab] = useState<ProfileTab>('profil')
+
+  const [nama, setNama] = useState('')
+  const [bio, setBio] = useState('')
+  const [noWhatsapp, setNoWhatsapp] = useState('')
+  const [avatarFile, setAvatarFile] = useState<File | null>(null)
+
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+
+  const [newEmail, setNewEmail] = useState('')
+  const [emailOtp, setEmailOtp] = useState('')
+  const [emailStep, setEmailStep] = useState<'request' | 'verify'>('request')
+
+  const [devices, setDevices] = useState<DeviceItem[]>([])
+  const [notifications, setNotifications] = useState<NotificationItem[]>([])
+  const [favorites, setFavorites] = useState<FavoriteItem[]>([])
+  const [sanctions, setSanctions] = useState<SanctionItem[]>([])
+  const [appeals, setAppeals] = useState<AppealItem[]>([])
+
+  const [appealSanctionId, setAppealSanctionId] = useState('')
+  const [appealReason, setAppealReason] = useState('')
+
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  const loadAccountData = useCallback(async () => {
+    if (!user) {
+      setLoading(false)
+      return
+    }
+    setLoading(true)
+    setError(null)
+    try {
+      const [pRes, dRes, nRes, fRes, sRes, aRes] = await Promise.allSettled([
+        apiRequest<Record<string, unknown>>('/profile'),
+        apiRequest<DeviceItem[]>('/devices'),
+        apiRequest<NotificationItem[]>('/notifications', { query: { per_page: 30 } }),
+        apiRequest<FavoriteItem[]>('/favorites'),
+        apiRequest<SanctionItem[]>('/sanctions/mine'),
+        apiRequest<AppealItem[]>('/appeals/mine'),
+      ])
+
+      if (pRes.status === 'fulfilled' && pRes.value.data) {
+        const p = pRes.value.data
+        setNama(String(p.nama || user.nama || ''))
+        setBio(String(p.bio || ''))
+        setNoWhatsapp(String(p.no_whatsapp || user.no_whatsapp || ''))
+      } else {
+        setNama(user.nama || '')
+        setBio(user.bio || '')
+        setNoWhatsapp(user.no_whatsapp || '')
+      }
+
+      if (dRes.status === 'fulfilled' && Array.isArray(dRes.value.data)) setDevices(dRes.value.data)
+      if (nRes.status === 'fulfilled' && Array.isArray(nRes.value.data)) setNotifications(nRes.value.data)
+      if (fRes.status === 'fulfilled' && Array.isArray(fRes.value.data)) setFavorites(fRes.value.data)
+      if (sRes.status === 'fulfilled' && Array.isArray(sRes.value.data)) {
+        setSanctions(sRes.value.data)
+        if (sRes.value.data[0]?.id) setAppealSanctionId((prev) => prev || sRes.value.data[0].id)
+      }
+      if (aRes.status === 'fulfilled' && Array.isArray(aRes.value.data)) setAppeals(aRes.value.data)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Gagal memuat data akun.')
+    } finally {
+      setLoading(false)
+    }
+  }, [user])
+
+  useEffect(() => {
+    void loadAccountData()
+  }, [loadAccountData])
+
+  async function saveProfile(e: React.FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setNotice(null)
+    try {
+      const res = await apiRequest('/profile', {
+        method: 'PATCH',
+        body: {
+          nama: nama.trim(),
+          bio: bio.trim() || null,
+          no_whatsapp: noWhatsapp.trim() || null,
+        },
+      })
+      setNotice(res.message || 'Profil berhasil diperbarui.')
+      await refreshUser()
+    } catch (err) {
+      setNotice(err instanceof ApiError ? err.message : 'Gagal memperbarui profil.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function uploadAvatar(e: React.FormEvent) {
+    e.preventDefault()
+    if (!avatarFile) {
+      setNotice('Pilih file foto profil terlebih dahulu (maks. 2 MB).')
+      return
+    }
+    setBusy(true)
+    setNotice(null)
+    try {
+      const fd = new FormData()
+      fd.append('foto', avatarFile)
+      const res = await apiRequest('/profile/avatar', { method: 'POST', body: fd })
+      setAvatarFile(null)
+      setNotice(res.message || 'Foto profil diperbarui.')
+      await refreshUser()
+    } catch (err) {
+      setNotice(err instanceof ApiError ? err.message : 'Gagal mengunggah foto profil.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function changePassword(e: React.FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setNotice(null)
+    try {
+      const res = await apiRequest('/profile/password', {
+        method: 'POST',
+        body: {
+          current_password: currentPassword,
+          password: newPassword,
+          password_confirmation: confirmPassword,
+        },
+      })
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmPassword('')
+      setNotice(res.message || 'Kata sandi diperbarui. Perangkat lain telah dikeluarkan.')
+      await loadAccountData()
+    } catch (err) {
+      setNotice(err instanceof ApiError ? err.message : 'Gagal mengubah kata sandi.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function requestEmailChange(e: React.FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setNotice(null)
+    try {
+      const res = await apiRequest('/profile/email', {
+        method: 'POST',
+        body: { email: newEmail.trim() },
+      })
+      setEmailStep('verify')
+      setNotice(res.message || 'Kode verifikasi dikirim ke alamat email baru.')
+    } catch (err) {
+      setNotice(err instanceof ApiError ? err.message : 'Gagal mengirim OTP ubah email.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function verifyEmailChange(e: React.FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setNotice(null)
+    try {
+      const res = await apiRequest('/profile/email/verify', {
+        method: 'POST',
+        body: { email: newEmail.trim(), kode: emailOtp.trim() },
+      })
+      setNewEmail('')
+      setEmailOtp('')
+      setEmailStep('request')
+      setNotice(res.message || 'Email berhasil diperbarui.')
+      await refreshUser()
+    } catch (err) {
+      setNotice(err instanceof ApiError ? err.message : 'Verifikasi email baru gagal.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function revokeDevice(tokenId: string | number) {
+    setBusy(true)
+    setNotice(null)
+    try {
+      const res = await apiRequest(`/devices/${tokenId}`, { method: 'DELETE' })
+      setNotice(res.message || 'Perangkat telah dikeluarkan.')
+      await loadAccountData()
+    } catch (err) {
+      setNotice(err instanceof ApiError ? err.message : 'Gagal mengeluarkan perangkat.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function markNotificationRead(id: string) {
+    try {
+      await apiRequest(`/notifications/${id}/read`, { method: 'POST' })
+      await loadAccountData()
+    } catch {
+      // Ignore transient read error
+    }
+  }
+
+  async function markAllNotificationsRead() {
+    setBusy(true)
+    try {
+      const res = await apiRequest('/notifications/read-all', { method: 'POST' })
+      setNotice(res.message || 'Semua notifikasi ditandai sudah dibaca.')
+      await loadAccountData()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function removeFavorite(serviceId: string) {
+    setBusy(true)
+    setNotice(null)
+    try {
+      const res = await apiRequest(`/favorites/${serviceId}`, { method: 'DELETE' })
+      setNotice(res.message || 'Jasa dihapus dari daftar favorit.')
+      await loadAccountData()
+    } catch (err) {
+      setNotice(err instanceof ApiError ? err.message : 'Gagal menghapus favorit.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function submitAppeal(e: React.FormEvent) {
+    e.preventDefault()
+    if (!appealSanctionId || appealReason.trim().length < 20) {
+      setNotice('Pilih sanksi dan tuliskan alasan banding minimal 20 karakter.')
+      return
+    }
+    setBusy(true)
+    setNotice(null)
+    try {
+      const res = await apiRequest('/appeals', {
+        method: 'POST',
+        body: { sanksi_id: appealSanctionId, alasan: appealReason.trim() },
+      })
+      setAppealReason('')
+      setNotice(res.message || 'Banding berhasil diajukan dan akan diperiksa Admin berbeda.')
+      await loadAccountData()
+    } catch (err) {
+      setNotice(err instanceof ApiError ? err.message : 'Gagal mengajukan banding.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const unreadCount = notifications.filter((n) => !n.dibaca_pada).length
+
+  return (
+    <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-10 space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-bold tracking-tight text-ink">Akun dan preferensi</h1>
+          <p className="text-sm text-ink-2">
+            Kelola profil mahasiswa, kata sandi, perangkat aktif, notifikasi, jasa favorit, serta riwayat sanksi dan banding.
+          </p>
+        </div>
+        {user && (
+          <Link
+            to={`/penyedia/${user.id}`}
+            className="inline-flex min-h-10 items-center rounded-lg border border-line-strong bg-surface px-4 text-xs font-semibold text-ink hover:bg-subtle"
+          >
+            Lihat profil publik saya
+          </Link>
+        )}
+      </div>
+
+      {!user ? (
+        <EmptyState
+          title="Masuk untuk mengelola akun"
+          description="Pengaturan profil, keamanan perangkat, notifikasi, dan daftar favorit tersedia setelah kamu masuk."
+          action={
+            <Link
+              to="/auth"
+              className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
+            >
+              Masuk atau daftar akun
+            </Link>
+          }
+        />
+      ) : loading ? (
+        <LoadingState label="Memuat data akun..." />
+      ) : error ? (
+        <ErrorState message={error} onRetry={() => void loadAccountData()} />
+      ) : (
+        <div className="space-y-6">
+          <div className="flex flex-wrap gap-2 border-b border-line pb-3" role="tablist">
+            {(
+              [
+                ['profil', 'Profil & Foto'],
+                ['keamanan', 'Sandi & Email'],
+                ['perangkat', `Perangkat (${devices.length})`],
+                ['notifikasi', `Notifikasi${unreadCount > 0 ? ` (${unreadCount})` : ''}`],
+                ['favorit', `Favorit (${favorites.length})`],
+                ['sanksi', `Sanksi & Banding (${sanctions.length})`],
+              ] as const
+            ).map(([k, lbl]) => (
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={tab === k}
+                onClick={() => setTab(k)}
+                className={`min-h-11 rounded-lg px-4 text-sm font-semibold ${
+                  tab === k ? 'bg-ink text-white' : 'border border-line bg-surface text-ink-2 hover:text-ink'
+                }`}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
+
+          {notice && (
+            <div role="status" className="rounded-lg bg-brand-soft px-4 py-3 text-sm font-medium text-brand">
+              {notice}
+            </div>
+          )}
+
+          {tab === 'profil' && (
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_340px]">
+              <form onSubmit={saveProfile} className="rounded-lg border border-line bg-surface p-6 space-y-4">
+                <h2 className="text-base font-bold text-ink">Informasi profil</h2>
+                <div>
+                  <label htmlFor="prof-nama" className="mb-1 block text-xs font-semibold text-ink">
+                    Nama lengkap
+                  </label>
+                  <input
+                    id="prof-nama"
+                    type="text"
+                    required
+                    minLength={2}
+                    value={nama}
+                    onChange={(e) => setNama(e.target.value)}
+                    className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="prof-wa" className="mb-1 block text-xs font-semibold text-ink">
+                    Nomor WhatsApp
+                  </label>
+                  <input
+                    id="prof-wa"
+                    type="tel"
+                    value={noWhatsapp}
+                    onChange={(e) => setNoWhatsapp(e.target.value)}
+                    placeholder="08xxxxxxxxxx"
+                    className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="prof-bio" className="mb-1 block text-xs font-semibold text-ink">
+                    Bio singkat (tampil di profil penyedia)
+                  </label>
+                  <textarea
+                    id="prof-bio"
+                    rows={3}
+                    maxLength={500}
+                    value={bio}
+                    onChange={(e) => setBio(e.target.value)}
+                    placeholder="Contoh: Mahasiswa Desain Komunikasi Visual semester 6, biasa melayani desain poster dan presentasi"
+                    className="w-full rounded-lg border border-line-strong bg-canvas p-3 text-sm"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="min-h-11 rounded-lg bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+                >
+                  {busy ? 'Menyimpan...' : 'Simpan profil'}
+                </button>
+              </form>
+
+              <form onSubmit={uploadAvatar} className="h-fit rounded-lg border border-line bg-surface p-6 space-y-4">
+                <h2 className="text-base font-bold text-ink">Foto profil</h2>
+                <div className="flex items-center gap-4">
+                  <div className="h-16 w-16 overflow-hidden rounded-full border border-line bg-subtle flex items-center justify-center text-sm font-bold text-ink-2">
+                    {user.foto_url ? (
+                      <img src={user.foto_url} alt={user.nama} className="h-full w-full object-cover" />
+                    ) : (
+                      <span>{user.nama?.slice(0, 2).toUpperCase() || 'BR'}</span>
+                    )}
+                  </div>
+                  <div className="text-xs text-ink-2">
+                    <p className="font-semibold text-ink">{user.nama}</p>
+                    <p>{user.email}</p>
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="prof-avatar" className="mb-1 block text-xs font-semibold text-ink">
+                    Unggah foto baru (maks. 2 MB)
+                  </label>
+                  <input
+                    id="prof-avatar"
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => setAvatarFile(e.target.files?.[0] || null)}
+                    className="block w-full rounded-lg border border-line-strong bg-canvas p-2 text-xs"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={busy || !avatarFile}
+                  className="min-h-11 w-full rounded-lg bg-ink px-4 text-sm font-semibold text-white hover:bg-brand disabled:opacity-50"
+                >
+                  Perbarui foto profil
+                </button>
+              </form>
+            </div>
+          )}
+
+          {tab === 'keamanan' && (
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              <form onSubmit={changePassword} className="rounded-lg border border-line bg-surface p-6 space-y-4">
+                <h2 className="text-base font-bold text-ink">Ubah kata sandi</h2>
+                <p className="text-xs text-ink-2">
+                  Setelah kata sandi diubah, seluruh sesi pada perangkat lain akan dikeluarkan otomatis.
+                </p>
+                <div>
+                  <label htmlFor="pw-cur" className="mb-1 block text-xs font-semibold text-ink">
+                    Kata sandi saat ini
+                  </label>
+                  <input
+                    id="pw-cur"
+                    type="password"
+                    required
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="pw-new" className="mb-1 block text-xs font-semibold text-ink">
+                    Kata sandi baru (min. 8 karakter)
+                  </label>
+                  <input
+                    id="pw-new"
+                    type="password"
+                    required
+                    minLength={8}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="pw-conf" className="mb-1 block text-xs font-semibold text-ink">
+                    Konfirmasi kata sandi baru
+                  </label>
+                  <input
+                    id="pw-conf"
+                    type="password"
+                    required
+                    minLength={8}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="min-h-11 rounded-lg bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+                >
+                  Simpan kata sandi baru
+                </button>
+              </form>
+
+              <div className="rounded-lg border border-line bg-surface p-6 space-y-4">
+                <h2 className="text-base font-bold text-ink">Ganti alamat email</h2>
+                <p className="text-xs text-ink-2">Email aktif saat ini: {user.email}</p>
+                {emailStep === 'request' ? (
+                  <form onSubmit={requestEmailChange} className="space-y-4">
+                    <div>
+                      <label htmlFor="em-new" className="mb-1 block text-xs font-semibold text-ink">
+                        Alamat email baru
+                      </label>
+                      <input
+                        id="em-new"
+                        type="email"
+                        required
+                        value={newEmail}
+                        onChange={(e) => setNewEmail(e.target.value)}
+                        placeholder="emailbaru@mail.kampus.ac.id"
+                        className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={busy}
+                      className="min-h-11 rounded-lg border border-line-strong bg-canvas px-5 text-sm font-semibold text-ink hover:bg-subtle disabled:opacity-50"
+                    >
+                      Kirim kode OTP ke email baru
+                    </button>
+                  </form>
+                ) : (
+                  <form onSubmit={verifyEmailChange} className="space-y-4">
+                    <div>
+                      <label htmlFor="em-otp" className="mb-1 block text-xs font-semibold text-ink">
+                        Kode OTP untuk {newEmail}
+                      </label>
+                      <input
+                        id="em-otp"
+                        type="text"
+                        inputMode="numeric"
+                        required
+                        value={emailOtp}
+                        onChange={(e) => setEmailOtp(e.target.value)}
+                        placeholder="000000"
+                        className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 font-mono text-base tracking-widest"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={busy}
+                      className="min-h-11 rounded-lg bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+                    >
+                      Verifikasi & ganti email
+                    </button>
+                  </form>
+                )}
+              </div>
+            </div>
+          )}
+
+          {tab === 'perangkat' && (
+            <section className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-ink-2">
+                  Keluar dari perangkat yang tidak kamu kenali untuk melindungi akun dan saldo escrow.
+                </p>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void logoutAll()}
+                  className="min-h-10 rounded-lg border border-[#FECDD3] px-4 text-xs font-semibold text-err-text hover:bg-err-bg"
+                >
+                  Keluar dari semua perangkat
+                </button>
+              </div>
+              {devices.length === 0 ? (
+                <EmptyState
+                  title="Tidak ada daftar perangkat aktif"
+                  description="Sesi perangkat yang sedang masuk akan ditampilkan di sini."
+                />
+              ) : (
+                <div className="divide-y divide-line rounded-lg border border-line bg-surface">
+                  {devices.map((dev) => (
+                    <div key={String(dev.id)} className="flex flex-wrap items-center justify-between gap-4 p-4">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-bold text-ink">{dev.nama_perangkat || 'Perangkat Web'}</p>
+                          {dev.perangkat_ini && <StatusTag label="Perangkat ini" tone="ok" showLiveDot />}
+                        </div>
+                        <p className="text-xs text-ink-2">
+                          Terakhir aktif: {formatDateWib(dev.terakhir_dipakai || dev.dibuat_pada)}
+                        </p>
+                      </div>
+                      {!dev.perangkat_ini && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void revokeDevice(dev.id)}
+                          className="min-h-9 rounded-lg border border-[#FECDD3] px-3 text-xs font-semibold text-err-text hover:bg-err-bg"
+                        >
+                          Keluarkan
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+          {tab === 'notifikasi' && (
+            <section className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-bold text-ink">Kotak masuk notifikasi</h2>
+                {unreadCount > 0 && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void markAllNotificationsRead()}
+                    className="text-xs font-semibold text-brand hover:underline"
+                  >
+                    Tandai semua dibaca
+                  </button>
+                )}
+              </div>
+              {notifications.length === 0 ? (
+                <EmptyState
+                  title="Belum ada notifikasi"
+                  description="Pembaruan pesanan, pembayaran escrow, verifikasi KTM, dan pengumuman akan muncul di sini."
+                />
+              ) : (
+                <div className="divide-y divide-line rounded-lg border border-line bg-surface">
+                  {notifications.map((n) => (
+                    <div
+                      key={n.id}
+                      className={`flex flex-wrap items-start justify-between gap-3 p-4 ${
+                        n.dibaca_pada ? '' : 'bg-brand-soft/40'
+                      }`}
+                    >
+                      <div className="space-y-1">
+                        <p className="text-sm font-semibold text-ink">{n.judul || 'Pemberitahuan'}</p>
+                        <p className="text-xs text-ink-2">{n.isi || n.pesan || '-'}</p>
+                        <p className="text-[11px] text-ink-muted">{formatDateWib(n.created_at)}</p>
+                      </div>
+                      {!n.dibaca_pada && (
+                        <button
+                          type="button"
+                          onClick={() => void markNotificationRead(n.id)}
+                          className="min-h-9 rounded-lg border border-line-strong bg-surface px-3 text-xs font-semibold text-ink hover:bg-subtle"
+                        >
+                          Tandai dibaca
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+          {tab === 'favorit' && (
+            favorites.length === 0 ? (
+              <EmptyState
+                title="Belum ada jasa favorit"
+                description="Simpan jasa yang ingin kamu bandingkan atau pesan lagi di lain waktu dari halaman detail jasa."
+                action={
+                  <Link
+                    to="/"
+                    className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white"
+                  >
+                    Jelajahi katalog
+                  </Link>
+                }
+              />
+            ) : (
+              <div className="divide-y divide-line rounded-lg border border-line bg-surface">
+                {favorites.map((fav) => {
+                  const svcId = fav.jasa?.id || fav.jasa_id || fav.id
+                  const title = fav.jasa?.judul || fav.judul || 'Jasa tersimpan'
+                  const price = fav.jasa?.harga ?? fav.harga
+                  return (
+                    <div key={fav.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+                      <div>
+                        <Link to={`/jasa/${svcId}`} className="text-sm font-bold text-ink hover:text-brand hover:underline">
+                          {title}
+                        </Link>
+                        {typeof price === 'number' && (
+                          <p className="text-xs text-ink-2">{formatRupiah(price)}</p>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void removeFavorite(svcId)}
+                        className="min-h-9 rounded-lg border border-line-strong px-3 text-xs font-semibold text-err-text hover:bg-err-bg"
+                      >
+                        Hapus
+                      </button>
+                    </div>
+                  )
+                })}
+              </div>
+            )
+          )}
+
+          {tab === 'sanksi' && (
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              <section className="space-y-4">
+                <h2 className="text-base font-bold text-ink">Riwayat sanksi akun ({sanctions.length})</h2>
+                {sanctions.length === 0 ? (
+                  <EmptyState
+                    title="Tidak ada catatan sanksi"
+                    description="Akunmu berada dalam status baik dan patuh terhadap Syarat dan Ketentuan Beresin."
+                  />
+                ) : (
+                  <div className="divide-y divide-line rounded-lg border border-line bg-surface">
+                    {sanctions.map((s) => (
+                      <div key={s.id} className="p-4 space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <StatusTag label={s.tingkat.toUpperCase()} tone="err" />
+                          <span className="text-xs text-ink-2">{formatDateWib(s.created_at)}</span>
+                        </div>
+                        <p className="text-sm text-ink">{s.alasan || '-'}</p>
+                        {s.sampai && <p className="text-xs text-ink-2">Berlaku sampai: {formatDateWib(s.sampai)}</p>}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {appeals.length > 0 && (
+                  <div className="space-y-2 pt-2">
+                    <h3 className="text-sm font-bold text-ink">Status banding saya</h3>
+                    <div className="divide-y divide-line rounded-lg border border-line bg-surface">
+                      {appeals.map((ap) => (
+                        <div key={ap.id} className="p-4 space-y-1">
+                          <div className="flex items-center justify-between">
+                            <span className="font-mono text-xs text-ink-2">#{ap.id}</span>
+                            <StatusTag label={ap.status || 'DIAJUKAN'} tone={orderStatusTone(ap.status)} />
+                          </div>
+                          <p className="text-xs text-ink">{ap.alasan}</p>
+                          {ap.catatan_admin && (
+                            <p className="text-xs text-ink-2">Catatan Admin: {ap.catatan_admin}</p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </section>
+
+              <form onSubmit={submitAppeal} className="h-fit rounded-lg border border-line bg-surface p-6 space-y-4">
+                <h2 className="text-base font-bold text-ink">Ajukan banding sanksi</h2>
+                <p className="text-xs text-ink-2">
+                  Banding akan diperiksa oleh Admin yang berbeda dari penjatuh sanksi awal untuk menjaga objektivitas.
+                </p>
+                <div>
+                  <label htmlFor="ap-sanksi" className="mb-1 block text-xs font-semibold text-ink">
+                    Pilih sanksi terkait
+                  </label>
+                  <select
+                    id="ap-sanksi"
+                    required
+                    value={appealSanctionId}
+                    onChange={(e) => setAppealSanctionId(e.target.value)}
+                    className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
+                  >
+                    <option value="">Pilih sanksi</option>
+                    {sanctions.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.tingkat.toUpperCase()} - {(s.alasan || s.id).slice(0, 40)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="ap-alasan" className="mb-1 block text-xs font-semibold text-ink">
+                    Penjelasan dan klarifikasi (min. 20 karakter)
+                  </label>
+                  <textarea
+                    id="ap-alasan"
+                    rows={4}
+                    required
+                    minLength={20}
+                    value={appealReason}
+                    onChange={(e) => setAppealReason(e.target.value)}
+                    placeholder="Jelaskan kronologi dan bukti pendukung keberatanmu"
+                    className="w-full rounded-lg border border-line-strong bg-canvas p-3 text-sm"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={busy || sanctions.length === 0}
+                  className="min-h-11 w-full rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+                >
+                  Kirim pengajuan banding
+                </button>
+              </form>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { BrandLogo } from '../components/BrandLogo'
-import { apiRequest, ApiError, setTokens } from '../lib/api'
+import { apiRequest, ApiError, extractTokensFromPayload, setTokens } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
 
 type AuthTab = 'login' | 'register' | 'otp' | 'forgot'
@@ -21,6 +21,11 @@ export function AuthPage() {
   const [noWhatsapp, setNoWhatsapp] = useState('')
   const [setuju, setSetuju] = useState(false)
   const [otpKode, setOtpKode] = useState('')
+  const [resetIdentifier, setResetIdentifier] = useState('')
+  const [resetOtp, setResetOtp] = useState('')
+  const [resetNewPass, setResetNewPass] = useState('')
+  const [resetNewPassConfirm, setResetNewPassConfirm] = useState('')
+  const [resetStep, setResetStep] = useState<'request' | 'verify'>('request')
 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -92,14 +97,80 @@ export function AuthPage() {
         method: 'POST',
         body: { email, kode: otpKode, device_name: 'Beresin Web' },
       })
-      const token =
-        (typeof res.data?.access_token === 'string' && res.data.access_token) ||
-        (typeof res.data?.token === 'string' && res.data.token)
-      if (token) setTokens(token)
+      const { accessToken, refreshToken } = extractTokensFromPayload(res.data)
+      if (accessToken) setTokens(accessToken, refreshToken)
       await refreshUser()
       navigate('/')
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Verifikasi OTP gagal.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleResendOtp() {
+    if (!email.trim()) {
+      setError('Masukkan email yang terdaftar terlebih dahulu.')
+      return
+    }
+    setBusy(true)
+    setError(null)
+    setInfo(null)
+    try {
+      const res = await apiRequest('/auth/resend-otp', {
+        method: 'POST',
+        body: { email: email.trim() },
+      })
+      setInfo(res.message || 'Kode OTP baru telah dikirim jika email belum terverifikasi.')
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Gagal mengirim ulang kode OTP.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleSendResetOtp(e: React.FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    setInfo(null)
+    try {
+      const res = await apiRequest('/auth/reset-password/otp', {
+        method: 'POST',
+        body: { identifier: resetIdentifier.trim() || email.trim() },
+      })
+      setInfo(res.message || 'Kode OTP pemulihan kata sandi telah dikirim.')
+      setResetStep('verify')
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Gagal mengirim kode OTP pemulihan.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleVerifyResetOtp(e: React.FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    setInfo(null)
+    try {
+      const res = await apiRequest('/auth/reset-password/otp/verify', {
+        method: 'POST',
+        body: {
+          identifier: resetIdentifier.trim() || email.trim(),
+          kode: resetOtp.trim(),
+          password: resetNewPass,
+          password_confirmation: resetNewPassConfirm,
+        },
+      })
+      setInfo(res.message || 'Kata sandi berhasil diperbarui. Silakan masuk kembali.')
+      setResetStep('request')
+      setResetOtp('')
+      setResetNewPass('')
+      setResetNewPassConfirm('')
+      setTab('login')
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Gagal memperbarui kata sandi.')
     } finally {
       setBusy(false)
     }
@@ -387,33 +458,127 @@ export function AuthPage() {
           >
             {busy ? 'Memverifikasi...' : 'Verifikasi OTP'}
           </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void handleResendOtp()}
+            className="min-h-10 w-full rounded-lg border border-line-strong bg-surface px-4 text-xs font-semibold text-ink hover:bg-subtle disabled:opacity-50"
+          >
+            Kirim ulang kode OTP
+          </button>
         </form>
       )}
 
       {tab === 'forgot' && (
-        <form onSubmit={handleForgot} className="rounded-lg border border-line bg-surface p-6 space-y-4">
-          <div>
-            <label htmlFor="fg-email" className="mb-1.5 block text-sm font-semibold text-ink">
-              Email akun
-            </label>
-            <input
-              id="fg-email"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="nama@mail.kampus.ac.id"
-              className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={busy}
-            className="min-h-12 w-full rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
-          >
-            {busy ? 'Mengirim...' : 'Kirim tautan pemulihan'}
-          </button>
-        </form>
+        <div className="space-y-4">
+          <form onSubmit={handleForgot} className="rounded-lg border border-line bg-surface p-6 space-y-4">
+            <h2 className="text-sm font-bold text-ink">Kirim tautan reset via email</h2>
+            <div>
+              <label htmlFor="fg-email" className="mb-1.5 block text-sm font-semibold text-ink">
+                Email akun
+              </label>
+              <input
+                id="fg-email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="nama@mail.kampus.ac.id"
+                className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={busy}
+              className="min-h-11 w-full rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+            >
+              {busy ? 'Mengirim...' : 'Kirim tautan pemulihan'}
+            </button>
+          </form>
+
+          {resetStep === 'request' ? (
+            <form onSubmit={handleSendResetOtp} className="rounded-lg border border-line bg-surface p-6 space-y-4">
+              <h2 className="text-sm font-bold text-ink">Atau reset kata sandi dengan kode OTP</h2>
+              <div>
+                <label htmlFor="fg-id" className="mb-1.5 block text-sm font-semibold text-ink">
+                  Email atau nomor WhatsApp terdaftar
+                </label>
+                <input
+                  id="fg-id"
+                  type="text"
+                  required
+                  value={resetIdentifier}
+                  onChange={(e) => setResetIdentifier(e.target.value)}
+                  placeholder="nama@mail.kampus.ac.id atau 08xxxxxxxxxx"
+                  className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={busy}
+                className="min-h-11 w-full rounded-lg border border-line-strong bg-surface px-4 text-sm font-semibold text-ink hover:bg-subtle disabled:opacity-50"
+              >
+                {busy ? 'Mengirim OTP...' : 'Kirim kode OTP pemulihan'}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleVerifyResetOtp} className="rounded-lg border border-line bg-surface p-6 space-y-4">
+              <h2 className="text-sm font-bold text-ink">Masukkan OTP dan kata sandi baru</h2>
+              <div>
+                <label htmlFor="fg-otp" className="mb-1.5 block text-sm font-semibold text-ink">
+                  Kode OTP 6 digit
+                </label>
+                <input
+                  id="fg-otp"
+                  type="text"
+                  inputMode="numeric"
+                  required
+                  value={resetOtp}
+                  onChange={(e) => setResetOtp(e.target.value)}
+                  placeholder="000000"
+                  className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 font-mono text-base tracking-widest text-ink"
+                />
+              </div>
+              <div>
+                <label htmlFor="fg-newpass" className="mb-1.5 block text-sm font-semibold text-ink">
+                  Kata sandi baru
+                </label>
+                <input
+                  id="fg-newpass"
+                  type="password"
+                  required
+                  minLength={8}
+                  value={resetNewPass}
+                  onChange={(e) => setResetNewPass(e.target.value)}
+                  placeholder="Minimal 8 karakter"
+                  className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink"
+                />
+              </div>
+              <div>
+                <label htmlFor="fg-newpass-conf" className="mb-1.5 block text-sm font-semibold text-ink">
+                  Konfirmasi kata sandi baru
+                </label>
+                <input
+                  id="fg-newpass-conf"
+                  type="password"
+                  required
+                  minLength={8}
+                  value={resetNewPassConfirm}
+                  onChange={(e) => setResetNewPassConfirm(e.target.value)}
+                  placeholder="Ulangi kata sandi baru"
+                  className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={busy}
+                className="min-h-11 w-full rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+              >
+                {busy ? 'Menyimpan...' : 'Simpan kata sandi baru'}
+              </button>
+            </form>
+          )}
+        </div>
       )}
     </div>
   )
