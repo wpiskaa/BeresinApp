@@ -1,3 +1,5 @@
+import { handleDemoRequest, isDemoModeEnabled } from './demo-store'
+
 const ACCESS_TOKEN_KEY = 'beresin_access_token'
 const REFRESH_TOKEN_KEY = 'beresin_refresh_token'
 
@@ -186,6 +188,16 @@ export async function apiRequest<T = unknown>(
   path: string,
   options: ApiRequestOptions = {},
 ): Promise<ApiEnvelope<T>> {
+  if (isDemoModeEnabled()) {
+    try {
+      return await handleDemoRequest<T>(path, options)
+    } catch (err) {
+      const status = (err as { status?: number })?.status || 422
+      const msg = err instanceof Error ? err.message : 'Permintaan uji coba gagal.'
+      throw new ApiError(msg, status)
+    }
+  }
+
   const { method = 'GET', body, query, headers = {}, skipAuthRefresh = false } = options
   const url = getApiUrl(path, query)
 

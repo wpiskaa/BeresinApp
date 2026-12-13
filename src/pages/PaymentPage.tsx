@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ChevronLeftIcon, RefreshIcon, ShieldCheckIcon } from '../components/Icons'
+import { BookingStepper } from '../components/OrderStepper'
 import { orderStatusTone, StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
 import { apiRequest, ApiError, formatDateWib, formatRupiah } from '../lib/api'
@@ -205,6 +206,8 @@ export function PaymentPage() {
         </Link>
         <span className="text-xs font-semibold text-ink-2">Langkah 4 dari 4</span>
       </div>
+
+      <BookingStepper currentStep={paymentStatus === 'BERHASIL' ? 4 : 3} />
 
       <div className="border-b border-line pb-5 space-y-1">
         <h1 className="text-2xl font-bold tracking-tight text-ink">Pembayaran escrow payment gateway</h1>

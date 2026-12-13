@@ -47,6 +47,7 @@ export function ServiceDetailPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [favMessage, setFavMessage] = useState<string | null>(null)
+  const [activePhotoIdx, setActivePhotoIdx] = useState(0)
 
   const loadDetail = useCallback(async () => {
     if (!id) return
@@ -111,20 +112,39 @@ export function ServiceDetailPage() {
       ) : (
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_320px]">
           <div className="space-y-6">
-            {/* Aspect-locked Hero Photo (R-40) */}
-            <div className="aspect-[16/9] w-full overflow-hidden rounded-lg border border-line bg-subtle">
-              {service.fotos?.[0]?.url ? (
-                <img
-                  src={service.fotos[0].url}
-                  alt={service.judul}
-                  width={960}
-                  height={540}
-                  fetchPriority="high"
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center text-sm text-ink-muted">
-                  Penyedia belum mengunggah foto untuk jasa ini
+            {/* Aspect-locked Hero Photo + Multi-photo Switcher */}
+            <div className="space-y-2.5">
+              <div className="aspect-[16/9] w-full overflow-hidden rounded-xl border border-line bg-subtle">
+                {service.fotos?.[activePhotoIdx]?.url || service.fotos?.[0]?.url ? (
+                  <img
+                    src={service.fotos?.[activePhotoIdx]?.url || service.fotos?.[0]?.url}
+                    alt={service.judul}
+                    width={960}
+                    height={540}
+                    fetchPriority="high"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center text-sm text-ink-muted">
+                    Penyedia belum mengunggah foto untuk jasa ini
+                  </div>
+                )}
+              </div>
+              {service.fotos && service.fotos.length > 1 && (
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {service.fotos.map((f, idx) => (
+                    <button
+                      key={String(f.id ?? idx)}
+                      type="button"
+                      onClick={() => setActivePhotoIdx(idx)}
+                      aria-label={`Lihat foto ${idx + 1}`}
+                      className={`h-14 w-24 shrink-0 overflow-hidden rounded-lg border-2 ${
+                        activePhotoIdx === idx ? 'border-brand' : 'border-line'
+                      }`}
+                    >
+                      <img src={f.url} alt="" className="h-full w-full object-cover" />
+                    </button>
+                  ))}
                 </div>
               )}
             </div>
@@ -165,6 +185,42 @@ export function ServiceDetailPage() {
                   <span>Pesanan selesai: {service.penyedia.jumlah_selesai ?? 0}</span>
                   <span>Skor keandalan: {service.penyedia.skor_keandalan ?? '-'}</span>
                 </div>
+              </section>
+            )}
+
+            {/* Schedule & Meeting Points */}
+            {((service.jadwals && service.jadwals.length > 0) ||
+              (service.titik_temus && service.titik_temus.length > 0)) && (
+              <section className="grid grid-cols-1 gap-4 border-b border-line pb-6 sm:grid-cols-2">
+                {service.jadwals && service.jadwals.length > 0 && (
+                  <div className="space-y-2">
+                    <h2 className="text-sm font-bold text-ink">Jadwal & kuota harian</h2>
+                    <ul className="space-y-1.5 text-xs text-ink-2">
+                      {service.jadwals.map((j, i) => (
+                        <li
+                          key={i}
+                          className="flex items-center justify-between rounded-lg border border-line bg-surface px-3 py-2"
+                        >
+                          <span className="font-semibold text-ink">{j.hari}</span>
+                          <span>
+                            {j.jam_mulai} - {j.jam_selesai} WIB
+                          </span>
+                          <span className="font-mono text-brand">Kuota {j.kuota}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {service.titik_temus && service.titik_temus.length > 0 && (
+                  <div className="space-y-2">
+                    <h2 className="text-sm font-bold text-ink">Titik temu resmi</h2>
+                    <div className="flex flex-wrap gap-2">
+                      {service.titik_temus.map((mp) => (
+                        <StatusTag key={mp.id} label={mp.nama} tone="neutral" />
+                      ))}
+                    </div>
+                  </div>
+                )}
               </section>
             )}
 

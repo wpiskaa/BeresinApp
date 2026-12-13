@@ -222,15 +222,18 @@ export function CatalogPage() {
         </div>
       )}
 
-      {/* Calm Utilitarian Page Header (One Focal Point: Search & Find Campus Service) */}
-      <section className="space-y-5 border-b border-line pb-8">
+      {/* Calm Utilitarian Page Header Card (One Focal Point: Search & Find Campus Service) */}
+      <section className="rounded-xl border border-line bg-surface p-5 sm:p-8 space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-2xl space-y-2">
-            <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-              Cari jasa mahasiswa di sekitar kampus
+            <p className="text-xs font-bold uppercase tracking-wider text-brand">
+              Marketplace Jasa Mahasiswa Satu Kampus
+            </p>
+            <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
+              Cari jasa terpercaya di sekitar kampus
             </h1>
             <p className="text-sm leading-relaxed text-ink-2 sm:text-base">
-              Berlaku dalam radius 3 km dari kampus dengan titik temu resmi, verifikasi KTM, dan pembayaran aman melalui escrow payment gateway.
+              Temukan mahasiswa terverifikasi KTM untuk desain, cetak jilid, dokumentasi, tutor, hingga servis laptop dalam radius 3 km dengan perlindungan escrow.
             </p>
           </div>
           {gatewayStatus?.gateway && (
@@ -267,8 +270,8 @@ export function CatalogPage() {
               type="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Cari jasa desain, cetak jilid, dokumentasi, tutor..."
-              className="min-h-12 w-full rounded-lg border border-line-strong bg-surface pl-10 pr-4 text-sm text-ink placeholder:text-ink-muted"
+              placeholder="Cari jasa desain, cetak jilid, dokumentasi, tutor, servis laptop..."
+              className="min-h-12 w-full rounded-lg border border-line-strong bg-canvas pl-10 pr-4 text-sm text-ink placeholder:text-ink-muted"
             />
           </div>
           <div className="flex gap-2">
@@ -301,7 +304,7 @@ export function CatalogPage() {
                   setQ(sg)
                   setSuggestions([])
                 }}
-                className="min-h-8 rounded-md border border-line bg-surface px-2.5 font-medium text-ink hover:border-brand hover:text-brand"
+                className="min-h-8 rounded-md border border-line bg-canvas px-2.5 font-medium text-ink hover:border-brand hover:text-brand"
               >
                 {sg}
               </button>
@@ -309,9 +312,9 @@ export function CatalogPage() {
           </div>
         )}
 
-        {/* Category Horizontal Strip (wraps cleanly, zero clipped chips) */}
+        {/* Category Horizontal Strip */}
         {categories.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Kategori jasa">
+          <div className="flex flex-wrap items-center gap-2 pt-1" role="tablist" aria-label="Kategori jasa">
             <button
               type="button"
               role="tab"
@@ -320,7 +323,7 @@ export function CatalogPage() {
               className={`min-h-10 rounded-lg border px-3.5 text-xs font-semibold ${
                 kategori === ''
                   ? 'border-brand bg-brand-soft text-brand'
-                  : 'border-line bg-surface text-ink-2 hover:text-ink'
+                  : 'border-line bg-canvas text-ink-2 hover:text-ink'
               }`}
             >
               Semua kategori
@@ -335,7 +338,7 @@ export function CatalogPage() {
                 className={`min-h-10 rounded-lg border px-3.5 text-xs font-semibold ${
                   kategori === cat.id
                     ? 'border-brand bg-brand-soft text-brand'
-                    : 'border-line bg-surface text-ink-2 hover:text-ink'
+                    : 'border-line bg-canvas text-ink-2 hover:text-ink'
                 }`}
               >
                 {cat.nama}
@@ -344,6 +347,22 @@ export function CatalogPage() {
             ))}
           </div>
         )}
+
+        {/* Factual Platform Safeguards Strip */}
+        <div className="grid grid-cols-1 gap-3 border-t border-line pt-5 text-xs text-ink-2 sm:grid-cols-3">
+          <div className="flex items-center gap-2">
+            <ShieldCheckIcon size={16} className="text-brand" />
+            <span>Penyedia wajib verifikasi KTM & selfie</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <PinIcon size={16} className="text-brand" />
+            <span>Serah terima di titik temu resmi kampus (3 km)</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="h-2.5 w-2.5 rounded-full bg-mint shrink-0" aria-hidden="true" />
+            <span>Dana ditahan escrow sampai kamu konfirmasi</span>
+          </div>
+        </div>
       </section>
 
       {/* Main Content: Left Filter Rail (Desktop) + Flat Hairline Service List */}
@@ -538,42 +557,38 @@ export function CatalogPage() {
               }
             />
           ) : (
-            <div className="divide-y divide-line rounded-lg border border-line bg-surface">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {services.map((svc) => {
                 const thumbUrl = svc.foto_utama || svc.fotos?.[0]?.url
                 const providerName = svc.penyedia?.nama_tampilan || svc.penyedia?.nama || 'Penyedia kampus'
+                const initials = providerName.slice(0, 2).toUpperCase()
                 return (
-                  <article key={svc.id} className="p-4 sm:p-5">
-                    <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-                      <Link
-                        to={`/jasa/${svc.id}`}
-                        className="block h-44 w-full shrink-0 overflow-hidden rounded-lg bg-subtle sm:h-28 sm:w-40"
-                      >
-                        {thumbUrl ? (
-                          <img
-                            src={thumbUrl}
-                            alt={svc.judul}
-                            width={320}
-                            height={224}
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <div className="flex h-full w-full items-center justify-center text-xs font-medium text-ink-muted">
-                            Tanpa foto
-                          </div>
-                        )}
-                      </Link>
+                  <article
+                    key={svc.id}
+                    className="flex flex-col overflow-hidden rounded-xl border border-line bg-surface transition-colors hover:border-line-strong"
+                  >
+                    <Link to={`/jasa/${svc.id}`} className="block aspect-[16/10] w-full overflow-hidden bg-subtle">
+                      {thumbUrl ? (
+                        <img
+                          src={thumbUrl}
+                          alt={svc.judul}
+                          width={480}
+                          height={300}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-xs font-medium text-ink-muted">
+                          Tanpa foto
+                        </div>
+                      )}
+                    </Link>
 
-                      <div className="min-w-0 flex-1 space-y-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          {svc.kategori?.nama && (
-                            <span className="text-xs font-semibold text-ink-2">{svc.kategori.nama}</span>
-                          )}
+                    <div className="flex flex-1 flex-col justify-between p-4 sm:p-5 space-y-4">
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {svc.kategori?.nama && <StatusTag label={svc.kategori.nama} tone="neutral" />}
                           {svc.penyedia?.status_verifikasi === 'DISETUJUI' && (
-                            <StatusTag label="Terverifikasi KTM" tone="ok" />
-                          )}
-                          {svc.harga_termasuk_biaya && (
-                            <StatusTag label="Termasuk biaya layanan" tone="neutral" />
+                            <StatusTag label="KTM Terverifikasi" tone="ok" />
                           )}
                         </div>
 
@@ -584,43 +599,60 @@ export function CatalogPage() {
                         </h3>
 
                         {svc.deskripsi && (
-                          <p className="line-clamp-2 text-sm text-ink-2">{svc.deskripsi}</p>
+                          <p className="line-clamp-2 text-xs leading-relaxed text-ink-2">{svc.deskripsi}</p>
                         )}
+                      </div>
 
-                        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                          <div className="flex flex-wrap items-center gap-3 text-xs text-ink-2">
+                      <div className="space-y-3 border-t border-line pt-3">
+                        <div className="flex items-center justify-between gap-2 text-xs text-ink-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-subtle text-[10px] font-bold text-ink"
+                              aria-hidden="true"
+                            >
+                              {initials}
+                            </span>
                             {svc.penyedia?.user_id || svc.penyedia?.id ? (
                               <Link
                                 to={`/penyedia/${svc.penyedia.user_id || svc.penyedia.id}`}
-                                className="font-semibold text-ink hover:text-brand hover:underline"
+                                className="truncate font-semibold text-ink hover:text-brand hover:underline"
                               >
                                 {providerName}
                               </Link>
                             ) : (
-                              <span className="font-semibold text-ink">{providerName}</span>
+                              <span className="truncate font-semibold text-ink">{providerName}</span>
                             )}
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
                             {typeof svc.penyedia?.rating_rata === 'number' && (
-                              <span>
-                                Rating {svc.penyedia.rating_rata.toFixed(1)}
-                                {typeof svc.penyedia.jumlah_ulasan === 'number'
-                                  ? ` (${svc.penyedia.jumlah_ulasan} ulasan)`
-                                  : ''}
+                              <span className="font-semibold text-ink">
+                                {svc.penyedia.rating_rata.toFixed(1)}/5
                               </span>
                             )}
                             {typeof svc.jarak_meter === 'number' && (
-                              <span className="inline-flex items-center gap-1">
-                                <PinIcon size={13} />
+                              <span className="inline-flex items-center gap-0.5 text-ink-2">
+                                <PinIcon size={12} />
                                 {svc.jarak_meter >= 1000
                                   ? `${(svc.jarak_meter / 1000).toFixed(1)} km`
                                   : `${svc.jarak_meter} m`}
                               </span>
                             )}
                           </div>
+                        </div>
 
-                          <div className="flex items-baseline gap-1.5">
-                            <span className="text-base font-bold text-ink">{formatRupiah(svc.harga)}</span>
-                            <span className="text-xs text-ink-2">/ {svc.satuan || 'proyek'}</span>
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <span className="text-base font-extrabold text-ink">{formatRupiah(svc.harga)}</span>
+                            <span className="ml-1 text-xs text-ink-2">
+                              / {(svc.satuan || 'proyek').replace('per_', '')}
+                            </span>
                           </div>
+                          <Link
+                            to={`/jasa/${svc.id}`}
+                            className="inline-flex min-h-9 items-center rounded-lg bg-brand-soft px-3 text-xs font-semibold text-brand hover:bg-brand hover:text-white"
+                          >
+                            Lihat detail
+                          </Link>
                         </div>
                       </div>
                     </div>
@@ -631,6 +663,29 @@ export function CatalogPage() {
           )}
         </section>
       </div>
+
+      {/* Concise 4-Step How Escrow Works Section */}
+      <section aria-label="Cara kerja transaksi aman" className="rounded-xl border border-line bg-surface p-6 space-y-4">
+        <div className="space-y-1">
+          <h2 className="text-base font-bold text-ink">Alur transaksi aman di Beresin</h2>
+          <p className="text-xs text-ink-2">
+            Dirancang agar pencari jasa maupun penyedia mahasiswa sama-sama terlindungi.
+          </p>
+        </div>
+        <ol className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+          {[
+            ['1. Pilih jasa atau buat permintaan', 'Bandingkan penyedia terverifikasi KTM, jadwal, dan lokasi titik temu resmi.'],
+            ['2. Bayar via escrow gateway', 'Pembayaran QRIS, VA, atau E-Wallet ditahan di escrow, bukan transfer pribadi.'],
+            ['3. Kerjakan & pantau di chat', 'Koordinasi aman dalam aplikasi dengan kode pertemuan 6 karakter dan bukti foto.'],
+            ['4. Konfirmasi & dana dilepas', 'Konfirmasi hasil pekerjaan agar dana cair ke penyedia atau ajukan sengketa bila bermasalah.'],
+          ].map(([title, desc]) => (
+            <li key={title} className="rounded-lg border border-line bg-canvas p-4 space-y-1.5">
+              <p className="font-bold text-ink">{title}</p>
+              <p className="leading-relaxed text-ink-2">{desc}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
     </div>
   )
 }

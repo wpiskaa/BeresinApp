@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { FileIcon, RefreshIcon, SendIcon, ShieldCheckIcon } from '../components/Icons'
+import { OrderLifecycleStepper } from '../components/OrderStepper'
 import { orderStatusTone, StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
 import { apiRequest, ApiError, formatDateWib, formatRupiah } from '../lib/api'
@@ -660,6 +661,8 @@ export function OrdersPage() {
                       </button>
                     </div>
                   </div>
+
+                  <OrderLifecycleStepper status={activeOrder.status} />
 
                   <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                     <div>

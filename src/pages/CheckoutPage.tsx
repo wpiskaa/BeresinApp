@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ChevronLeftIcon, ShieldCheckIcon } from '../components/Icons'
+import { BookingStepper } from '../components/OrderStepper'
 import { ErrorState, LoadingState } from '../components/UiStates'
 import { apiRequest, ApiError, formatRupiah } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
+import { isDemoModeEnabled } from '../lib/demo-store'
 
 interface ServiceInfo {
   id: string
@@ -29,7 +31,8 @@ export function CheckoutPage() {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
 
-  const [tanggal, setTanggal] = useState('')
+  const defaultTomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
+  const [tanggal, setTanggal] = useState(defaultTomorrow)
   const [jam, setJam] = useState('14:00')
   const [titikTemuId, setTitikTemuId] = useState('')
   const [selectedOpsis, setSelectedOpsis] = useState<string[]>([])
@@ -112,6 +115,8 @@ export function CheckoutPage() {
         </Link>
         <span className="text-xs font-semibold text-ink-2">Langkah 3 dari 4</span>
       </div>
+
+      <BookingStepper currentStep={2} />
 
       <h1 className="text-2xl font-bold tracking-tight text-ink">Formulir pesanan dan ringkasan biaya</h1>
 
@@ -271,7 +276,7 @@ export function CheckoutPage() {
               type="text"
               value={voucherCode}
               onChange={(e) => setVoucherCode(e.target.value)}
-              placeholder="Masukkan kode voucher bila ada"
+              placeholder={isDemoModeEnabled() ? 'Coba kode uji: KAMPUS5K' : 'Masukkan kode voucher bila ada'}
               className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink"
             />
           </div>

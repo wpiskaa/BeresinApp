@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { BrandLogo } from '../components/BrandLogo'
 import { apiRequest, ApiError, extractTokensFromPayload, setTokens } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
+import { isDemoModeEnabled } from '../lib/demo-store'
 
 type AuthTab = 'login' | 'register' | 'otp' | 'forgot' | 'reset_token'
 
@@ -225,6 +226,19 @@ export function AuthPage() {
     }
   }
 
+  async function quickDemoLogin(demoEmail: string, demoPassword: string, dest: string) {
+    setBusy(true)
+    setError(null)
+    try {
+      await login(demoEmail, demoPassword)
+      navigate(dest)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Gagal masuk akun uji coba.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   if (user) {
     return (
       <div className="mx-auto max-w-md px-4 py-12 space-y-4">
@@ -345,6 +359,30 @@ export function AuthPage() {
           >
             Lupa kata sandi?
           </button>
+
+          {isDemoModeEnabled() && (
+            <div className="space-y-2 border-t border-line pt-4">
+              <p className="text-xs font-semibold text-ink-2">Masuk cepat Mode Uji Coba:</p>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void quickDemoLogin('piska@kampus.ac.id', 'password123', '/')}
+                  className="min-h-10 rounded-lg border border-brand/40 bg-brand-soft px-3 text-xs font-semibold text-brand hover:bg-brand hover:text-white disabled:opacity-50"
+                >
+                  Akun Mahasiswa (Piska)
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void quickDemoLogin('admin@beresin.id', 'admin123', '/admin')}
+                  className="min-h-10 rounded-lg border border-line-strong bg-canvas px-3 text-xs font-semibold text-ink hover:bg-subtle disabled:opacity-50"
+                >
+                  Akun Admin Operasional
+                </button>
+              </div>
+            </div>
+          )}
         </form>
       )}
 

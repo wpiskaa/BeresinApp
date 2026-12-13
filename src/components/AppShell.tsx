@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { apiRequest } from '../lib/api'
+import { apiRequest, clearTokens } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
+import { isDemoModeEnabled, resetDemoDatabase, setDemoModeEnabled } from '../lib/demo-store'
 import { AiAssistantDrawer } from './AiAssistantDrawer'
 import { BrandLogo } from './BrandLogo'
 import { BagIcon, BriefcaseIcon, ChatIcon, HomeIcon, ListIcon, MenuIcon, UserIcon, CloseIcon } from './Icons'
@@ -50,6 +51,20 @@ export function AppShell({ children }: { children: ReactNode }) {
   const activeOrderMatch = location.pathname.match(/^\/pesanan\/([^/]+)/)
   const activeOrderId = activeOrderMatch ? activeOrderMatch[1] : undefined
   const isProviderMode = user?.role_aktif === 'jasa'
+  const showModeBar = import.meta.env.VITE_DEMO_MODE !== 'false'
+  const demoActive = isDemoModeEnabled()
+
+  function handleSwitchDataMode() {
+    clearTokens()
+    setDemoModeEnabled(!demoActive)
+    window.location.reload()
+  }
+
+  function handleResetDemo() {
+    clearTokens()
+    resetDemoDatabase()
+    window.location.reload()
+  }
 
   async function handleRoleToggle() {
     if (!user || roleBusy) return
@@ -70,6 +85,43 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         Langsung ke konten utama
       </a>
+
+      {/* Honest Mode Switcher Utility Strip (hidden automatically when VITE_DEMO_MODE=false in production) */}
+      {showModeBar && (
+        <div className="border-b border-line bg-ink text-white">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs sm:px-6">
+            <div className="flex items-center gap-2">
+              <span
+                className={`h-2 w-2 rounded-full ${demoActive ? 'bg-mint' : 'bg-[#D6D3D1]'}`}
+                aria-hidden="true"
+              />
+              <span>
+                {demoActive
+                  ? 'Mode Uji Coba Aktif (data dummy interaktif untuk simulasi penuh)'
+                  : 'Terhubung ke Server Live (/api/v1)'}
+              </span>
+            </div>
+            <div className="flex items-center gap-3">
+              {demoActive && (
+                <button
+                  type="button"
+                  onClick={handleResetDemo}
+                  className="text-xs font-medium text-[#D6D3D1] underline underline-offset-2 hover:text-white"
+                >
+                  Reset data uji
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleSwitchDataMode}
+                className="rounded-md bg-white/15 px-2.5 py-1 text-xs font-semibold text-white hover:bg-white/25"
+              >
+                {demoActive ? 'Pindah ke Server Live' : 'Aktifkan Mode Uji Coba'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Top Navigation Bar */}
       <header className="sticky top-0 z-30 border-b border-line bg-surface">
