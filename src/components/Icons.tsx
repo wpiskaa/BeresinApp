@@ -1,0 +1,187 @@
+import type { SVGProps } from 'react'
+
+type IconProps = SVGProps<SVGSVGElement> & { size?: number }
+
+function BaseIcon({ size = 18, children, className = '', ...rest }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={`shrink-0 ${className}`}
+      {...rest}
+    >
+      {children}
+    </svg>
+  )
+}
+
+export function SearchIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20L16.2 16.2" />
+    </BaseIcon>
+  )
+}
+
+export function PinIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M12 21S18 14.5 18 10a6 6 0 1 0-12 0c0 4.5 6 11 6 11Z" />
+      <circle cx="12" cy="10" r="2" />
+    </BaseIcon>
+  )
+}
+
+export function ShieldCheckIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M12 3L4 6.5V11.5C4 16.5 7.4 20.6 12 22C16.6 20.6 20 16.5 20 11.5V6.5L12 3Z" />
+      <path d="M8.5 12.2L10.8 14.5L15.5 9.8" />
+    </BaseIcon>
+  )
+}
+
+export function SlidersIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M4 7H20M4 17H20" />
+      <circle cx="9" cy="7" r="2.2" fill="var(--color-surface)" />
+      <circle cx="15" cy="17" r="2.2" fill="var(--color-surface)" />
+    </BaseIcon>
+  )
+}
+
+export function HomeIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M3 10.5L12 3L21 10.5V20H15V14H9V20H3V10.5Z" />
+    </BaseIcon>
+  )
+}
+
+export function ListIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M8 6H20M8 12H20M8 18H20M4 6H4.01M4 12H4.01M4 18H4.01" />
+    </BaseIcon>
+  )
+}
+
+export function BagIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <rect x="4" y="7" width="16" height="13" rx="2" />
+      <path d="M9 7V6a3 3 0 0 1 6 0v1" />
+    </BaseIcon>
+  )
+}
+
+export function ChatIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4V6Z" />
+      <path d="M8.5 9.5H15.5M8.5 13H13" />
+    </BaseIcon>
+  )
+}
+
+export function UserIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M5 20c0-3.3 3.1-6 7-6s7 2.7 7 6" />
+    </BaseIcon>
+  )
+}
+
+export function BriefcaseIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <rect x="3" y="7" width="18" height="13" rx="2" />
+      <path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2" />
+    </BaseIcon>
+  )
+}
+
+export function AlertIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M12 3L21 19H3L12 3Z" />
+      <path d="M12 10V13.5M12 16.5H12.01" />
+    </BaseIcon>
+  )
+}
+
+export function InboxIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M3 13H8L10 16H14L16 13H21" />
+    </BaseIcon>
+  )
+}
+
+export function RefreshIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5" />
+    </BaseIcon>
+  )
+}
+
+export function SendIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M21 3L10 14M21 3L14 21L10 14L3 10L21 3Z" />
+    </BaseIcon>
+  )
+}
+
+export function CloseIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M6 6L18 18M18 6L6 18" />
+    </BaseIcon>
+  )
+}
+
+export function ChevronLeftIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M15 6L9 12L15 18" />
+    </BaseIcon>
+  )
+}
+
+export function MenuIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M4 7H20M4 12H20M4 17H20" />
+    </BaseIcon>
+  )
+}
+
+export function CheckIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M5 12.5L9.5 17L19 7.5" />
+    </BaseIcon>
+  )
+}
+
+export function FileIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M6 3h8l4 4v14H6V3Z" />
+      <path d="M14 3v4h4M9 12h6M9 16h4" />
+    </BaseIcon>
+  )
+}

@@ -1,0 +1,246 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { ChevronLeftIcon, ShieldCheckIcon } from '../components/Icons'
+import { StatusTag } from '../components/StatusTag'
+import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
+import { apiRequest, ApiError, formatDateWib, formatRupiah } from '../lib/api'
+import { useAuth } from '../lib/auth-context'
+
+interface ServiceDetail {
+  id: string
+  judul: string
+  deskripsi?: string
+  harga: number
+  satuan?: string
+  durasi_menit?: number
+  harga_termasuk_biaya?: boolean
+  fotos?: Array<{ id?: string; url: string }>
+  opsis?: Array<{ id: string; nama: string; harga_tambahan: number }>
+  jadwals?: Array<{ hari: string; jam_mulai: string; jam_selesai: string; kuota: number }>
+  titik_temus?: Array<{ id: string; nama: string }>
+  kategori?: { nama?: string } | null
+  penyedia?: {
+    user_id?: string
+    nama_tampilan?: string
+    bio?: string
+    rating_rata?: number
+    jumlah_selesai?: number
+    skor_keandalan?: number
+    status_verifikasi?: string
+  } | null
+}
+
+interface ReviewItem {
+  id: string
+  rating: number
+  komentar?: string
+  balasan?: string
+  created_at?: string
+  penulis?: { nama?: string } | null
+}
+
+export function ServiceDetailPage() {
+  const { id } = useParams<{ id: string }>()
+  const { user } = useAuth()
+  const [service, setService] = useState<ServiceDetail | null>(null)
+  const [reviews, setReviews] = useState<ReviewItem[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [favMessage, setFavMessage] = useState<string | null>(null)
+
+  const loadDetail = useCallback(async () => {
+    if (!id) return
+    setLoading(true)
+    setError(null)
+    try {
+      const [svcRes, revRes] = await Promise.all([
+        apiRequest<ServiceDetail>(`/services/${id}`),
+        apiRequest<ReviewItem[]>(`/services/${id}/reviews`).catch(() => ({ data: [] as ReviewItem[] })),
+      ])
+      setService(svcRes.data)
+      setReviews(Array.isArray(revRes.data) ? revRes.data : [])
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Gagal memuat detail jasa.')
+    } finally {
+      setLoading(false)
+    }
+  }, [id])
+
+  useEffect(() => {
+    void loadDetail()
+  }, [loadDetail])
+
+  async function saveFavorite() {
+    if (!id) return
+    setFavMessage(null)
+    try {
+      await apiRequest(`/favorites/${id}`, { method: 'POST' })
+      setFavMessage('Disimpan ke daftar favorit.')
+    } catch (err) {
+      setFavMessage(err instanceof ApiError ? err.message : 'Gagal menyimpan favorit.')
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-10 space-y-6">
+      <Link
+        to="/"
+        className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-ink-2 hover:text-ink"
+      >
+        <ChevronLeftIcon size={18} />
+        Kembali ke katalog
+      </Link>
+
+      {loading ? (
+        <LoadingState label="Memuat detail layanan..." />
+      ) : error ? (
+        <ErrorState message={error} onRetry={() => void loadDetail()} />
+      ) : !service ? (
+        <EmptyState
+          title="Layanan tidak ditemukan"
+          description="Jasa ini mungkin sudah diarsipkan oleh penyedia atau tidak tersedia lagi."
+          action={
+            <Link
+              to="/"
+              className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white"
+            >
+              Lihat jasa lainnya
+            </Link>
+          }
+        />
+      ) : (
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_320px]">
+          <div className="space-y-6">
+            {/* Aspect-locked Hero Photo (R-40) */}
+            <div className="aspect-[16/9] w-full overflow-hidden rounded-lg border border-line bg-subtle">
+              {service.fotos?.[0]?.url ? (
+                <img
+                  src={service.fotos[0].url}
+                  alt={service.judul}
+                  width={960}
+                  height={540}
+                  fetchPriority="high"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center text-sm text-ink-muted">
+                  Penyedia belum mengunggah foto untuk jasa ini
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-3 border-b border-line pb-6">
+              <div className="flex flex-wrap items-center gap-2">
+                {service.kategori?.nama && <StatusTag label={service.kategori.nama} tone="neutral" />}
+                {service.penyedia?.status_verifikasi === 'DISETUJUI' && (
+                  <StatusTag label="Penyedia Terverifikasi KTM" tone="ok" />
+                )}
+              </div>
+              <h1 className="text-2xl font-bold tracking-tight text-ink">{service.judul}</h1>
+              <p className="whitespace-pre-line text-sm leading-relaxed text-ink-2">
+                {service.deskripsi || 'Tidak ada deskripsi tambahan.'}
+              </p>
+            </div>
+
+            {/* Provider profile summary */}
+            {service.penyedia && (
+              <section className="space-y-2 border-b border-line pb-6">
+                <h2 className="text-sm font-bold text-ink">Profil penyedia</h2>
+                <p className="text-base font-semibold text-ink">
+                  {service.penyedia.nama_tampilan || 'Penyedia Terverifikasi'}
+                </p>
+                {service.penyedia.bio && <p className="text-sm text-ink-2">{service.penyedia.bio}</p>}
+                <div className="flex flex-wrap gap-4 text-xs text-ink-2">
+                  <span>Rating rata-rata: {service.penyedia.rating_rata ?? '-'}</span>
+                  <span>Pesanan selesai: {service.penyedia.jumlah_selesai ?? 0}</span>
+                  <span>Skor keandalan: {service.penyedia.skor_keandalan ?? '-'}</span>
+                </div>
+              </section>
+            )}
+
+            {/* Add-on Options */}
+            {service.opsis && service.opsis.length > 0 && (
+              <section className="space-y-3 border-b border-line pb-6">
+                <h2 className="text-sm font-bold text-ink">Opsi biaya tambahan</h2>
+                <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
+                  {service.opsis.map((op) => (
+                    <li key={op.id} className="flex items-center justify-between px-4 py-3 text-sm">
+                      <span className="text-ink">{op.nama}</span>
+                      <span className="font-semibold text-ink">+{formatRupiah(op.harga_tambahan)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {/* Verified Gateway Reviews */}
+            <section className="space-y-3">
+              <h2 className="text-sm font-bold text-ink">Ulasan pembeli terbayar ({reviews.length})</h2>
+              {reviews.length === 0 ? (
+                <p className="text-sm text-ink-2">
+                  Belum ada ulasan. Ulasan hanya dapat dikirim untuk pesanan yang selesai dan dibayar melalui payment gateway.
+                </p>
+              ) : (
+                <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
+                  {reviews.map((r) => (
+                    <li key={r.id} className="p-4 space-y-1.5">
+                      <div className="flex items-center justify-between text-xs text-ink-2">
+                        <span className="font-semibold text-ink">
+                          {r.penulis?.nama || 'Pembeli'} ({r.rating}/5)
+                        </span>
+                        <span>{formatDateWib(r.created_at)}</span>
+                      </div>
+                      {r.komentar && <p className="text-sm text-ink">{r.komentar}</p>}
+                      {r.balasan && (
+                        <p className="border-l-2 border-line-strong pl-3 text-xs text-ink-2">
+                          Balasan penyedia: {r.balasan}
+                        </p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
+
+          {/* Sticky Order Sidebar (Step 2 -> Step 3 of NFR-16 funnel) */}
+          <aside className="lg:sticky lg:top-24 h-fit rounded-lg border border-line bg-surface p-5 space-y-4">
+            <div>
+              <p className="text-xs font-medium text-ink-2">Harga mulai dari</p>
+              <div className="flex items-baseline gap-1.5 pt-1">
+                <span className="text-2xl font-bold text-ink">{formatRupiah(service.harga)}</span>
+                <span className="text-xs text-ink-2">/ {service.satuan || 'proyek'}</span>
+              </div>
+              {service.durasi_menit && (
+                <p className="mt-1 text-xs text-ink-2">Estimasi pengerjaan: {service.durasi_menit} menit</p>
+              )}
+            </div>
+
+            <div className="flex items-start gap-2.5 rounded-lg bg-brand-soft p-3 text-xs text-brand">
+              <ShieldCheckIcon size={16} className="mt-0.5" />
+              <span>Dana ditahan di escrow payment gateway sampai pekerjaan selesai dan dikonfirmasi.</span>
+            </div>
+
+            <Link
+              to={`/pesan/${service.id}`}
+              className="inline-flex min-h-12 w-full items-center justify-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
+            >
+              Lanjut ke formulir pesanan
+            </Link>
+
+            {user && (
+              <button
+                type="button"
+                onClick={() => void saveFavorite()}
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-line-strong bg-surface px-4 text-sm font-semibold text-ink hover:bg-subtle"
+              >
+                Simpan ke favorit
+              </button>
+            )}
+            {favMessage && <p className="text-xs text-ink-2">{favMessage}</p>}
+          </aside>
+        </div>
+      )}
+    </div>
+  )
+}

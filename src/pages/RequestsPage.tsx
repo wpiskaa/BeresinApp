@@ -1,0 +1,347 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { orderStatusTone, StatusTag } from '../components/StatusTag'
+import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
+import { apiRequest, ApiError, formatDateWib, formatRupiah } from '../lib/api'
+import { useAuth } from '../lib/auth-context'
+
+interface Category {
+  id: string
+  nama: string
+}
+
+interface MeetingPoint {
+  id: string
+  nama: string
+}
+
+interface OfferItem {
+  id: string
+  harga: number
+  durasi_menit?: number
+  catatan?: string
+  status?: string
+  penyedia?: { nama_tampilan?: string; rating_rata?: number; jumlah_selesai?: number } | null
+}
+
+interface ServiceRequestItem {
+  id: string
+  judul: string
+  deskripsi?: string
+  anggaran?: number | null
+  tenggat?: string
+  status?: string
+  penawarans?: OfferItem[]
+}
+
+export function RequestsPage() {
+  const { user } = useAuth()
+  const navigate = useNavigate()
+  const [requests, setRequests] = useState<ServiceRequestItem[]>([])
+  const [categories, setCategories] = useState<Category[]>([])
+  const [meetingPoints, setMeetingPoints] = useState<MeetingPoint[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [showCreate, setShowCreate] = useState(false)
+
+  // Form fields (StoreServiceRequestRequest)
+  const [judul, setJudul] = useState('')
+  const [kategoriId, setKategoriId] = useState('')
+  const [deskripsi, setDeskripsi] = useState('')
+  const [anggaran, setAnggaran] = useState('')
+  const [tenggat, setTenggat] = useState('')
+  const [titikTemuId, setTitikTemuId] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [formMsg, setFormMsg] = useState<string | null>(null)
+
+  const loadData = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const [catRes, mpRes] = await Promise.allSettled([
+        apiRequest<Category[]>('/categories'),
+        apiRequest<MeetingPoint[]>('/meeting-points'),
+      ])
+      if (catRes.status === 'fulfilled' && Array.isArray(catRes.value.data)) {
+        setCategories(catRes.value.data)
+      }
+      if (mpRes.status === 'fulfilled' && Array.isArray(mpRes.value.data)) {
+        setMeetingPoints(mpRes.value.data)
+      }
+      if (user) {
+        const reqRes = await apiRequest<ServiceRequestItem[]>('/requests')
+        setRequests(Array.isArray(reqRes.data) ? reqRes.data : [])
+      }
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Gagal memuat permintaan jasa.')
+    } finally {
+      setLoading(false)
+    }
+  }, [user])
+
+  useEffect(() => {
+    void loadData()
+  }, [loadData])
+
+  async function handleCreate(e: React.FormEvent) {
+    e.preventDefault()
+    setSubmitting(true)
+    setFormMsg(null)
+    try {
+      const fd = new FormData()
+      fd.append('judul', judul.trim())
+      fd.append('kategori_id', kategoriId)
+      fd.append('deskripsi', deskripsi.trim())
+      fd.append('tenggat', `${tenggat} 23:59:00`)
+      if (anggaran) fd.append('anggaran', anggaran)
+      if (titikTemuId) fd.append('titik_temu_id', titikTemuId)
+
+      await apiRequest('/requests', { method: 'POST', body: fd })
+      setJudul('')
+      setDeskripsi('')
+      setAnggaran('')
+      setShowCreate(false)
+      setFormMsg('Permintaan jasa berhasil dipublikasikan ke penyedia terverifikasi.')
+      await loadData()
+    } catch (err) {
+      setFormMsg(err instanceof ApiError ? err.message : 'Gagal membuat permintaan jasa.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function acceptOffer(reqId: string, offerId: string) {
+    setFormMsg(null)
+    try {
+      const res = await apiRequest<{ pesanan?: { id?: string }; id?: string }>(
+        `/requests/${reqId}/offers/${offerId}/accept`,
+        { method: 'POST' },
+      )
+      const orderId = res.data?.pesanan?.id || res.data?.id
+      if (orderId) navigate(`/pesanan/${orderId}`)
+      else await loadData()
+    } catch (err) {
+      setFormMsg(err instanceof ApiError ? err.message : 'Gagal menerima penawaran.')
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-10 space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-bold tracking-tight text-ink">Permintaan jasa dan penawaran</h1>
+          <p className="text-sm text-ink-2">
+            Umumkan kebutuhan bila jasa belum tersedia di katalog. Maksimal 10 penawaran dari penyedia terverifikasi per permintaan.
+          </p>
+        </div>
+        {user && (
+          <button
+            type="button"
+            onClick={() => setShowCreate((v) => !v)}
+            className="min-h-11 rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
+          >
+            {showCreate ? 'Tutup formulir' : 'Buat permintaan jasa'}
+          </button>
+        )}
+      </div>
+
+      {formMsg && (
+        <div role="status" className="rounded-lg bg-brand-soft px-4 py-3 text-sm font-medium text-brand">
+          {formMsg}
+        </div>
+      )}
+
+      {showCreate && user && (
+        <form onSubmit={handleCreate} className="rounded-lg border border-line bg-surface p-6 space-y-4">
+          <h2 className="text-base font-bold text-ink">Buat permintaan jasa baru</h2>
+          <p className="text-xs text-ink-2">
+            Isi permintaan divalidasi otomatis terhadap daftar layanan terlarang (joki tugas, skripsi, ujian, atau konten ilegal akan ditolak).
+          </p>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <label htmlFor="req-judul" className="mb-1.5 block text-sm font-semibold text-ink">
+                Judul kebutuhan
+              </label>
+              <input
+                id="req-judul"
+                type="text"
+                required
+                value={judul}
+                onChange={(e) => setJudul(e.target.value)}
+                placeholder="Contoh: Butuh fotografer dokumentasi wisuda area masjid kampus"
+                className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="req-cat" className="mb-1.5 block text-sm font-semibold text-ink">
+                Kategori
+              </label>
+              <select
+                id="req-cat"
+                required
+                value={kategoriId}
+                onChange={(e) => setKategoriId(e.target.value)}
+                className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
+              >
+                <option value="">Pilih kategori</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nama}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="req-mp" className="mb-1.5 block text-sm font-semibold text-ink">
+                Titik temu (radius 3 km)
+              </label>
+              <select
+                id="req-mp"
+                value={titikTemuId}
+                onChange={(e) => setTitikTemuId(e.target.value)}
+                className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
+              >
+                <option value="">Pilih titik temu</option>
+                {meetingPoints.map((mp) => (
+                  <option key={mp.id} value={mp.id}>
+                    {mp.nama}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="req-budget" className="mb-1.5 block text-sm font-semibold text-ink">
+                Perkiraan anggaran (Rp)
+              </label>
+              <input
+                id="req-budget"
+                type="number"
+                min={0}
+                value={anggaran}
+                onChange={(e) => setAnggaran(e.target.value)}
+                placeholder="Contoh: 150000"
+                className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="req-deadline" className="mb-1.5 block text-sm font-semibold text-ink">
+                Tenggat waktu
+              </label>
+              <input
+                id="req-deadline"
+                type="date"
+                required
+                value={tenggat}
+                onChange={(e) => setTenggat(e.target.value)}
+                className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label htmlFor="req-desc" className="mb-1.5 block text-sm font-semibold text-ink">
+                Deskripsi detail kebutuhan
+              </label>
+              <textarea
+                id="req-desc"
+                rows={3}
+                required
+                value={deskripsi}
+                onChange={(e) => setDeskripsi(e.target.value)}
+                placeholder="Jelaskan ruang lingkup, durasi, dan hasil yang diinginkan"
+                className="w-full rounded-lg border border-line-strong bg-canvas p-3 text-sm"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="min-h-11 rounded-lg bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+          >
+            {submitting ? 'Mengirim permintaan...' : 'Publikasikan permintaan'}
+          </button>
+        </form>
+      )}
+
+      {!user ? (
+        <EmptyState
+          title="Masuk untuk membuat atau melihat permintaan jasa"
+          description="Permintaan jasa yang kamu buat hanya ditampilkan kepada penyedia terverifikasi pada kategori dan zona kampus terkait."
+          action={
+            <Link
+              to="/auth"
+              className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
+            >
+              Masuk atau daftar
+            </Link>
+          }
+        />
+      ) : loading ? (
+        <LoadingState label="Memuat permintaan jasa dari GET /requests..." />
+      ) : error ? (
+        <ErrorState message={error} onRetry={() => void loadData()} />
+      ) : requests.length === 0 ? (
+        <EmptyState
+          title="Belum ada permintaan jasa aktif"
+          description="Jika layanan yang kamu cari belum tersedia di katalog, buat permintaan agar penyedia di sekitar kampus dapat mengajukan penawaran."
+          action={
+            <button
+              type="button"
+              onClick={() => setShowCreate(true)}
+              className="min-h-11 rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
+            >
+              Buat permintaan pertama
+            </button>
+          }
+        />
+      ) : (
+        <div className="space-y-4">
+          {requests.map((rq) => (
+            <article key={rq.id} className="rounded-lg border border-line bg-surface p-5 space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="space-y-1">
+                  <StatusTag label={rq.status || 'AKTIF'} tone={orderStatusTone(rq.status)} />
+                  <h2 className="text-base font-bold text-ink">{rq.judul}</h2>
+                  <p className="text-xs text-ink-2">
+                    Anggaran: {formatRupiah(rq.anggaran)} · Tenggat: {formatDateWib(rq.tenggat)}
+                  </p>
+                </div>
+              </div>
+              {rq.deskripsi && <p className="text-sm text-ink-2">{rq.deskripsi}</p>}
+
+              {rq.penawarans && rq.penawarans.length > 0 && (
+                <div className="divide-y divide-line border-t border-line pt-3">
+                  {rq.penawarans.map((of) => (
+                    <div key={of.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                      <div className="space-y-0.5">
+                        <p className="text-sm font-semibold text-ink">
+                          {of.penyedia?.nama_tampilan || 'Penyedia Terverifikasi'}
+                        </p>
+                        <p className="text-xs text-ink-2">
+                          {formatRupiah(of.harga)} · Durasi {of.durasi_menit ?? '-'} menit
+                        </p>
+                        {of.catatan && <p className="text-xs text-ink-2">{of.catatan}</p>}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void acceptOffer(rq.id, of.id)}
+                        className="min-h-10 rounded-lg bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-dark"
+                      >
+                        Terima penawaran
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </article>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
