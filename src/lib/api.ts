@@ -1,7 +1,7 @@
 const ACCESS_TOKEN_KEY = 'beresin_access_token'
 const REFRESH_TOKEN_KEY = 'beresin_refresh_token'
 
-export const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, '') || '/api'
+export const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, '') || '/api/v1'
 
 export interface ApiMeta {
   current_page?: number

@@ -26,6 +26,60 @@ interface StatusPayload {
   waktu?: string
 }
 
+function renderInlineBold(text: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g)
+  return parts.map((part, idx) =>
+    part.startsWith('**') && part.endsWith('**') ? (
+      <strong key={idx} className="font-semibold text-ink">
+        {part.slice(2, -2)}
+      </strong>
+    ) : (
+      <span key={idx}>{part}</span>
+    ),
+  )
+}
+
+function SimpleMarkdown({ content }: { content: string }) {
+  const lines = content.split(/\r?\n/)
+  return (
+    <div className="space-y-2.5 text-sm leading-relaxed text-ink-2">
+      {lines.map((raw, idx) => {
+        const line = raw.trim()
+        if (!line) return <div key={idx} className="h-1" />
+        if (line.startsWith('### ')) {
+          return (
+            <h4 key={idx} className="pt-2 text-sm font-bold text-ink">
+              {renderInlineBold(line.slice(4))}
+            </h4>
+          )
+        }
+        if (line.startsWith('## ')) {
+          return (
+            <h3 key={idx} className="pt-3 text-base font-bold text-ink">
+              {renderInlineBold(line.slice(3))}
+            </h3>
+          )
+        }
+        if (line.startsWith('# ')) {
+          return (
+            <h2 key={idx} className="pt-2 text-lg font-bold text-ink">
+              {renderInlineBold(line.slice(2))}
+            </h2>
+          )
+        }
+        if (line.startsWith('- ') || line.startsWith('* ')) {
+          return (
+            <p key={idx} className="pl-4 before:mr-2 before:content-['•']">
+              {renderInlineBold(line.slice(2))}
+            </p>
+          )
+        }
+        return <p key={idx}>{renderInlineBold(line)}</p>
+      })}
+    </div>
+  )
+}
+
 export function TermsStatusPage() {
   const { user } = useAuth()
   const [terms, setTerms] = useState<TermsVersion | null>(null)
@@ -149,9 +203,7 @@ export function TermsStatusPage() {
                       <p>{terms.ringkasan_perubahan}</p>
                     </div>
                   )}
-                  <div className="whitespace-pre-line leading-relaxed text-ink">
-                    {terms.isi_markdown}
-                  </div>
+                  {terms.isi_markdown && <SimpleMarkdown content={terms.isi_markdown} />}
                   {user && (
                     <div className="border-t border-line pt-4 space-y-2">
                       <button
