@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ChevronLeftIcon, ShieldCheckIcon } from '../components/Icons'
+import { GoogleMapsLocationInput } from '../components/GoogleMapsPicker'
 import { BookingStepper } from '../components/OrderStepper'
 import { ErrorState, LoadingState } from '../components/UiStates'
 import { apiRequest, ApiError, formatRupiah } from '../lib/api'
@@ -174,26 +175,35 @@ export function CheckoutPage() {
 
           <div>
             <label htmlFor="ord-mp" className="mb-1.5 block text-sm font-semibold text-ink">
-              Titik temu resmi kampus (radius 3 km)
+              Titik temu terdaftar (opsional, atau tulis lokasi Google Maps di bawah)
             </label>
             <select
               id="ord-mp"
               required
               value={titikTemuId}
-              onChange={(e) => setTitikTemuId(e.target.value)}
+              onChange={(e) => {
+                setTitikTemuId(e.target.value)
+                const mp = meetingPoints.find((m) => m.id === e.target.value)
+                if (mp && !alamat.trim()) setAlamat(mp.nama)
+              }}
               className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink"
             >
-              <option value="">Pilih titik temu</option>
+              <option value="">Pilih titik temu terdaftar</option>
               {meetingPoints.map((mp) => (
                 <option key={mp.id} value={mp.id}>
-                  {mp.nama}
+                  {mp.nama}{mp.alamat ? ` (${mp.alamat})` : ''}
                 </option>
               ))}
             </select>
-            <p className="mt-1 text-xs text-ink-2">
-              Pesanan di luar zona layanan akan ditolak otomatis oleh sistem.
-            </p>
           </div>
+
+          <GoogleMapsLocationInput
+            id="ord-address"
+            label="Nama tempat titik temu sesuai Google Maps (dalam / luar kampus)"
+            value={alamat}
+            onChange={setAlamat}
+            placeholder="Contoh: Perpustakaan Pusat, Kopi Kenangan Margonda, Stasiun Pondok Cina..."
+          />
 
           {service.opsis && service.opsis.length > 0 && (
             <fieldset className="space-y-2">
@@ -224,20 +234,6 @@ export function CheckoutPage() {
               })}
             </fieldset>
           )}
-
-          <div>
-            <label htmlFor="ord-address" className="mb-1.5 block text-sm font-semibold text-ink">
-              Detail lokasi tambahan di sekitar titik temu (opsional)
-            </label>
-            <input
-              id="ord-address"
-              type="text"
-              value={alamat}
-              onChange={(e) => setAlamat(e.target.value)}
-              placeholder="Contoh: Lobi depan Perpustakaan lantai 1"
-              className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink"
-            />
-          </div>
 
           <div>
             <label htmlFor="ord-notes" className="mb-1.5 block text-sm font-semibold text-ink">

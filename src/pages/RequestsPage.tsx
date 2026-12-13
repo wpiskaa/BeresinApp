@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { orderStatusTone, StatusTag } from '../components/StatusTag'
+import { GoogleMapsLocationInput } from '../components/GoogleMapsPicker'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
 import { apiRequest, ApiError, formatDateWib, formatRupiah } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
@@ -51,6 +52,7 @@ export function RequestsPage() {
   const [anggaran, setAnggaran] = useState('')
   const [tenggat, setTenggat] = useState('')
   const [titikTemuId, setTitikTemuId] = useState('')
+  const [lokasiMaps, setLokasiMaps] = useState('')
   const [fotoFiles, setFotoFiles] = useState<File[]>([])
   const [acceptSchedule, setAcceptSchedule] = useState<Record<string, string>>({})
   const [submitting, setSubmitting] = useState(false)
@@ -97,12 +99,14 @@ export function RequestsPage() {
       fd.append('tenggat', `${tenggat} 23:59:00`)
       if (anggaran) fd.append('anggaran', anggaran)
       if (titikTemuId) fd.append('titik_temu_id', titikTemuId)
+      if (lokasiMaps.trim()) fd.append('lokasi', lokasiMaps.trim())
       fotoFiles.slice(0, 5).forEach((f) => fd.append('foto[]', f))
 
       await apiRequest('/requests', { method: 'POST', body: fd })
       setJudul('')
       setDeskripsi('')
       setAnggaran('')
+      setLokasiMaps('')
       setFotoFiles([])
       setShowCreate(false)
       setFormMsg('Permintaan jasa berhasil dipublikasikan ke penyedia terverifikasi.')
@@ -223,7 +227,7 @@ export function RequestsPage() {
 
             <div>
               <label htmlFor="req-mp" className="mb-1.5 block text-sm font-semibold text-ink">
-                Titik temu (radius 3 km)
+                Titik temu terdaftar (opsional)
               </label>
               <select
                 id="req-mp"
@@ -231,13 +235,22 @@ export function RequestsPage() {
                 onChange={(e) => setTitikTemuId(e.target.value)}
                 className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
               >
-                <option value="">Pilih titik temu</option>
+                <option value="">Pilih titik temu terdaftar</option>
                 {meetingPoints.map((mp) => (
                   <option key={mp.id} value={mp.id}>
                     {mp.nama}
                   </option>
                 ))}
               </select>
+            </div>
+
+            <div className="sm:col-span-2">
+              <GoogleMapsLocationInput
+                id="req-lokasi-maps"
+                label="Lokasi pertemuan sesuai Google Maps (dalam / luar kampus)"
+                value={lokasiMaps}
+                onChange={setLokasiMaps}
+              />
             </div>
 
             <div>

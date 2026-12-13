@@ -67,6 +67,58 @@
   }
 }
 
+@keyframes beresin-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes beresin-float-slow {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes beresin-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-beresin-float {
+  animation: beresin-float 5.5s ease-in-out infinite;
+}
+
+.animate-beresin-float-slow {
+  animation: beresin-float-slow 7s ease-in-out infinite;
+}
+
+.animate-beresin-fade-up {
+  animation: beresin-fade-up 0.35s ease-out both;
+}
+
+.beresin-card {
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.beresin-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 24px -14px rgba(28, 25, 23, 0.16);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

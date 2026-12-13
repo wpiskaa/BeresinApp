@@ -1,7 +1,7 @@
 import type { ApiEnvelope, ApiRequestOptions } from './api'
 
 const DEMO_MODE_KEY = 'beresin_demo_mode'
-const DEMO_DB_KEY = 'beresin_demo_db_v1'
+const DEMO_DB_KEY = 'beresin_demo_db_v2'
 const DEMO_USER_KEY = 'beresin_demo_active_user'
 
 export function isDemoModeEnabled(): boolean {
@@ -36,7 +36,21 @@ export function resetDemoDatabase(): void {
 function makeSvgCover(bg: string, accent: string, title: string, tag: string): string {
   const safeTitle = title.replace(/[<>&"]/g, '')
   const safeTag = tag.replace(/[<>&"]/g, '')
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400"><rect width="640" height="400" fill="${bg}"/><circle cx="540" cy="84" r="96" fill="${accent}" fill-opacity="0.14"/><rect x="44" y="44" width="176" height="32" rx="8" fill="#FFFFFF" fill-opacity="0.9"/><text x="60" y="65" font-family="Plus Jakarta Sans,sans-serif" font-size="13" font-weight="700" fill="${accent}">${safeTag}</text><rect x="44" y="256" width="552" height="100" rx="12" fill="#FFFFFF" fill-opacity="0.94"/><text x="64" y="294" font-family="Plus Jakarta Sans,sans-serif" font-size="20" font-weight="700" fill="#1C1917">${safeTitle}</text><text x="64" y="328" font-family="Plus Jakarta Sans,sans-serif" font-size="13" font-weight="500" fill="#57534E">Beresin Kampus · Radius 3 km · Escrow Gateway</text><circle cx="566" cy="306" r="7" fill="#6EE7B7"/></svg>`
+  let motif = ''
+  if (tag.includes('Desain') || tag.includes('Portofolio')) {
+    motif = `<rect x="420" y="42" width="164" height="114" rx="14" fill="#FFFFFF" fill-opacity="0.92"/><rect x="438" y="60" width="70" height="50" rx="8" fill="${accent}" fill-opacity="0.22"/><circle cx="546" cy="84" r="22" fill="#6EE7B7"/><rect x="438" y="122" width="128" height="10" rx="5" fill="#E7E5E4"/>`
+  } else if (tag.includes('Cetak')) {
+    motif = `<rect x="444" y="40" width="126" height="96" rx="10" fill="#FFFFFF" fill-opacity="0.92"/><rect x="462" y="58" width="90" height="10" rx="5" fill="${accent}"/><rect x="462" y="78" width="74" height="8" rx="4" fill="#D6D3D1"/><rect x="462" y="96" width="84" height="8" rx="4" fill="#D6D3D1"/><rect x="432" y="128" width="150" height="28" rx="8" fill="#1C1917"/><circle cx="562" cy="142" r="5" fill="#6EE7B7"/>`
+  } else if (tag.includes('Foto')) {
+    motif = `<rect x="422" y="50" width="162" height="108" rx="18" fill="#1C1917"/><circle cx="503" cy="104" r="34" fill="#047857"/><circle cx="503" cy="104" r="18" fill="#6EE7B7"/><circle cx="556" cy="72" r="6" fill="#FFFFFF"/>`
+  } else if (tag.includes('Tutor')) {
+    motif = `<rect x="420" y="42" width="166" height="116" rx="14" fill="#FFFFFF" fill-opacity="0.92"/><path d="M442 132 L476 96 L508 112 L562 64" stroke="${accent}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="562" cy="64" r="7" fill="#6EE7B7"/><rect x="442" y="140" width="120" height="6" rx="3" fill="#E7E5E4"/>`
+  } else if (tag.includes('Teknologi')) {
+    motif = `<rect x="420" y="44" width="166" height="104" rx="12" fill="#1C1917"/><rect x="436" y="62" width="54" height="8" rx="4" fill="#6EE7B7"/><rect x="436" y="80" width="110" height="8" rx="4" fill="#57534E"/><rect x="436" y="98" width="86" height="8" rx="4" fill="#047857"/><rect x="404" y="152" width="198" height="10" rx="5" fill="#D6D3D1"/>`
+  } else {
+    motif = `<rect x="420" y="42" width="166" height="116" rx="14" fill="#FFFFFF" fill-opacity="0.92"/><path d="M440 132 C472 110 510 120 554 78" stroke="${accent}" stroke-width="4" stroke-dasharray="6 6" fill="none"/><circle cx="554" cy="78" r="16" fill="${accent}"/><circle cx="554" cy="78" r="6" fill="#6EE7B7"/>`
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bg}"/><stop offset="100%" stop-color="#FAFAF9"/></linearGradient></defs><rect width="640" height="400" fill="url(#g)"/><circle cx="90" cy="340" r="110" fill="${accent}" fill-opacity="0.09"/><circle cx="560" cy="60" r="88" fill="#6EE7B7" fill-opacity="0.18"/>${motif}<rect x="40" y="44" width="196" height="34" rx="9" fill="#FFFFFF" stroke="#E7E5E4" stroke-width="1.5"/><circle cx="60" cy="61" r="5" fill="#6EE7B7"/><text x="74" y="66" font-family="Plus Jakarta Sans,sans-serif" font-size="13" font-weight="700" fill="${accent}">${safeTag}</text><rect x="40" y="246" width="560" height="114" rx="14" fill="#FFFFFF" fill-opacity="0.96" stroke="#E7E5E4" stroke-width="1.5"/><text x="62" y="290" font-family="Plus Jakarta Sans,sans-serif" font-size="22" font-weight="800" fill="#1C1917">${safeTitle}</text><text x="62" y="324" font-family="Plus Jakarta Sans,sans-serif" font-size="13.5" font-weight="500" fill="#57534E">Beresin · Titik Temu Google Maps · Proteksi Escrow</text><circle cx="568" cy="303" r="8" fill="#6EE7B7"/></svg>`
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
 }
 
@@ -158,11 +172,11 @@ function createInitialDb(): DemoDb {
       },
     ],
     meetingPoints: [
-      { id: 'mp-perpus', zona_id: 'zn-utama', nama: 'Lobi Perpustakaan Pusat', alamat: 'Gedung Perpustakaan Lt. 1', lat: -6.2001, lng: 106.8165 },
-      { id: 'mp-kantin', zona_id: 'zn-utama', nama: 'Kantin Fakultas Teknik', alamat: 'Area Kantin Barat', lat: -6.2012, lng: 106.8172 },
-      { id: 'mp-masjid', zona_id: 'zn-utama', nama: 'Selasar Masjid Kampus', alamat: 'Sisi Utara Masjid', lat: -6.1995, lng: 106.8158 },
-      { id: 'mp-sc', zona_id: 'zn-utama', nama: 'Student Center Co-Working', alamat: 'Gedung SC Lt. 2', lat: -6.2008, lng: 106.8161 },
-      { id: 'mp-gerbang', zona_id: 'zn-utama', nama: 'Gerbang Utama Kampus', alamat: 'Pos Satpam Gerbang A', lat: -6.202, lng: 106.818 },
+      { id: 'mp-perpus', zona_id: 'zn-utama', nama: 'Perpustakaan Pusat Universitas Indonesia', alamat: 'Jl. Lingkar Kampus Raya, Depok', lat: -6.3646, lng: 106.8295 },
+      { id: 'mp-kantin', zona_id: 'zn-utama', nama: 'Stasiun Pondok Cina', alamat: 'Jl. Margonda Raya, Beji, Depok', lat: -6.369, lng: 106.8322 },
+      { id: 'mp-masjid', zona_id: 'zn-utama', nama: 'Masjid Ukhuwah Islamiyah UI', alamat: 'Kampus UI Depok, Beji', lat: -6.3658, lng: 106.8318 },
+      { id: 'mp-sc', zona_id: 'zn-utama', nama: 'Margo City Depok', alamat: 'Jl. Margonda Raya No. 358, Depok', lat: -6.3728, lng: 106.8347 },
+      { id: 'mp-gerbang', zona_id: 'zn-utama', nama: 'Kopi Kenangan Margonda Raya', alamat: 'Jl. Margonda Raya, Kemiri Muka, Depok', lat: -6.3761, lng: 106.8331 },
     ],
     services: [
       {
@@ -192,8 +206,8 @@ function createInitialDb(): DemoDb {
           { hari: 'Jumat', jam_mulai: '13:00', jam_selesai: '21:00', kuota: 3 },
         ],
         titik_temus: [
-          { id: 'mp-perpus', nama: 'Lobi Perpustakaan Pusat' },
-          { id: 'mp-sc', nama: 'Student Center Co-Working' },
+          { id: 'mp-perpus', nama: 'Perpustakaan Pusat Universitas Indonesia' },
+          { id: 'mp-sc', nama: 'Margo City Depok' },
         ],
         penyedia: {
           id: 'usr-nadira',
@@ -231,8 +245,8 @@ function createInitialDb(): DemoDb {
           { hari: 'Selasa', jam_mulai: '08:00', jam_selesai: '19:00', kuota: 10 },
         ],
         titik_temus: [
-          { id: 'mp-kantin', nama: 'Kantin Fakultas Teknik' },
-          { id: 'mp-perpus', nama: 'Lobi Perpustakaan Pusat' },
+          { id: 'mp-kantin', nama: 'Stasiun Pondok Cina' },
+          { id: 'mp-perpus', nama: 'Perpustakaan Pusat Universitas Indonesia' },
         ],
         penyedia: {
           id: 'usr-piska',
@@ -263,7 +277,7 @@ function createInitialDb(): DemoDb {
         fotos: [{ id: 301, url: makeSvgCover('#ECFDF5', '#064E3B', 'Dokumentasi Wisuda & Seminar', 'Foto & Dokumentasi') }],
         opsis: [{ id: 'opt-5', nama: 'Tambahan 1 jam liputan', harga_tambahan: 100000 }],
         jadwals: [{ hari: 'Sabtu', jam_mulai: '07:00', jam_selesai: '17:00', kuota: 3 }],
-        titik_temus: [{ id: 'mp-masjid', nama: 'Selasar Masjid Kampus' }],
+        titik_temus: [{ id: 'mp-masjid', nama: 'Masjid Ukhuwah Islamiyah UI' }],
         penyedia: {
           id: 'usr-nadira',
           user_id: 'usr-nadira',
@@ -293,7 +307,7 @@ function createInitialDb(): DemoDb {
         fotos: [{ id: 401, url: makeSvgCover('#F5F5F4', '#047857', 'Tutor Kalkulus & Statistika', 'Tutor & Belajar') }],
         opsis: [{ id: 'opt-6', nama: 'Modul ringkasan rumus tercetak', harga_tambahan: 10000 }],
         jadwals: [{ hari: 'Kamis', jam_mulai: '15:00', jam_selesai: '20:00', kuota: 2 }],
-        titik_temus: [{ id: 'mp-perpus', nama: 'Lobi Perpustakaan Pusat' }],
+        titik_temus: [{ id: 'mp-perpus', nama: 'Perpustakaan Pusat Universitas Indonesia' }],
         penyedia: {
           id: 'usr-nadira',
           user_id: 'usr-nadira',
@@ -323,7 +337,7 @@ function createInitialDb(): DemoDb {
         fotos: [{ id: 501, url: makeSvgCover('#ECFDF5', '#1C1917', 'Servis & Upgrade SSD Laptop', 'Teknologi & Laptop') }],
         opsis: [{ id: 'opt-7', nama: 'Ganti thermal paste kualitas tinggi', harga_tambahan: 25000 }],
         jadwals: [{ hari: 'Selasa', jam_mulai: '13:00', jam_selesai: '19:00', kuota: 3 }],
-        titik_temus: [{ id: 'mp-sc', nama: 'Student Center Co-Working' }],
+        titik_temus: [{ id: 'mp-sc', nama: 'Margo City Depok' }],
         penyedia: {
           id: 'usr-piska',
           user_id: 'usr-piska',
@@ -353,7 +367,7 @@ function createInitialDb(): DemoDb {
         fotos: [{ id: 601, url: makeSvgCover('#F5F5F4', '#047857', 'Editing Reels & Aftermovie', 'Desain & Presentasi') }],
         opsis: [{ id: 'opt-8', nama: 'Tambahan versi rasio 16:9 YouTube', harga_tambahan: 30000 }],
         jadwals: [{ hari: 'Jumat', jam_mulai: '10:00', jam_selesai: '20:00', kuota: 2 }],
-        titik_temus: [{ id: 'mp-sc', nama: 'Student Center Co-Working' }],
+        titik_temus: [{ id: 'mp-sc', nama: 'Margo City Depok' }],
         penyedia: {
           id: 'usr-nadira',
           user_id: 'usr-nadira',
@@ -383,7 +397,7 @@ function createInitialDb(): DemoDb {
         fotos: [{ id: 701, url: makeSvgCover('#ECFDF5', '#047857', 'Proofreading & Format Sitasi', 'Tutor & Belajar') }],
         opsis: [],
         jadwals: [{ hari: 'Rabu', jam_mulai: '10:00', jam_selesai: '18:00', kuota: 3 }],
-        titik_temus: [{ id: 'mp-perpus', nama: 'Lobi Perpustakaan Pusat' }],
+        titik_temus: [{ id: 'mp-perpus', nama: 'Perpustakaan Pusat Universitas Indonesia' }],
         penyedia: {
           id: 'usr-nadira',
           user_id: 'usr-nadira',
@@ -413,7 +427,7 @@ function createInitialDb(): DemoDb {
         fotos: [{ id: 801, url: makeSvgCover('#F5F5F4', '#064E3B', 'Antar Cepat Area Kampus', 'Titip & Antar Kampus') }],
         opsis: [],
         jadwals: [{ hari: 'Senin', jam_mulai: '08:00', jam_selesai: '17:00', kuota: 8 }],
-        titik_temus: [{ id: 'mp-gerbang', nama: 'Gerbang Utama Kampus' }],
+        titik_temus: [{ id: 'mp-gerbang', nama: 'Kopi Kenangan Margonda Raya' }],
         penyedia: {
           id: 'usr-nadira',
           user_id: 'usr-nadira',

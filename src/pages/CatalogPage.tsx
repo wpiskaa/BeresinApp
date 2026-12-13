@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { CampusHeroArt, CampusPosterStrip } from '../components/CampusArt'
 import { PinIcon, SearchIcon, ShieldCheckIcon, SlidersIcon } from '../components/Icons'
 import { StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
@@ -222,108 +223,115 @@ export function CatalogPage() {
         </div>
       )}
 
-      {/* Calm Utilitarian Page Header Card (One Focal Point: Search & Find Campus Service) */}
-      <section className="rounded-xl border border-line bg-surface p-5 sm:p-8 space-y-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-2xl space-y-2">
-            <p className="text-xs font-bold uppercase tracking-wider text-brand">
-              Marketplace Jasa Mahasiswa Satu Kampus
-            </p>
-            <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
-              Cari jasa terpercaya di sekitar kampus
-            </h1>
-            <p className="text-sm leading-relaxed text-ink-2 sm:text-base">
-              Temukan mahasiswa terverifikasi KTM untuk desain, cetak jilid, dokumentasi, tutor, hingga servis laptop dalam radius 3 km dengan perlindungan escrow.
-            </p>
+      {/* Lively Editorial Hero Card with Animated Campus Illustration */}
+      <section className="animate-beresin-fade-up rounded-2xl border border-line bg-surface p-5 sm:p-8 space-y-6">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs font-bold uppercase tracking-wider text-brand">
+                Marketplace Jasa Mahasiswa & Sekitar Kampus
+              </p>
+              {gatewayStatus?.gateway && (
+                <StatusTag
+                  label={
+                    gatewayStatus.gateway.sehat
+                      ? `Gateway ${gatewayStatus.gateway.vendor || 'aktif'} normal`
+                      : 'Gateway sedang gangguan'
+                  }
+                  tone={gatewayStatus.gateway.sehat ? 'ok' : 'err'}
+                  showLiveDot={Boolean(gatewayStatus.gateway.sehat)}
+                />
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl lg:text-[34px] lg:leading-tight">
+                Cari jasa mahasiswa terpercaya, ketemuan di titik Google Maps pilihanmu
+              </h1>
+              <p className="text-sm leading-relaxed text-ink-2 sm:text-base">
+                Desain, cetak jilid, dokumentasi, tutor belajar, hingga servis laptop oleh mahasiswa terverifikasi KTM. Bebas pilih titik temu dalam atau luar kampus dengan perlindungan escrow.
+              </p>
+            </div>
+
+            {/* Search & Filter Trigger Row */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                void fetchServices()
+              }}
+              className="flex flex-col gap-2.5 sm:flex-row"
+            >
+              <div className="relative flex-1">
+                <label htmlFor="catalog-search" className="sr-only">
+                  Kata kunci jasa
+                </label>
+                <SearchIcon
+                  size={18}
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted"
+                />
+                <input
+                  id="catalog-search"
+                  type="search"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder="Cari jasa desain, cetak jilid, dokumentasi, tutor, servis laptop..."
+                  className="min-h-12 w-full rounded-lg border border-line-strong bg-canvas pl-10 pr-4 text-sm text-ink placeholder:text-ink-muted"
+                />
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="submit"
+                  className="min-h-12 flex-1 sm:flex-none rounded-lg bg-brand px-6 text-sm font-semibold text-white hover:bg-brand-dark"
+                >
+                  Cari jasa
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowMobileFilter((v) => !v)}
+                  aria-expanded={showMobileFilter}
+                  className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-line-strong bg-surface px-4 text-sm font-semibold text-ink hover:bg-subtle lg:hidden"
+                >
+                  <SlidersIcon size={16} />
+                  <span>Filter</span>
+                </button>
+              </div>
+            </form>
+
+            {suggestions.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 text-xs" aria-label="Saran pencarian">
+                <span className="font-medium text-ink-2">Saran:</span>
+                {suggestions.map((sg) => (
+                  <button
+                    key={sg}
+                    type="button"
+                    onClick={() => {
+                      setQ(sg)
+                      setSuggestions([])
+                    }}
+                    className="min-h-8 rounded-md border border-line bg-canvas px-2.5 font-medium text-ink hover:border-brand hover:text-brand"
+                  >
+                    {sg}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-          {gatewayStatus?.gateway && (
-            <StatusTag
-              label={
-                gatewayStatus.gateway.sehat
-                  ? `Gateway ${gatewayStatus.gateway.vendor || 'aktif'} normal`
-                  : 'Gateway sedang gangguan'
-              }
-              tone={gatewayStatus.gateway.sehat ? 'ok' : 'err'}
-              showLiveDot={Boolean(gatewayStatus.gateway.sehat)}
-            />
-          )}
+
+          <CampusHeroArt />
         </div>
-
-        {/* Search & Filter Trigger Row */}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            void fetchServices()
-          }}
-          className="flex flex-col gap-3 sm:flex-row"
-        >
-          <div className="relative flex-1">
-            <label htmlFor="catalog-search" className="sr-only">
-              Kata kunci jasa
-            </label>
-            <SearchIcon
-              size={18}
-              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted"
-            />
-            <input
-              id="catalog-search"
-              type="search"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Cari jasa desain, cetak jilid, dokumentasi, tutor, servis laptop..."
-              className="min-h-12 w-full rounded-lg border border-line-strong bg-canvas pl-10 pr-4 text-sm text-ink placeholder:text-ink-muted"
-            />
-          </div>
-          <div className="flex gap-2">
-            <button
-              type="submit"
-              className="min-h-12 flex-1 sm:flex-none rounded-lg bg-brand px-6 text-sm font-semibold text-white hover:bg-brand-dark"
-            >
-              Cari jasa
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowMobileFilter((v) => !v)}
-              aria-expanded={showMobileFilter}
-              className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-line-strong bg-surface px-4 text-sm font-semibold text-ink hover:bg-subtle lg:hidden"
-            >
-              <SlidersIcon size={16} />
-              <span>Filter</span>
-            </button>
-          </div>
-        </form>
-
-        {suggestions.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 text-xs" aria-label="Saran pencarian">
-            <span className="font-medium text-ink-2">Saran:</span>
-            {suggestions.map((sg) => (
-              <button
-                key={sg}
-                type="button"
-                onClick={() => {
-                  setQ(sg)
-                  setSuggestions([])
-                }}
-                className="min-h-8 rounded-md border border-line bg-canvas px-2.5 font-medium text-ink hover:border-brand hover:text-brand"
-              >
-                {sg}
-              </button>
-            ))}
-          </div>
-        )}
 
         {/* Category Horizontal Strip */}
         {categories.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 pt-1" role="tablist" aria-label="Kategori jasa">
+          <div className="flex flex-wrap items-center gap-2 border-t border-line pt-5" role="tablist" aria-label="Kategori jasa">
             <button
               type="button"
               role="tab"
               aria-selected={kategori === ''}
               onClick={() => setKategori('')}
-              className={`min-h-10 rounded-lg border px-3.5 text-xs font-semibold ${
+              className={`min-h-10 rounded-lg border px-3.5 text-xs font-semibold transition-colors ${
                 kategori === ''
-                  ? 'border-brand bg-brand-soft text-brand'
-                  : 'border-line bg-canvas text-ink-2 hover:text-ink'
+                  ? 'border-brand bg-brand text-white'
+                  : 'border-line bg-canvas text-ink-2 hover:border-brand/40 hover:text-ink'
               }`}
             >
               Semua kategori
@@ -335,10 +343,10 @@ export function CatalogPage() {
                 role="tab"
                 aria-selected={kategori === cat.id}
                 onClick={() => setKategori(cat.id)}
-                className={`min-h-10 rounded-lg border px-3.5 text-xs font-semibold ${
+                className={`min-h-10 rounded-lg border px-3.5 text-xs font-semibold transition-colors ${
                   kategori === cat.id
-                    ? 'border-brand bg-brand-soft text-brand'
-                    : 'border-line bg-canvas text-ink-2 hover:text-ink'
+                    ? 'border-brand bg-brand text-white'
+                    : 'border-line bg-canvas text-ink-2 hover:border-brand/40 hover:text-ink'
                 }`}
               >
                 {cat.nama}
@@ -347,23 +355,10 @@ export function CatalogPage() {
             ))}
           </div>
         )}
-
-        {/* Factual Platform Safeguards Strip */}
-        <div className="grid grid-cols-1 gap-3 border-t border-line pt-5 text-xs text-ink-2 sm:grid-cols-3">
-          <div className="flex items-center gap-2">
-            <ShieldCheckIcon size={16} className="text-brand" />
-            <span>Penyedia wajib verifikasi KTM & selfie</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <PinIcon size={16} className="text-brand" />
-            <span>Serah terima di titik temu resmi kampus (3 km)</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-mint shrink-0" aria-hidden="true" />
-            <span>Dana ditahan escrow sampai kamu konfirmasi</span>
-          </div>
-        </div>
       </section>
+
+      {/* 3 Editorial Campaign Posters */}
+      <CampusPosterStrip />
 
       {/* Main Content: Left Filter Rail (Desktop) + Flat Hairline Service List */}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[260px_1fr]">
@@ -565,7 +560,7 @@ export function CatalogPage() {
                 return (
                   <article
                     key={svc.id}
-                    className="flex flex-col overflow-hidden rounded-xl border border-line bg-surface transition-colors hover:border-line-strong"
+                    className="beresin-card flex flex-col overflow-hidden rounded-xl border border-line bg-surface hover:border-brand/40"
                   >
                     <Link to={`/jasa/${svc.id}`} className="block aspect-[16/10] w-full overflow-hidden bg-subtle">
                       {thumbUrl ? (

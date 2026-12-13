@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ChevronLeftIcon, ShieldCheckIcon } from '../components/Icons'
+import { GoogleMapsBadgeLink } from '../components/GoogleMapsPicker'
 import { StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
 import { apiRequest, ApiError, formatDateWib, formatRupiah } from '../lib/api'
@@ -212,11 +213,17 @@ export function ServiceDetailPage() {
                   </div>
                 )}
                 {service.titik_temus && service.titik_temus.length > 0 && (
-                  <div className="space-y-2">
-                    <h2 className="text-sm font-bold text-ink">Titik temu resmi</h2>
-                    <div className="flex flex-wrap gap-2">
+                  <div className="space-y-2.5">
+                    <h2 className="text-sm font-bold text-ink">Titik temu Google Maps</h2>
+                    <div className="space-y-2">
                       {service.titik_temus.map((mp) => (
-                        <StatusTag key={mp.id} label={mp.nama} tone="neutral" />
+                        <div
+                          key={mp.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-xs"
+                        >
+                          <span className="font-semibold text-ink">{mp.nama}</span>
+                          <GoogleMapsBadgeLink placeName={mp.nama} compact />
+                        </div>
                       ))}
                     </div>
                   </div>

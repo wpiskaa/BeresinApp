@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { FileIcon, RefreshIcon, SendIcon, ShieldCheckIcon } from '../components/Icons'
+import { GoogleMapsBadgeLink } from '../components/GoogleMapsPicker'
 import { OrderLifecycleStepper } from '../components/OrderStepper'
 import { orderStatusTone, StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
@@ -676,9 +677,15 @@ export function OrdersPage() {
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-ink-2">Titik temu resmi</dt>
-                      <dd className="font-medium text-ink">
-                        {activeOrder.titik_temu?.nama || activeOrder.alamat || '-'}
+                      <dt className="text-xs text-ink-2">Titik temu (Google Maps)</dt>
+                      <dd className="mt-0.5 flex flex-wrap items-center gap-2 font-medium text-ink">
+                        <span>{activeOrder.alamat || activeOrder.titik_temu?.nama || '-'}</span>
+                        {(activeOrder.alamat || activeOrder.titik_temu?.nama) && (
+                          <GoogleMapsBadgeLink
+                            placeName={activeOrder.alamat || activeOrder.titik_temu?.nama || ''}
+                            compact
+                          />
+                        )}
                       </dd>
                     </div>
                     <div>
