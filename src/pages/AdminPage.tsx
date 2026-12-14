@@ -1051,7 +1051,7 @@ export function AdminPage() {
                     }
                     className="inline-flex min-h-9 items-center rounded-lg border border-brand/35 bg-brand-soft px-3.5 text-xs font-semibold text-brand hover:bg-brand hover:text-white transition-colors disabled:opacity-50"
                   >
-                    + Isi 8 Kategori Bawaan Kampus ke Database
+                    + Isi {DEFAULT_CATEGORIES.length} Kategori Bawaan Kampus ke Database
                   </button>
                 )}
                 <ul className="divide-y divide-line text-xs">

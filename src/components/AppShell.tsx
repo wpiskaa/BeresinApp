@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { apiRequest, formatDateWib, resolveMediaUrl } from '../lib/api'
+import { resolveMediaUrl } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
 import { AiAssistantDrawer } from './AiAssistantDrawer'
 import { BrandLogo } from './BrandLogo'
 import { useFeedback } from './FeedbackProvider'
+import { LiveNotificationBell } from './LiveNotificationBell'
 import { QuickChatPopover } from './QuickChatPopover'
 import {
   BagIcon,
-  BellIcon,
   BriefcaseIcon,
   CloseIcon,
   HomeIcon,
@@ -41,15 +41,6 @@ const DESKTOP_LINKS = [
   { to: '/penyedia', label: 'Penyedia' },
 ]
 
-interface QuickNotification {
-  id: string
-  judul?: string
-  isi?: string
-  pesan?: string
-  dibaca_pada?: string | null
-  created_at?: string
-}
-
 function getInitialTheme(): 'light' | 'dark' {
   try {
     const saved = localStorage.getItem(THEME_STORAGE_KEY)
@@ -71,9 +62,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [avatarFailed, setAvatarFailed] = useState(false)
   const avatarSrc = !avatarFailed ? resolveMediaUrl(user?.foto_url) : null
   const [roleBusy, setRoleBusy] = useState(false)
-  const [unreadCount, setUnreadCount] = useState(0)
-  const [recentNotifs, setRecentNotifs] = useState<QuickNotification[]>([])
-  const [loadingNotifs, setLoadingNotifs] = useState(false)
   const [theme, setTheme] = useState<'light' | 'dark'>(getInitialTheme)
   const location = useLocation()
   const headerActionsRef = useRef<HTMLDivElement>(null)
@@ -121,62 +109,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       window.removeEventListener('keydown', onKeyDown)
     }
   }, [])
-
-  useEffect(() => {
-    if (!user) {
-      setUnreadCount(0)
-      setRecentNotifs([])
-      return
-    }
-    let active = true
-    const fetchUnread = async () => {
-      try {
-        const res = await apiRequest<{ belum_dibaca?: number }>('/notifications/unread-count')
-        if (active && typeof res.data?.belum_dibaca === 'number') {
-          setUnreadCount(res.data.belum_dibaca)
-        }
-      } catch {
-        // Ignore transient badge error
-      }
-    }
-    void fetchUnread()
-    const timer = window.setInterval(() => void fetchUnread(), 30000)
-    return () => {
-      active = false
-      window.clearInterval(timer)
-    }
-  }, [user, location.pathname])
-
-  async function toggleNotifPopover() {
-    const next = !notifOpen
-    setNotifOpen(next)
-    setSettingsOpen(false)
-    setChatOpen(false)
-    if (next && user) {
-      setLoadingNotifs(true)
-      try {
-        const res = await apiRequest<QuickNotification[]>('/notifications', { query: { per_page: 8 } })
-        if (Array.isArray(res.data)) setRecentNotifs(res.data)
-      } catch {
-        // Keep prior list
-      } finally {
-        setLoadingNotifs(false)
-      }
-    }
-  }
-
-  async function markAllRead() {
-    if (!user) return
-    try {
-      await apiRequest('/notifications/read-all', { method: 'POST' })
-      setUnreadCount(0)
-      setRecentNotifs((prev) =>
-        prev.map((n) => ({ ...n, dibaca_pada: n.dibaca_pada || new Date().toISOString() })),
-      )
-    } catch {
-      // Ignore transient error
-    }
-  }
 
   function toggleTheme() {
     setTheme((prev) => {
@@ -293,86 +225,18 @@ export function AppShell({ children }: { children: ReactNode }) {
               onClose={() => setChatOpen(false)}
             />
 
-            {/* Notification Bell */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => void toggleNotifPopover()}
-                aria-expanded={notifOpen}
-                aria-label="Notifikasi"
-                className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-line-strong bg-surface/90 text-ink hover:border-brand/40 hover:bg-brand-soft/40 transition-colors"
-              >
-                <BellIcon size={18} />
-                {unreadCount > 0 && (
-                  <span className="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-white">
-                    {unreadCount > 99 ? '99+' : unreadCount}
-                  </span>
-                )}
-              </button>
-
-              {notifOpen && (
-                <div
-                  role="region"
-                  aria-label="Daftar notifikasi terbaru"
-                  className="absolute right-0 mt-2 w-[310px] sm:w-[360px] overflow-hidden rounded-2xl border border-line bg-surface shadow-xl z-50"
-                >
-                  <div className="flex items-center justify-between border-b border-line px-4 py-3">
-                    <p className="text-sm font-bold text-ink">Notifikasi</p>
-                    {user && unreadCount > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => void markAllRead()}
-                        className="text-xs font-semibold text-brand hover:underline"
-                      >
-                        Tandai semua dibaca
-                      </button>
-                    )}
-                  </div>
-
-                  {!user ? (
-                    <div className="p-4 space-y-3 text-xs text-ink-2">
-                      <p>Masuk ke akunmu untuk melihat pembaruan pesanan, pembayaran escrow, dan pesan baru.</p>
-                      <Link
-                        to={AUTH_URL}
-                        onClick={() => setNotifOpen(false)}
-                        className="inline-flex min-h-9 items-center rounded-full bg-brand px-4 font-semibold text-white"
-                      >
-                        Masuk sekarang
-                      </Link>
-                    </div>
-                  ) : loadingNotifs ? (
-                    <p className="p-4 text-xs text-ink-2">Memuat notifikasi...</p>
-                  ) : recentNotifs.length === 0 ? (
-                    <p className="p-4 text-xs text-ink-2">Belum ada notifikasi baru.</p>
-                  ) : (
-                    <ul className="max-h-72 divide-y divide-line overflow-y-auto">
-                      {recentNotifs.map((n) => (
-                        <li
-                          key={n.id}
-                          className={`px-4 py-3 text-xs space-y-0.5 ${n.dibaca_pada ? '' : 'bg-brand-soft/40'}`}
-                        >
-                          <p className="font-semibold text-ink">{n.judul || 'Pemberitahuan'}</p>
-                          <p className="text-ink-2 line-clamp-2">{n.isi || n.pesan || '-'}</p>
-                          <p className="text-[10px] text-ink-muted">{formatDateWib(n.created_at)}</p>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-
-                  {user && (
-                    <div className="border-t border-line bg-canvas px-4 py-2.5 text-center">
-                      <Link
-                        to="/profil"
-                        onClick={() => setNotifOpen(false)}
-                        className="text-xs font-semibold text-brand hover:underline"
-                      >
-                        Kelola semua notifikasi & preferensi
-                      </Link>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
+            {/* Live Real-Time Notification Bell */}
+            <LiveNotificationBell
+              open={notifOpen}
+              onToggle={() => {
+                setNotifOpen((v) => !v)
+                setSettingsOpen(false)
+                setChatOpen(false)
+              }}
+              onClose={() => setNotifOpen(false)}
+              authUrl={AUTH_URL}
+              isExternalAuth={IS_EXTERNAL_AUTH_URL}
+            />
 
             {/* Settings Dropdown (holds Profile, Role Switch, Theme Switch, S&K & Status, Logout) */}
             <div className="relative">

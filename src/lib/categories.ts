@@ -54,4 +54,10 @@ export const DEFAULT_CATEGORIES: DefaultCategory[] = [
     slug: 'kebersihan-kos',
     deskripsi: 'Bantu beres-beres kamar kos, pindahan barang ringan, dan angkut perlengkapan.',
   },
+  {
+    id: 'lainnya',
+    nama: 'Lainnya',
+    slug: 'lainnya',
+    deskripsi: 'Kebutuhan jasa mahasiswa lainnya yang aman, legal, dan tidak melanggar aturan akademik.',
+  },
 ]
