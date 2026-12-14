@@ -4,6 +4,14 @@ import { orderStatusTone, StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
 import { apiRequest, ApiError, formatDateWib, formatRupiah } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
+import {
+  validateEmail,
+  validateImageFile,
+  validateMinLength,
+  validatePassword,
+  validatePasswordMatch,
+  validateWhatsapp,
+} from '../lib/validation'
 
 type ProfileTab = 'profil' | 'keamanan' | 'perangkat' | 'notifikasi' | 'favorit' | 'sanksi'
 
@@ -74,6 +82,17 @@ export function ProfilePage() {
   const [bio, setBio] = useState('')
   const [noWhatsapp, setNoWhatsapp] = useState('')
   const [avatarFile, setAvatarFile] = useState<File | null>(null)
+  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!avatarFile) {
+      setAvatarPreviewUrl(null)
+      return
+    }
+    const url = URL.createObjectURL(avatarFile)
+    setAvatarPreviewUrl(url)
+    return () => URL.revokeObjectURL(url)
+  }, [avatarFile])
 
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
@@ -154,6 +173,11 @@ export function ProfilePage() {
 
   async function saveProfile(e: React.FormEvent) {
     e.preventDefault()
+    const errMsg = validateMinLength(nama, 2, 'Nama lengkap') || validateWhatsapp(noWhatsapp, false)
+    if (errMsg) {
+      setNotice(errMsg)
+      return
+    }
     setBusy(true)
     setNotice(null)
     try {
@@ -162,7 +186,7 @@ export function ProfilePage() {
         body: {
           nama: nama.trim(),
           bio: bio.trim() || null,
-          no_whatsapp: noWhatsapp.trim() || null,
+          no_whatsapp: noWhatsapp.replace(/[\s-]/g, '').trim() || null,
         },
       })
       setNotice(res.message || 'Profil berhasil diperbarui.')
@@ -174,10 +198,26 @@ export function ProfilePage() {
     }
   }
 
+  function handleSelectAvatar(file: File | null) {
+    const imgErr = validateImageFile(file, 2, 'Foto profil')
+    if (imgErr) {
+      setNotice(imgErr)
+      setAvatarFile(null)
+      return
+    }
+    setNotice(null)
+    setAvatarFile(file)
+  }
+
   async function uploadAvatar(e: React.FormEvent) {
     e.preventDefault()
     if (!avatarFile) {
-      setNotice('Pilih file foto profil terlebih dahulu (maks. 2 MB).')
+      setNotice('Pilih file foto profil terlebih dahulu (JPG, PNG, atau WebP, maks. 2 MB).')
+      return
+    }
+    const imgErr = validateImageFile(avatarFile, 2, 'Foto profil')
+    if (imgErr) {
+      setNotice(imgErr)
       return
     }
     setBusy(true)
@@ -187,7 +227,7 @@ export function ProfilePage() {
       fd.append('foto', avatarFile)
       const res = await apiRequest('/profile/avatar', { method: 'POST', body: fd })
       setAvatarFile(null)
-      setNotice(res.message || 'Foto profil diperbarui.')
+      setNotice(res.message || 'Foto profil berhasil diperbarui.')
       await refreshUser()
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Gagal mengunggah foto profil.')
@@ -198,6 +238,12 @@ export function ProfilePage() {
 
   async function changePassword(e: React.FormEvent) {
     e.preventDefault()
+    const errMsg =
+      validatePassword(newPassword) || validatePasswordMatch(newPassword, confirmPassword)
+    if (errMsg) {
+      setNotice(errMsg)
+      return
+    }
     setBusy(true)
     setNotice(null)
     try {
@@ -223,6 +269,11 @@ export function ProfilePage() {
 
   async function requestEmailChange(e: React.FormEvent) {
     e.preventDefault()
+    const emailErr = validateEmail(newEmail)
+    if (emailErr) {
+      setNotice(emailErr)
+      return
+    }
     setBusy(true)
     setNotice(null)
     try {
@@ -499,39 +550,46 @@ export function ProfilePage() {
                 </button>
               </form>
 
-              <form onSubmit={uploadAvatar} className="h-fit rounded-lg border border-line bg-surface p-6 space-y-4">
+              <form onSubmit={uploadAvatar} className="h-fit rounded-2xl border border-line bg-surface p-6 space-y-4">
                 <h2 className="text-base font-bold text-ink">Foto profil</h2>
                 <div className="flex items-center gap-4">
-                  <div className="h-16 w-16 overflow-hidden rounded-full border border-line bg-subtle flex items-center justify-center text-sm font-bold text-ink-2">
-                    {user.foto_url ? (
-                      <img src={user.foto_url} alt={user.nama} className="h-full w-full object-cover" />
+                  <div className="h-20 w-20 shrink-0 overflow-hidden rounded-full border-2 border-brand/30 bg-subtle flex items-center justify-center text-base font-bold text-ink-2">
+                    {avatarPreviewUrl || user.foto_url ? (
+                      <img
+                        src={avatarPreviewUrl || user.foto_url || ''}
+                        alt={user.nama}
+                        className="h-full w-full object-cover"
+                      />
                     ) : (
                       <span>{user.nama?.slice(0, 2).toUpperCase() || 'BR'}</span>
                     )}
                   </div>
-                  <div className="text-xs text-ink-2">
-                    <p className="font-semibold text-ink">{user.nama}</p>
-                    <p>{user.email}</p>
+                  <div className="min-w-0 text-xs text-ink-2 space-y-0.5">
+                    <p className="truncate font-bold text-ink">{user.nama}</p>
+                    <p className="truncate">{user.email}</p>
+                    {avatarPreviewUrl && (
+                      <p className="font-semibold text-brand">Pratinjau foto baru siap disimpan</p>
+                    )}
                   </div>
                 </div>
                 <div>
                   <label htmlFor="prof-avatar" className="mb-1 block text-xs font-semibold text-ink">
-                    Unggah foto baru (maks. 2 MB)
+                    Pilih foto profil (JPG, PNG, WebP, maks. 2 MB)
                   </label>
                   <input
                     id="prof-avatar"
                     type="file"
-                    accept="image/*"
-                    onChange={(e) => setAvatarFile(e.target.files?.[0] || null)}
-                    className="block w-full rounded-lg border border-line-strong bg-canvas p-2 text-xs"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(e) => handleSelectAvatar(e.target.files?.[0] || null)}
+                    className="block w-full rounded-xl border border-line-strong bg-canvas p-2 text-xs"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={busy || !avatarFile}
-                  className="min-h-11 w-full rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+                  className="min-h-11 w-full rounded-xl bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
                 >
-                  Perbarui foto profil
+                  {busy ? 'Mengunggah foto...' : 'Simpan foto profil'}
                 </button>
               </form>
             </div>

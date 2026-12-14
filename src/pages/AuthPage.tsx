@@ -4,7 +4,13 @@ import { BrandLogo } from '../components/BrandLogo'
 import { GoogleIcon } from '../components/Icons'
 import { apiRequest, ApiError, extractTokensFromPayload, getApiUrl, setTokens } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
-import { isDemoModeEnabled, setDemoModeEnabled } from '../lib/demo-store'
+import {
+  validateEmail,
+  validateMinLength,
+  validatePassword,
+  validatePasswordMatch,
+  validateWhatsapp,
+} from '../lib/validation'
 
 type AuthTab = 'login' | 'register' | 'otp' | 'forgot' | 'reset_token'
 
@@ -40,7 +46,6 @@ export function AuthPage() {
   const [info, setInfo] = useState<string | null>(null)
 
   function handleGoogleLogin() {
-    setDemoModeEnabled(false)
     const directUrl =
       (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, '') ||
       'https://api.serverrafli.my.id/api/v1'
@@ -64,10 +69,19 @@ export function AuthPage() {
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault()
+    const emailErr = validateEmail(email)
+    if (emailErr) {
+      setError(emailErr)
+      return
+    }
+    if (!password) {
+      setError('Kata sandi wajib diisi.')
+      return
+    }
     setBusy(true)
     setError(null)
     try {
-      const signedIn = await login(email, password)
+      const signedIn = await login(email.trim(), password)
       if (signedIn?.is_admin || signedIn?.roles?.includes('admin')) {
         navigate('/admin')
       } else {
@@ -82,6 +96,16 @@ export function AuthPage() {
 
   async function handleRegister(e: React.FormEvent) {
     e.preventDefault()
+    const errMsg =
+      validateMinLength(nama, 2, 'Nama lengkap') ||
+      validateEmail(email) ||
+      validateWhatsapp(noWhatsapp, true) ||
+      validatePassword(password) ||
+      validatePasswordMatch(password, passwordConfirm)
+    if (errMsg) {
+      setError(errMsg)
+      return
+    }
     if (!setuju) {
       setError('Kamu wajib mencentang persetujuan Syarat dan Ketentuan.')
       return
@@ -93,16 +117,16 @@ export function AuthPage() {
       await apiRequest('/auth/register', {
         method: 'POST',
         body: {
-          nama,
-          email,
-          no_whatsapp: noWhatsapp,
+          nama: nama.trim(),
+          email: email.trim(),
+          no_whatsapp: noWhatsapp.replace(/[\s-]/g, '').trim(),
           password,
           password_confirmation: passwordConfirm,
           terms_version_id: termsVersionId || '1',
           setuju: true,
         },
       })
-      setInfo('Akun terdaftar. Masukkan kode OTP 6 digit yang dikirim (berlaku 5 menit).')
+      setInfo('Akun terdaftar. Masukkan kode OTP 6 digit yang dikirim ke emailmu (berlaku 5 menit).')
       setTab('otp')
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Pendaftaran gagal.')
@@ -239,19 +263,6 @@ export function AuthPage() {
       setInfo(res.message || 'Tautan pemulihan kata sandi telah dikirim ke email.')
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Gagal mengirim permintaan pemulihan.')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function quickDemoLogin(demoEmail: string, demoPassword: string, dest: string) {
-    setBusy(true)
-    setError(null)
-    try {
-      await login(demoEmail, demoPassword)
-      navigate(dest)
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Gagal masuk akun uji coba.')
     } finally {
       setBusy(false)
     }
@@ -394,30 +405,6 @@ export function AuthPage() {
           >
             Lupa kata sandi?
           </button>
-
-          {isDemoModeEnabled() && (
-            <div className="space-y-2 border-t border-line pt-4">
-              <p className="text-xs font-semibold text-ink-2">Masuk cepat Mode Uji Coba:</p>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void quickDemoLogin('piska@kampus.ac.id', 'password123', '/')}
-                  className="min-h-10 rounded-lg border border-brand/40 bg-brand-soft px-3 text-xs font-semibold text-brand hover:bg-brand hover:text-white disabled:opacity-50"
-                >
-                  Akun Mahasiswa (Piska)
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void quickDemoLogin('admin@beresin.id', 'admin123', '/admin')}
-                  className="min-h-10 rounded-lg border border-line-strong bg-canvas px-3 text-xs font-semibold text-ink hover:bg-subtle disabled:opacity-50"
-                >
-                  Akun Admin Operasional
-                </button>
-              </div>
-            </div>
-          )}
         </form>
       )}
 

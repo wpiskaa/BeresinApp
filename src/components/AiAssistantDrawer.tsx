@@ -29,10 +29,12 @@ const QUICK_TOPICS = [
 
 export function AiAssistantDrawer({
   open,
+  onToggle,
   onClose,
   orderId,
 }: {
   open: boolean
+  onToggle: () => void
   onClose: () => void
   orderId?: string
 }) {
@@ -65,7 +67,25 @@ export function AiAssistantDrawer({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [open, onClose])
 
-  if (!open) return null
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-label="Buka Asisten AI Beresin"
+        className="beresin-glossy-btn fixed bottom-20 right-4 lg:bottom-6 lg:right-6 z-40 inline-flex h-14 items-center gap-2.5 rounded-full px-4 sm:px-5 text-sm font-bold text-white shadow-xl"
+      >
+        <span className="relative flex h-6 w-6 items-center justify-center">
+          <ChatIcon size={20} className="text-white" />
+          <span
+            className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-mint ring-2 ring-[#047857]"
+            aria-hidden="true"
+          />
+        </span>
+        <span className="hidden sm:inline">Asisten AI</span>
+      </button>
+    )
+  }
 
   async function sendQuestion(textToSend: string) {
     const trimmed = textToSend.trim()
@@ -180,17 +200,14 @@ export function AiAssistantDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-ink/40"
+      className="fixed bottom-20 right-4 lg:bottom-6 lg:right-6 z-50 flex flex-col items-end gap-3"
       role="dialog"
-      aria-modal="true"
+      aria-modal="false"
       aria-labelledby="ai-drawer-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose()
-      }}
     >
-      <div className="flex h-full w-full max-w-md flex-col bg-surface shadow-xl">
+      <div className="flex h-[540px] max-h-[74dvh] w-[calc(100vw-2rem)] sm:w-[390px] flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl animate-beresin-fade-up">
         {/* Permanent AI Disclosure Header */}
-        <div className="flex items-start justify-between gap-3 bg-[#1C1917] px-5 py-4 text-white">
+        <div className="flex items-start justify-between gap-3 bg-[#1C1917] px-4 py-3.5 text-white">
           <div className="flex items-start gap-3">
             <div className="mt-0.5 flex h-9 w-9 items-center justify-center rounded-lg bg-white/10">
               <ChatIcon size={18} className="text-mint" />

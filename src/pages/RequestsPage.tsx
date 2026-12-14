@@ -5,6 +5,7 @@ import { GoogleMapsLocationInput } from '../components/GoogleMapsPicker'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
 import { apiRequest, ApiError, formatDateWib, formatRupiah } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
+import { validateFutureDate, validateImageFile, validateMinLength } from '../lib/validation'
 
 interface Category {
   id: string
@@ -77,6 +78,21 @@ export function RequestsPage() {
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
+    const errMsg =
+      validateMinLength(judul, 5, 'Judul kebutuhan') ||
+      validateMinLength(deskripsi, 20, 'Deskripsi detail kebutuhan') ||
+      validateFutureDate(tenggat, '23:59', 'Tenggat waktu')
+    if (errMsg) {
+      setFormMsg(errMsg)
+      return
+    }
+    for (const file of fotoFiles) {
+      const imgErr = validateImageFile(file, 5, 'Foto pendukung')
+      if (imgErr) {
+        setFormMsg(imgErr)
+        return
+      }
+    }
     setSubmitting(true)
     setFormMsg(null)
     try {

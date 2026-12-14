@@ -5,6 +5,12 @@ import { orderStatusTone, StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
 import { apiRequest, ApiError, formatDateWib, formatRupiah, getApiUrl } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
+import {
+  validateBankNumber,
+  validateImageFile,
+  validateMinLength,
+  validatePositiveNumber,
+} from '../lib/validation'
 
 type ProviderTab = 'jasa' | 'portofolio' | 'penawaran' | 'verifikasi' | 'saldo'
 
@@ -245,6 +251,22 @@ export function ProviderPage() {
 
   async function createService(e: React.FormEvent) {
     e.preventDefault()
+    const errMsg =
+      validateMinLength(judul, 5, 'Judul jasa') ||
+      validateMinLength(deskripsi, 20, 'Deskripsi layanan') ||
+      validatePositiveNumber(harga, 1000, 100000000, 'Harga jasa') ||
+      validatePositiveNumber(durasiMenit, 15, 1440, 'Estimasi durasi (menit)')
+    if (errMsg) {
+      setNotice(errMsg)
+      return
+    }
+    for (const file of servicePhotos) {
+      const imgErr = validateImageFile(file, 5, 'Foto jasa')
+      if (imgErr) {
+        setNotice(imgErr)
+        return
+      }
+    }
     if (!declBukanTerlarang || !declKeahlian || !declDiverifikasi) {
       setNotice('Centang seluruh 3 pernyataan wajib penyedia sebelum menyimpan jasa.')
       return
@@ -488,6 +510,12 @@ export function ProviderPage() {
       setNotice('Unggah foto KTM dan foto selfie bersama KTM terlebih dahulu.')
       return
     }
+    const imgErr =
+      validateImageFile(ktmFile, 5, 'Foto KTM') || validateImageFile(selfieFile, 5, 'Foto selfie')
+    if (imgErr) {
+      setNotice(imgErr)
+      return
+    }
     setBusy(true)
     setNotice(null)
     try {
@@ -523,6 +551,14 @@ export function ProviderPage() {
 
   async function submitBankAccount(e: React.FormEvent) {
     e.preventDefault()
+    const bankErr =
+      validateMinLength(bankName, 3, 'Nama bank') ||
+      validateBankNumber(bankNumber) ||
+      validateMinLength(bankOwner, 3, 'Nama pemilik rekening')
+    if (bankErr) {
+      setNotice(bankErr)
+      return
+    }
     setBusy(true)
     setNotice(null)
     try {

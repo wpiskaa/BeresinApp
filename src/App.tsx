@@ -3,7 +3,6 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from
 import { AppShell } from './components/AppShell'
 import { setTokens } from './lib/api'
 import { AuthProvider, useAuth } from './lib/auth-context'
-import { setDemoModeEnabled } from './lib/demo-store'
 import { AdminPage } from './pages/AdminPage'
 import { AuthPage } from './pages/AuthPage'
 import { CatalogPage } from './pages/CatalogPage'
@@ -41,7 +40,6 @@ function OAuthCallbackCatcher() {
 
     if (!accessToken) return
 
-    setDemoModeEnabled(false)
     setTokens(accessToken, refreshToken)
     window.history.replaceState({}, document.title, location.pathname)
 

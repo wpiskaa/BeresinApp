@@ -6,7 +6,7 @@ import { BookingStepper } from '../components/OrderStepper'
 import { ErrorState, LoadingState } from '../components/UiStates'
 import { apiRequest, ApiError, formatRupiah } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
-import { isDemoModeEnabled } from '../lib/demo-store'
+import { validateFutureDate, validateImageFile } from '../lib/validation'
 
 interface ServiceInfo {
   id: string
@@ -74,9 +74,21 @@ export function CheckoutPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!serviceId || !tanggal || !alamat.trim()) {
-      setSubmitError('Lengkapi tanggal, jam, dan alamat lokasi Google Maps terlebih dahulu.')
+    const dateErr = validateFutureDate(tanggal, jam, 'Jadwal pengerjaan')
+    if (dateErr) {
+      setSubmitError(dateErr)
       return
+    }
+    if (!serviceId || !alamat.trim()) {
+      setSubmitError('Lengkapi alamat lokasi Google Maps terlebih dahulu.')
+      return
+    }
+    for (const file of fotoFiles) {
+      const imgErr = validateImageFile(file, 5, 'Foto referensi')
+      if (imgErr) {
+        setSubmitError(imgErr)
+        return
+      }
     }
     setSubmitting(true)
     setSubmitError(null)
@@ -259,7 +271,7 @@ export function CheckoutPage() {
               type="text"
               value={voucherCode}
               onChange={(e) => setVoucherCode(e.target.value)}
-              placeholder={isDemoModeEnabled() ? 'Coba kode uji: KAMPUS5K' : 'Masukkan kode voucher bila ada'}
+              placeholder="Masukkan kode voucher bila ada"
               className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink"
             />
           </div>
