@@ -16,8 +16,35 @@ import { RequestsPage } from './pages/RequestsPage'
 import { ServiceDetailPage } from './pages/ServiceDetailPage'
 import { TermsStatusPage } from './pages/TermsStatusPage'
 
+const AUTH_URL = (import.meta.env.VITE_AUTH_URL as string | undefined)?.replace(/\/+$/, '') || 'https://login.beresinser.my.id'
+const MAIN_URL = (import.meta.env.VITE_MAIN_URL as string | undefined)?.replace(/\/+$/, '') || 'https://beresinser.my.id'
+const AUTH_HOST = new URL(AUTH_URL).host
+
+function DomainRouteGuard() {
+  useEffect(() => {
+    const isAuthHost = window.location.host === AUTH_HOST
+    const isAuthPath = ['/auth', '/auth/callback', '/auth/google/callback', '/reset-password'].includes(window.location.pathname)
+
+    if (isAuthHost && window.location.pathname === '/') {
+      window.location.replace(`${AUTH_URL}/auth`)
+      return
+    }
+
+    if (isAuthHost && !isAuthPath) {
+      window.location.replace(`${MAIN_URL}${window.location.pathname}${window.location.search}${window.location.hash}`)
+      return
+    }
+
+    if (!isAuthHost && isAuthPath) {
+      window.location.replace(`${AUTH_URL}${window.location.pathname}${window.location.search}${window.location.hash}`)
+    }
+  }, [])
+
+  return null
+}
 
 function OAuthCallbackCatcher() {
+
   const location = useLocation()
   const navigate = useNavigate()
   const { refreshUser } = useAuth()
@@ -60,6 +87,7 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        <DomainRouteGuard />
         <OAuthCallbackCatcher />
         <AppShell>
           <Routes>
