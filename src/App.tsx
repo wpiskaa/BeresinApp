@@ -4,6 +4,7 @@ import { AppShell } from './components/AppShell'
 import { setTokens } from './lib/api'
 import { AuthProvider, useAuth } from './lib/auth-context'
 import { AdminPage } from './pages/AdminPage'
+import { AddressesPage } from './pages/AddressesPage'
 import { AuthPage } from './pages/AuthPage'
 import { CatalogPage } from './pages/CatalogPage'
 import { CheckoutPage } from './pages/CheckoutPage'
@@ -104,6 +105,7 @@ export default function App() {
             <Route path="/penyedia" element={<ProviderPage />} />
             <Route path="/penyedia/:userId" element={<ProviderPublicPage />} />
             <Route path="/profil" element={<ProfilePage />} />
+            <Route path="/alamat" element={<AddressesPage />} />
             <Route path="/ketentuan" element={<TermsStatusPage />} />
             <Route path="/admin" element={<AdminPage />} />
             <Route path="/auth" element={<AuthPage />} />

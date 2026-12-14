@@ -544,7 +544,7 @@ export function OrdersPage() {
           description="Riwayat pesanan, chat dengan penyedia, pembayaran escrow, dan status sengketa tersedia setelah kamu masuk."
           action={
             <Link
-              to="https://login.beresinser.my.id"
+              to="/auth"
               className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
             >
               Masuk atau daftar akun

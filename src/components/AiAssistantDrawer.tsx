@@ -205,7 +205,7 @@ export function AiAssistantDrawer({
       aria-modal="false"
       aria-labelledby="ai-drawer-title"
     >
-      <div className="flex h-[540px] max-h-[74dvh] w-[calc(100vw-2rem)] sm:w-[390px] flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl animate-beresin-fade-up">
+      <div className="flex h-[540px] max-h-[74dvh] w-[calc(100vw-2rem)] sm:w-[390px] flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl">
         {/* Permanent AI Disclosure Header */}
         <div className="flex items-start justify-between gap-3 bg-[#1C1917] px-4 py-3.5 text-white">
           <div className="flex items-start gap-3">
@@ -315,7 +315,7 @@ export function AiAssistantDrawer({
             <div className="rounded-lg border border-line bg-canvas p-3 text-xs text-ink-2 space-y-2">
               <p>Endpoint AI chat memerlukan sesi masuk akun untuk konteks pesanan dan riwayat percakapan.</p>
               <Link
-                to="https://login.beresinser.my.id"
+                to="/auth"
                 onClick={onClose}
                 className="inline-flex min-h-9 items-center rounded-md bg-brand px-3 font-semibold text-white hover:bg-brand-dark"
               >

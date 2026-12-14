@@ -13,15 +13,21 @@ import {
   ListIcon,
   MenuIcon,
   MoonIcon,
+  PinIcon,
   SettingsIcon,
   SunIcon,
   UserIcon,
 } from './Icons'
 
 const THEME_STORAGE_KEY = 'beresin_theme'
-const AUTH_URL = (import.meta.env.VITE_AUTH_URL as string | undefined)?.replace(/\/+$/, '') || 'https://login.beresinser.my.id'
+const CONFIGURED_AUTH_URL = (import.meta.env.VITE_AUTH_URL as string | undefined)?.replace(/\/+$/, '')
+const AUTH_URL = CONFIGURED_AUTH_URL || '/auth'
+const IS_EXTERNAL_AUTH_URL = /^https?:\/\//i.test(AUTH_URL)
 const MAIN_URL = (import.meta.env.VITE_MAIN_URL as string | undefined)?.replace(/\/+$/, '') || 'https://beresinser.my.id'
-const IS_AUTH_HOST = typeof window !== 'undefined' && window.location.hostname === new URL(AUTH_URL).hostname
+const IS_AUTH_HOST =
+  IS_EXTERNAL_AUTH_URL &&
+  typeof window !== 'undefined' &&
+  window.location.hostname === new URL(AUTH_URL).hostname
 
 const DESKTOP_LINKS = [
   { to: '/', label: 'Katalog' },
@@ -341,7 +347,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 ) : (
                   <SettingsIcon size={16} />
                 )}
-                <span className="hidden sm:inline">{user ? 'Pengaturan' : 'Pengaturan'}</span>
+                <span className="hidden sm:inline">Pengaturan</span>
               </button>
 
               {settingsOpen && (
@@ -392,6 +398,15 @@ export function AppShell({ children }: { children: ReactNode }) {
                         </button>
                       </>
                     )}
+
+                    <Link
+                      to="/alamat"
+                      onClick={() => setSettingsOpen(false)}
+                      className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 font-semibold text-ink hover:bg-subtle"
+                    >
+                      <PinIcon size={15} className="text-brand" />
+                      <span>Alamat Saya</span>
+                    </Link>
 
                     <button
                       type="button"
@@ -454,14 +469,22 @@ export function AppShell({ children }: { children: ReactNode }) {
               )}
             </div>
 
-            {!user && (
-              <Link
-                to={AUTH_URL}
-                className="beresin-glossy-btn hidden sm:inline-flex min-h-10 items-center rounded-full px-5 text-sm font-semibold text-white"
-              >
-                Masuk
-              </Link>
-            )}
+            {!user &&
+              (IS_EXTERNAL_AUTH_URL ? (
+                <a
+                  href={AUTH_URL}
+                  className="beresin-glossy-btn hidden sm:inline-flex min-h-10 items-center rounded-full px-5 text-sm font-semibold text-white"
+                >
+                  Masuk
+                </a>
+              ) : (
+                <Link
+                  to={AUTH_URL}
+                  className="beresin-glossy-btn hidden sm:inline-flex min-h-10 items-center rounded-full px-5 text-sm font-semibold text-white"
+                >
+                  Masuk
+                </Link>
+              ))}
 
             {/* Mobile Menu Trigger */}
             <button
@@ -520,15 +543,24 @@ export function AppShell({ children }: { children: ReactNode }) {
               >
                 S&K & Status
               </NavLink>
-              {!user && (
-                <Link
-                  to={AUTH_URL}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="col-span-2 inline-flex min-h-11 items-center justify-center rounded-xl bg-brand px-4 text-sm font-semibold text-white"
-                >
-                  Masuk atau Daftar Akun
-                </Link>
-              )}
+              {!user &&
+                (IS_EXTERNAL_AUTH_URL ? (
+                  <a
+                    href={AUTH_URL}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="col-span-2 inline-flex min-h-11 items-center justify-center rounded-xl bg-brand px-4 text-sm font-semibold text-white"
+                  >
+                    Masuk atau Daftar Akun
+                  </a>
+                ) : (
+                  <Link
+                    to={AUTH_URL}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="col-span-2 inline-flex min-h-11 items-center justify-center rounded-xl bg-brand px-4 text-sm font-semibold text-white"
+                  >
+                    Masuk atau Daftar Akun
+                  </Link>
+                ))}
             </nav>
           </div>
         )}
@@ -555,7 +587,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Clean Full-Width Production Footer */}
       <footer className="hidden lg:block border-t border-line bg-surface/90">
-        <div className="flex w-full flex-wrap items-center justify-between gap-4 px-6 lg:px-10 py-5 text-xs text-ink-2">
+        <div className="flex w-full flex-wrap items-center justify-between gap-4 px-6 lg:px-10 lg:pr-44 py-5 text-xs text-ink-2">
           <div className="flex items-center gap-3">
             <BrandLogo size={22} wordmarkClassName="text-sm" />
             <span>Marketplace jasa mahasiswa dengan lokasi fleksibel Google Maps dan proteksi escrow.</span>
@@ -582,22 +614,33 @@ export function AppShell({ children }: { children: ReactNode }) {
             { to: '/permintaan', label: 'Minta', icon: ListIcon },
             { to: '/pesanan', label: 'Pesanan', icon: BagIcon },
             { to: '/penyedia', label: 'Penyedia', icon: BriefcaseIcon },
-            { to: user ? '/profil' : AUTH_URL, label: user ? 'Akun' : 'Masuk', icon: UserIcon },
-          ].map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={to === '/'}
-              className={({ isActive }) =>
-                `flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium ${
-                  isActive ? 'font-bold text-brand' : 'text-ink-2'
-                }`
-              }
-            >
-              <Icon size={18} />
-              <span>{label}</span>
-            </NavLink>
-          ))}
+            { to: user ? '/profil' : AUTH_URL, label: user ? 'Akun' : 'Masuk', icon: UserIcon, external: !user && IS_EXTERNAL_AUTH_URL },
+          ].map(({ to, label, icon: Icon, external }) =>
+            external ? (
+              <a
+                key={to}
+                href={to}
+                className="flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium text-ink-2"
+              >
+                <Icon size={18} />
+                <span>{label}</span>
+              </a>
+            ) : (
+              <NavLink
+                key={to}
+                to={to}
+                end={to === '/'}
+                className={({ isActive }) =>
+                  `flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium ${
+                    isActive ? 'font-bold text-brand' : 'text-ink-2'
+                  }`
+                }
+              >
+                <Icon size={18} />
+                <span>{label}</span>
+              </NavLink>
+            ),
+          )}
         </div>
       </nav>
 
