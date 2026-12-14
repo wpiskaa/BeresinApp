@@ -30,8 +30,8 @@ const AUTH_URL =
   (import.meta.env.VITE_AUTH_URL as string | undefined)?.replace(/\/+$/, '') || 'https://login.beresinser.my.id'
 const MAIN_URL =
   (import.meta.env.VITE_MAIN_URL as string | undefined)?.replace(/\/+$/, '') || 'https://beresinser.my.id'
-const AUTH_HOST = new URL(AUTH_URL).host
-const MAIN_HOST = new URL(MAIN_URL).host
+const AUTH_HOST = new URL(AUTH_URL).hostname
+const MAIN_HOST = new URL(MAIN_URL).hostname
 
 function extractOAuthTokens(search: string, hash: string, pathname: string) {
   const queryParams = new URLSearchParams(search)
@@ -61,7 +61,7 @@ function DomainRouteGuard() {
   const location = useLocation()
 
   useEffect(() => {
-    const host = window.location.host
+    const host = window.location.hostname
     if (host !== AUTH_HOST && host !== MAIN_HOST) return
 
     const { accessToken } = extractOAuthTokens(window.location.search, window.location.hash, window.location.pathname)
