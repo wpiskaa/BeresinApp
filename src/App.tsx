@@ -42,19 +42,26 @@ function extractOAuthTokens(search: string, hash: string, pathname: string) {
     pathname === '/reset-password' || (queryParams.has('token') && queryParams.has('email'))
   if (isPasswordReset) return { accessToken: null, refreshToken: null }
 
-  const accessToken =
-    queryParams.get('access_token') ||
-    hashParams.get('access_token') ||
-    queryParams.get('token') ||
-    hashParams.get('token') ||
-    queryParams.get('auth_token') ||
-    hashParams.get('auth_token') ||
-    queryParams.get('jwt') ||
-    hashParams.get('jwt') ||
-    null
+  const tokenKeys = ['access_token', 'token', 'auth_token', 'jwt', 'sanctum_token', 'api_token', 'bearer_token']
+  let accessToken: string | null = null
+  for (const key of tokenKeys) {
+    const found = queryParams.get(key) || hashParams.get(key)
+    if (found) {
+      accessToken = found
+      break
+    }
+  }
 
   const refreshToken = queryParams.get('refresh_token') || hashParams.get('refresh_token') || null
   return { accessToken, refreshToken }
+}
+
+// Capture OAuth tokens synchronously BEFORE React Router renders so wildcard routes never strip query/hash
+if (typeof window !== 'undefined') {
+  const early = extractOAuthTokens(window.location.search, window.location.hash, window.location.pathname)
+  if (early.accessToken) {
+    setTokens(early.accessToken, early.refreshToken)
+  }
 }
 
 function DomainRouteGuard() {
