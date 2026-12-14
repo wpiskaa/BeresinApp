@@ -21,7 +21,7 @@ import {
 const THEME_STORAGE_KEY = 'beresin_theme'
 const AUTH_URL = (import.meta.env.VITE_AUTH_URL as string | undefined)?.replace(/\/+$/, '') || 'https://login.beresinser.my.id'
 const MAIN_URL = (import.meta.env.VITE_MAIN_URL as string | undefined)?.replace(/\/+$/, '') || 'https://beresinser.my.id'
-const IS_AUTH_HOST = typeof window !== 'undefined' && window.location.host === new URL(AUTH_URL).host
+const IS_AUTH_HOST = typeof window !== 'undefined' && window.location.hostname === new URL(AUTH_URL).hostname
 
 const DESKTOP_LINKS = [
   { to: '/', label: 'Katalog' },
