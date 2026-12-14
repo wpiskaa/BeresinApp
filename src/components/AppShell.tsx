@@ -19,6 +19,7 @@ import {
 } from './Icons'
 
 const THEME_STORAGE_KEY = 'beresin_theme'
+const AUTH_URL = (import.meta.env.VITE_AUTH_URL as string | undefined)?.replace(/\/+$/, '') || 'https://login.beresinser.my.id'
 
 const DESKTOP_LINKS = [
   { to: '/', label: 'Katalog' },
@@ -220,7 +221,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               </div>
             ) : (
               <Link
-                to="/auth"
+                to={AUTH_URL}
                 className="beresin-glossy-btn hidden sm:inline-flex min-h-10 items-center rounded-full px-5 text-sm font-semibold text-white"
               >
                 Masuk
@@ -297,7 +298,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </>
               ) : (
                 <Link
-                  to="/auth"
+                  to={AUTH_URL}
                   onClick={() => setMobileMenuOpen(false)}
                   className="col-span-2 inline-flex min-h-11 items-center justify-center rounded-lg bg-brand px-4 text-sm font-semibold text-white"
                 >
@@ -377,7 +378,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             { to: '/permintaan', label: 'Minta', icon: ListIcon },
             { to: '/pesanan', label: 'Pesanan', icon: BagIcon },
             { to: '/penyedia', label: 'Penyedia', icon: BriefcaseIcon },
-            { to: user ? '/profil' : '/auth', label: user ? 'Akun' : 'Masuk', icon: UserIcon },
+            { to: user ? '/profil' : AUTH_URL, label: user ? 'Akun' : 'Masuk', icon: UserIcon },
           ].map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}

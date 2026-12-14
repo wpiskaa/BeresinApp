@@ -17,6 +17,7 @@ import { RequestsPage } from './pages/RequestsPage'
 import { ServiceDetailPage } from './pages/ServiceDetailPage'
 import { TermsStatusPage } from './pages/TermsStatusPage'
 
+
 function OAuthCallbackCatcher() {
   const location = useLocation()
   const navigate = useNavigate()
