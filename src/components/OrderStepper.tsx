@@ -34,7 +34,7 @@ export function OrderLifecycleStepper({ status }: { status?: string }) {
               done
                 ? 'border-brand/30 bg-brand-soft text-brand font-semibold'
                 : current
-                  ? 'border-ink bg-ink text-white font-semibold'
+                  ? 'border-brand bg-brand text-white font-semibold'
                   : 'border-line bg-canvas text-ink-muted'
             }`}
           >
@@ -43,7 +43,7 @@ export function OrderLifecycleStepper({ status }: { status?: string }) {
                 done
                   ? 'bg-brand text-white'
                   : current
-                    ? 'bg-mint text-ink'
+                    ? 'bg-white text-[#047857]'
                     : 'bg-line text-ink-2'
               }`}
               aria-hidden="true"

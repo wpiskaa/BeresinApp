@@ -330,7 +330,7 @@ export function AuthPage() {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="nama@mail.kampus.ac.id"
+              placeholder="nama@email.com"
               className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink"
             />
           </div>
@@ -408,7 +408,7 @@ export function AuthPage() {
           </div>
           <div>
             <label htmlFor="reg-email" className="mb-1.5 block text-sm font-semibold text-ink">
-              Email kampus
+              Email aktif (bebas, Gmail atau email kampus)
             </label>
             <input
               id="reg-email"
@@ -416,7 +416,7 @@ export function AuthPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="nama@mail.kampus.ac.id"
+              placeholder="nama@email.com"
               className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink"
             />
           </div>
@@ -494,9 +494,12 @@ export function AuthPage() {
 
       {tab === 'otp' && (
         <form onSubmit={handleVerifyOtp} className="rounded-lg border border-line bg-surface p-6 space-y-4">
+          <p className="text-xs leading-relaxed text-ink-2">
+            Digunakan untuk memverifikasi alamat email setelah mendaftar akun baru. Masukkan kode 6 digit yang dikirim ke emailmu.
+          </p>
           <div>
             <label htmlFor="otp-email" className="mb-1.5 block text-sm font-semibold text-ink">
-              Email terdaftar
+              Email yang didaftarkan
             </label>
             <input
               id="otp-email"
@@ -504,7 +507,7 @@ export function AuthPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="nama@mail.kampus.ac.id"
+              placeholder="nama@email.com"
               className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink"
             />
           </div>
@@ -556,7 +559,7 @@ export function AuthPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="nama@mail.kampus.ac.id"
+                placeholder="nama@email.com"
                 className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink"
               />
             </div>
@@ -674,7 +677,7 @@ export function AuthPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="nama@mail.kampus.ac.id"
+              placeholder="nama@email.com"
               className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink"
             />
           </div>

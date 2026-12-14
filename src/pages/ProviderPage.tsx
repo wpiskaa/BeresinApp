@@ -575,7 +575,7 @@ export function ProviderPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1360px] px-4 py-6 sm:px-6 lg:px-10 sm:py-8 space-y-6">
+    <div className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-10 sm:py-8 space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6">
         <div className="space-y-1">
           <h1 className="text-2xl font-bold tracking-tight text-ink">Workspace penyedia jasa</h1>
@@ -649,7 +649,7 @@ export function ProviderPage() {
                 aria-selected={tab === k}
                 onClick={() => setTab(k)}
                 className={`min-h-11 rounded-lg px-4 text-sm font-semibold ${
-                  tab === k ? 'bg-ink text-white' : 'border border-line bg-surface text-ink-2 hover:text-ink'
+                  tab === k ? 'bg-brand text-white' : 'border border-line bg-surface text-ink-2 hover:text-ink'
                 }`}
               >
                 {lbl}
@@ -1696,7 +1696,7 @@ export function ProviderPage() {
                 <button
                   type="submit"
                   disabled={busy}
-                  className="min-h-11 rounded-lg bg-ink px-5 text-sm font-semibold text-white hover:bg-brand disabled:opacity-50"
+                  className="min-h-11 rounded-lg bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
                 >
                   {busy ? 'Menyimpan rekening...' : 'Simpan rekening pencairan'}
                 </button>

@@ -125,10 +125,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Top Navigation Bar (Full-Width Edge-to-Edge Frosted Glass) */}
       <header className="sticky top-0 z-30 border-b border-line/70 beresin-glass">
-        <div className="flex h-16 w-full items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
-          <div className="flex items-center gap-6">
-            <Link to="/" aria-label="Beranda Beresin" className="inline-flex min-h-11 items-center">
-              <BrandLogo size={32} />
+        <div className="flex h-16 w-full items-center justify-between gap-2 sm:gap-4 px-3 sm:px-6 lg:px-10">
+          <div className="flex items-center gap-4 lg:gap-6 min-w-0">
+            <Link to="/" aria-label="Beranda Beresin" className="inline-flex min-h-11 items-center shrink-0">
+              <BrandLogo size={30} wordmarkClassName="text-lg sm:text-xl" />
             </Link>
 
             <nav aria-label="Navigasi utama" className="hidden lg:flex items-center gap-1">
@@ -165,7 +165,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </nav>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={toggleTheme}
@@ -180,10 +180,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => setAiOpen(true)}
-              className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full border border-line-strong bg-surface/90 px-3.5 text-xs sm:text-sm font-semibold text-ink hover:border-brand/40 hover:bg-brand-soft/40 transition-colors"
+              className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full border border-line-strong bg-surface/90 px-2.5 sm:px-3.5 text-xs sm:text-sm font-semibold text-ink hover:border-brand/40 hover:bg-brand-soft/40 transition-colors"
             >
               <ChatIcon size={16} className="text-brand" />
-              <span>Asisten AI</span>
+              <span className="sm:hidden">AI</span>
+              <span className="hidden sm:inline">Asisten AI</span>
             </button>
 
             {user ? (
@@ -232,7 +233,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav-sheet"
-              className="inline-flex lg:hidden min-h-10 items-center gap-1.5 rounded-full border border-line-strong bg-surface px-3.5 text-xs font-semibold text-ink hover:bg-subtle"
+              className="inline-flex lg:hidden min-h-10 items-center gap-1 rounded-full border border-line-strong bg-surface px-2.5 sm:px-3.5 text-xs font-semibold text-ink hover:bg-subtle"
             >
               {mobileMenuOpen ? <CloseIcon size={16} /> : <MenuIcon size={16} />}
               <span>Menu</span>

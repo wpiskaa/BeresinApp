@@ -168,7 +168,7 @@ export function TermsStatusPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-10 space-y-8">
+    <div className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-10 sm:py-8 space-y-8">
       <div className="border-b border-line pb-6 space-y-1">
         <h1 className="text-2xl font-bold tracking-tight text-ink">
           Syarat & Ketentuan, Kebijakan Escrow, dan Status Layanan

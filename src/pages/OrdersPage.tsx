@@ -482,7 +482,7 @@ export function OrdersPage() {
   const canOpenDispute = ['DIPROSES', 'DIKERJAKAN', 'SELESAI'].includes(orderStatus) && !activeOrder?.sengketa
 
   return (
-    <div className="mx-auto w-full max-w-[1360px] px-4 py-6 sm:px-6 lg:px-10 sm:py-8 space-y-6">
+    <div className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-10 sm:py-8 space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6">
         <div className="space-y-1">
           <h1 className="text-2xl font-bold tracking-tight text-ink">Pesanan dan percakapan</h1>
@@ -1117,7 +1117,7 @@ export function OrdersPage() {
                       <button
                         type="submit"
                         disabled={actionBusy || !evidenceFile}
-                        className="min-h-10 rounded-lg bg-ink px-4 text-xs font-semibold text-white disabled:opacity-50"
+                        className="min-h-10 rounded-lg bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
                       >
                         Tambahkan bukti sengketa
                       </button>
@@ -1341,11 +1341,11 @@ export function OrdersPage() {
                             key={String(m.id)}
                             className={`max-w-[85%] rounded-lg px-3.5 py-2.5 text-sm space-y-1.5 ${
                               mine
-                                ? 'ml-auto bg-ink text-white'
+                                ? 'ml-auto bg-[#047857] text-white'
                                 : 'mr-auto border border-line bg-surface text-ink'
                             }`}
                           >
-                            <p className={`text-[11px] font-semibold ${mine ? 'text-[#D6D3D1]' : 'text-ink-2'}`}>
+                            <p className={`text-[11px] font-semibold ${mine ? 'text-white/80' : 'text-ink-2'}`}>
                               {m.pengirim?.nama || (mine ? 'Kamu' : 'Pihak terkait')} · {formatDateWib(m.created_at)}
                             </p>
                             {m.isi && <p className="whitespace-pre-line">{m.isi}</p>}

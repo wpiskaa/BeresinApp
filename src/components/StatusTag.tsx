@@ -5,7 +5,7 @@ const TONE_STYLES: Record<TagTone, string> = {
   wait: 'bg-wait-bg text-wait-text border border-amber-300/50',
   err: 'bg-err-bg text-err-text border border-rose-300/50',
   neutral: 'bg-subtle text-ink-2 border border-line',
-  ink: 'bg-ink text-white border border-ink',
+  ink: 'bg-[#1C1917] text-white border border-[#1C1917]',
 }
 
 const HUMAN_STATUS_LABELS: Record<string, string> = {
