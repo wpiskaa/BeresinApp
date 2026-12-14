@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { PinIcon } from './Icons'
+import { InteractiveMapPicker } from './InteractiveMapPicker'
 
 export function buildGoogleMapsSearchUrl(placeName?: string, lat?: number | null, lng?: number | null): string {
   const query =
@@ -71,9 +72,9 @@ export function GoogleMapsLocationInput({
   helperText?: string
 }) {
   const [orderFor, setOrderFor] = useState<'self' | 'other'>('self')
-  const [showMap, setShowMap] = useState(false)
+  const [showMap, setShowMap] = useState(true)
   const [geoStatus, setGeoStatus] = useState<string | null>(null)
-  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null)
+  const [coords, setCoords] = useState<{ lat: number; lng: number }>({ lat: -6.3646, lng: 106.8295 })
   const autoTriedRef = useRef(false)
   const userEditedRef = useRef(false)
   const orderForRef = useRef<'self' | 'other'>('self')
@@ -120,8 +121,8 @@ export function GoogleMapsLocationInput({
       detectGps(false)
     } else {
       userEditedRef.current = true
-      setCoords(null)
-      setGeoStatus('Masukkan nama penerima dan alamat tujuan sesuai Google Maps untuk memesan atas nama teman atau orang lain.')
+      setShowMap(true)
+      setGeoStatus('Masukkan nama penerima lalu geser pin di peta atau ketik alamat Google Maps temanmu.')
     }
   }
 
@@ -216,30 +217,33 @@ export function GoogleMapsLocationInput({
         <p className="text-xs text-ink-2">{geoStatus || helperText}</p>
       </div>
 
-      {hasQuery && (
-        <div className="flex flex-wrap items-center gap-2 pt-0.5">
-          <button
-            type="button"
-            onClick={() => setShowMap((v) => !v)}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line-strong bg-surface px-3.5 text-xs font-semibold text-ink hover:bg-subtle"
-          >
-            <PinIcon size={13} className="text-brand" />
-            {showMap ? 'Sembunyikan peta' : 'Lihat pratinjau Google Maps'}
-          </button>
-          <GoogleMapsBadgeLink placeName={value} lat={coords?.lat} lng={coords?.lng} compact />
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-2 pt-0.5">
+        <button
+          type="button"
+          onClick={() => setShowMap((v) => !v)}
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line-strong bg-surface px-3.5 text-xs font-semibold text-ink hover:bg-subtle"
+        >
+          <PinIcon size={13} className="text-brand" />
+          {showMap ? 'Sembunyikan peta pin' : 'Pilih titik di peta (geser pin)'}
+        </button>
+        {hasQuery && <GoogleMapsBadgeLink placeName={value} lat={coords.lat} lng={coords.lng} compact />}
+      </div>
 
-      {showMap && hasQuery && (
-        <div className="overflow-hidden rounded-2xl border border-line bg-subtle">
-          <iframe
-            title={`Pratinjau Google Maps untuk ${value || 'lokasi terpilih'}`}
-            src={buildGoogleMapsEmbedUrl(value, coords?.lat, coords?.lng)}
-            className="h-56 w-full border-0"
-            loading="lazy"
-            referrerPolicy="no-referrer-when-downgrade"
-          />
-        </div>
+      {showMap && (
+        <InteractiveMapPicker
+          lat={coords.lat}
+          lng={coords.lng}
+          onPick={({ lat: nextLat, lng: nextLng, placeName }) => {
+            userEditedRef.current = true
+            setCoords({ lat: nextLat, lng: nextLng })
+            if (placeName) {
+              onChange(placeName)
+            } else if (!value.trim()) {
+              onChange(`${nextLat}, ${nextLng}`)
+            }
+            setGeoStatus(`Pin dipilih pada koordinat ${nextLat}, ${nextLng}.`)
+          }}
+        />
       )}
     </div>
   )

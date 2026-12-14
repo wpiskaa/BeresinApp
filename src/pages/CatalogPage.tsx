@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PromoBannerCarousel } from '../components/CampusArt'
+import { GoogleMapsBadgeLink } from '../components/GoogleMapsPicker'
+import { InteractiveMapPicker } from '../components/InteractiveMapPicker'
 import { PinIcon, SearchIcon, ShieldCheckIcon, SlidersIcon, StarIcon } from '../components/Icons'
 import { formatUnitLabel } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
@@ -57,7 +59,39 @@ export function CatalogPage() {
   const [hargaMax, setHargaMax] = useState('')
   const [jarakMax, setJarakMax] = useState('')
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null)
-  const [geoLabel, setGeoLabel] = useState('Lokasi saya (aktif otomatis)')
+  const [locationMode, setLocationMode] = useState<'gps' | 'manual'>(() => {
+    try {
+      return localStorage.getItem('beresin_loc_mode') === 'manual' ? 'manual' : 'gps'
+    } catch {
+      return 'gps'
+    }
+  })
+  const [manualLocation, setManualLocation] = useState<string>(() => {
+    try {
+      return localStorage.getItem('beresin_loc_manual') || ''
+    } catch {
+      return ''
+    }
+  })
+  const [manualDraft, setManualDraft] = useState<string>(() => {
+    try {
+      return localStorage.getItem('beresin_loc_manual') || ''
+    } catch {
+      return ''
+    }
+  })
+  const [geoLabel, setGeoLabel] = useState<string>(() => {
+    try {
+      const savedManual = localStorage.getItem('beresin_loc_manual')
+      if (localStorage.getItem('beresin_loc_mode') === 'manual' && savedManual) {
+        return savedManual
+      }
+    } catch {
+      // Ignore storage restriction
+    }
+    return 'Lokasi saya (otomatis)'
+  })
+  const [showLocationBox, setShowLocationBox] = useState(false)
   const [tersediaHariIni, setTersediaHariIni] = useState(false)
   const [terverifikasi, setTerverifikasi] = useState(true)
   const [showExtraFilter, setShowExtraFilter] = useState(false)
@@ -143,26 +177,58 @@ export function CatalogPage() {
     void fetchServices()
   }, [fetchServices])
 
-  function requestLocation() {
+  const requestLocation = useCallback((silent = false) => {
     if (!('geolocation' in navigator)) {
-      setGeoLabel('GPS tidak didukung peramban')
+      if (!silent) setGeoLabel('GPS tidak didukung peramban')
       return
     }
-    setGeoLabel('Mendeteksi lokasi...')
+    if (!silent) setGeoLabel('Mendeteksi lokasi saya...')
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setCoords({
           lat: Number(pos.coords.latitude.toFixed(5)),
           lng: Number(pos.coords.longitude.toFixed(5)),
         })
+        setLocationMode('gps')
         setJarakMax((prev) => prev || '3')
         setGeoLabel('Lokasi saya aktif (GPS)')
+        try {
+          localStorage.setItem('beresin_loc_mode', 'gps')
+        } catch {
+          // Ignore
+        }
+        if (!silent) setShowLocationBox(false)
       },
       () => {
-        setGeoLabel('Semua area Google Maps')
+        if (!silent) setGeoLabel('Izin GPS belum aktif · isi manual')
       },
       { timeout: 7000 },
     )
+  }, [])
+
+  // Auto-detect GPS on load when in automatic mode
+  useEffect(() => {
+    if (locationMode === 'gps') {
+      requestLocation(true)
+    }
+  }, [locationMode, requestLocation])
+
+  function handleSaveManualLocation(e: React.FormEvent) {
+    e.preventDefault()
+    const trimmed = manualDraft.trim()
+    if (!trimmed) return
+    setLocationMode('manual')
+    setManualLocation(trimmed)
+    setCoords(null)
+    setJarakMax('')
+    setGeoLabel(trimmed)
+    setShowLocationBox(false)
+    try {
+      localStorage.setItem('beresin_loc_mode', 'manual')
+      localStorage.setItem('beresin_loc_manual', trimmed)
+    } catch {
+      // Ignore
+    }
   }
 
   function handleResetFilters() {
@@ -172,10 +238,19 @@ export function CatalogPage() {
     setHargaMax('')
     setJarakMax('')
     setCoords(null)
-    setGeoLabel('Lokasi saya (aktif otomatis)')
+    setLocationMode('gps')
+    setManualLocation('')
+    setManualDraft('')
+    setGeoLabel('Lokasi saya (otomatis)')
     setTersediaHariIni(false)
     setTerverifikasi(true)
     setSort('relevansi')
+    try {
+      localStorage.removeItem('beresin_loc_mode')
+      localStorage.removeItem('beresin_loc_manual')
+    } catch {
+      // Ignore
+    }
   }
 
   const hasActiveFilter = Boolean(q || kategori || hargaMax || coords || tersediaHariIni || sort !== 'relevansi')
@@ -216,26 +291,96 @@ export function CatalogPage() {
           </button>
         </form>
 
-        {/* Subtle Tokopedia-style Location Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-2">
-          <button
-            type="button"
-            onClick={requestLocation}
-            className="inline-flex min-h-8 items-center gap-1.5 rounded-full px-2 py-1 hover:bg-subtle transition-colors text-left"
-          >
-            <PinIcon size={14} className="text-brand" />
-            <span>
-              Lokasi: <strong className="font-semibold text-ink">{geoLabel}</strong>
-            </span>
-            <span className="text-brand font-semibold">· Perbarui</span>
-          </button>
+        {/* Subtle Tokopedia-style Location Strip (Auto GPS + Manual Google Maps) */}
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-2">
+            <button
+              type="button"
+              onClick={() => setShowLocationBox((v) => !v)}
+              aria-expanded={showLocationBox}
+              className="inline-flex min-h-8 items-center gap-1.5 rounded-full px-2 py-1 hover:bg-subtle transition-colors text-left"
+            >
+              <PinIcon size={14} className="text-brand" />
+              <span>
+                Lokasi: <strong className="font-semibold text-ink">{geoLabel}</strong>
+              </span>
+              <span className="text-brand font-semibold">· {showLocationBox ? 'Tutup' : 'Ubah'}</span>
+            </button>
 
-          <Link
-            to="/permintaan"
-            className="inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-brand hover:underline"
-          >
-            Belum ketemu jasanya? Buat permintaan jasa
-          </Link>
+            <Link
+              to="/permintaan"
+              className="inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-brand hover:underline"
+            >
+              Belum ketemu jasanya? Buat permintaan jasa
+            </Link>
+          </div>
+
+          {showLocationBox && (
+            <div className="rounded-2xl border border-line bg-surface p-4 shadow-xs space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-bold text-ink">Atur titik lokasi (otomatis atau manual Google Maps)</p>
+                <button
+                  type="button"
+                  onClick={() => requestLocation(false)}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-brand/30 bg-brand-soft px-3.5 text-xs font-semibold text-brand hover:bg-brand hover:text-white transition-colors"
+                >
+                  <PinIcon size={13} />
+                  Gunakan lokasi saya otomatis (GPS)
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveManualLocation} className="flex flex-col gap-2 sm:flex-row">
+                <label htmlFor="catalog-manual-loc" className="sr-only">
+                  Alamat atau nama tempat sesuai Google Maps
+                </label>
+                <input
+                  id="catalog-manual-loc"
+                  type="text"
+                  value={manualDraft}
+                  onChange={(e) => setManualDraft(e.target.value)}
+                  placeholder="Atau ketik alamat / nama tempat sesuai Google Maps (mis. Margo City, Kost Melati)..."
+                  className="min-h-10 flex-1 rounded-xl border border-line-strong bg-canvas px-3.5 text-xs text-ink placeholder:text-ink-muted"
+                />
+                <div className="flex items-center gap-2">
+                  <button
+                    type="submit"
+                    disabled={!manualDraft.trim()}
+                    className="min-h-10 rounded-xl bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+                  >
+                    Pakai lokasi ini
+                  </button>
+                  {(manualLocation || manualDraft.trim() || coords) && (
+                    <GoogleMapsBadgeLink
+                      placeName={manualDraft.trim() || manualLocation}
+                      lat={coords?.lat}
+                      lng={coords?.lng}
+                      compact
+                    />
+                  )}
+                </div>
+              </form>
+
+              <InteractiveMapPicker
+                lat={coords?.lat ?? -6.3646}
+                lng={coords?.lng ?? 106.8295}
+                heightClass="h-56"
+                onPick={({ lat: nextLat, lng: nextLng, placeName }) => {
+                  setCoords({ lat: nextLat, lng: nextLng })
+                  setLocationMode('manual')
+                  const label = placeName || `${nextLat}, ${nextLng}`
+                  setManualDraft(label)
+                  setManualLocation(label)
+                  setGeoLabel(label)
+                  try {
+                    localStorage.setItem('beresin_loc_mode', 'manual')
+                    localStorage.setItem('beresin_loc_manual', label)
+                  } catch {
+                    // Ignore
+                  }
+                }}
+              />
+            </div>
+          )}
         </div>
 
         {suggestions.length > 0 && (
