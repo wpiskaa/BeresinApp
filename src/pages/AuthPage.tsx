@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { BrandLogo } from '../components/BrandLogo'
 import { GoogleIcon } from '../components/Icons'
@@ -42,10 +42,15 @@ export function AuthPage() {
   const [resetStep, setResetStep] = useState<'request' | 'verify'>('request')
 
   const [busy, setBusy] = useState(false)
+  const googleLoginStarted = useRef(false)
   const [error, setError] = useState<string | null>(urlError || null)
   const [info, setInfo] = useState<string | null>(null)
 
   function handleGoogleLogin() {
+    if (googleLoginStarted.current || busy) return
+
+    googleLoginStarted.current = true
+    setBusy(true)
     const directUrl =
       (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, '') ||
       'https://api.serverrafli.my.id/api/v1'
@@ -85,7 +90,7 @@ export function AuthPage() {
       if (signedIn?.is_admin || signedIn?.roles?.includes('admin')) {
         navigate('/admin')
       } else {
-        navigate('/')
+        navigate('/profil')
       }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Gagal masuk ke akun.')

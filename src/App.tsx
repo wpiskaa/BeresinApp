@@ -72,7 +72,7 @@ function OAuthCallbackCatcher() {
 
     void (async () => {
       const signedIn = await refreshUser()
-      const target = signedIn?.is_admin || signedIn?.roles?.includes('admin') ? '/admin' : '/'
+      const target = signedIn?.is_admin || signedIn?.roles?.includes('admin') ? '/admin' : '/profil'
 
       if (window.location.hostname === AUTH_HOST) {
         window.location.replace(`${MAIN_URL}${target}`)
