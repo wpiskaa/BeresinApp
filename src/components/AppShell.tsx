@@ -116,11 +116,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [])
 
   function toggleTheme() {
-    setTheme((prev) => {
-      const next = prev === 'dark' ? 'light' : 'dark'
-      toast(next === 'dark' ? 'Mode Malam diaktifkan.' : 'Mode Siang diaktifkan.', 'info')
-      return next
-    })
+    const next = theme === 'dark' ? 'light' : 'dark'
+    setTheme(next)
+    toast(next === 'dark' ? 'Mode Malam diaktifkan.' : 'Mode Siang diaktifkan.', 'info')
   }
 
   const activeOrderMatch = location.pathname.match(/^\/pesanan\/([^/]+)/)
