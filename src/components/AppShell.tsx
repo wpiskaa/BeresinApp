@@ -285,7 +285,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     <div className="p-4 space-y-3 text-xs text-ink-2">
                       <p>Masuk ke akunmu untuk melihat pembaruan pesanan, pembayaran escrow, dan pesan baru.</p>
                       <Link
-                        to="/auth"
+                        to={AUTH_URL}
                         onClick={() => setNotifOpen(false)}
                         className="inline-flex min-h-9 items-center rounded-full bg-brand px-4 font-semibold text-white"
                       >
@@ -457,7 +457,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                       </button>
                     ) : (
                       <Link
-                        to="/auth"
+                        to={AUTH_URL}
                         onClick={() => setSettingsOpen(false)}
                         className="flex min-h-10 w-full items-center justify-center rounded-xl bg-brand font-semibold text-white hover:bg-brand-dark"
                       >
@@ -471,8 +471,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
             {!user &&
               (IS_EXTERNAL_AUTH_URL ? (
-                <a
-                  href={AUTH_URL}
+<a
+                   href={AUTH_URL}
                   className="beresin-glossy-btn hidden sm:inline-flex min-h-10 items-center rounded-full px-5 text-sm font-semibold text-white"
                 >
                   Masuk
@@ -545,9 +545,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               </NavLink>
               {!user &&
                 (IS_EXTERNAL_AUTH_URL ? (
-                  <a
-                    href={AUTH_URL}
-                    onClick={() => setMobileMenuOpen(false)}
+<a
+                     href={AUTH_URL}
+                     onClick={() => setMobileMenuOpen(false)}
                     className="col-span-2 inline-flex min-h-11 items-center justify-center rounded-xl bg-brand px-4 text-sm font-semibold text-white"
                   >
                     Masuk atau Daftar Akun

@@ -144,7 +144,7 @@ export function CheckoutPage() {
         <div className="rounded-lg border border-line bg-surface p-5 space-y-3">
           <p className="text-sm text-ink-2">Kamu harus masuk ke akun terlebih dahulu sebelum membuat pesanan.</p>
           <Link
-            to="/auth"
+            to="https://login.beresinser.my.id"
             className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
           >
             Masuk atau daftar

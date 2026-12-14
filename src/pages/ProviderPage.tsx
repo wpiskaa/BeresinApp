@@ -655,7 +655,7 @@ export function ProviderPage() {
           description="Kamu dapat mengaktifkan peran penyedia dari akun yang sama tanpa membuat akun baru."
           action={
             <Link
-              to="/auth"
+              to="https://login.beresinser.my.id"
               className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
             >
               Masuk atau daftar akun

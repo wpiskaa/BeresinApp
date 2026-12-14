@@ -315,7 +315,7 @@ export function AiAssistantDrawer({
             <div className="rounded-lg border border-line bg-canvas p-3 text-xs text-ink-2 space-y-2">
               <p>Endpoint AI chat memerlukan sesi masuk akun untuk konteks pesanan dan riwayat percakapan.</p>
               <Link
-                to="/auth"
+                to="https://login.beresinser.my.id"
                 onClick={onClose}
                 className="inline-flex min-h-9 items-center rounded-md bg-brand px-3 font-semibold text-white hover:bg-brand-dark"
               >
