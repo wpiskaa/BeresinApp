@@ -20,6 +20,8 @@ import {
 
 const THEME_STORAGE_KEY = 'beresin_theme'
 const AUTH_URL = (import.meta.env.VITE_AUTH_URL as string | undefined)?.replace(/\/+$/, '') || 'https://login.beresinser.my.id'
+const MAIN_URL = (import.meta.env.VITE_MAIN_URL as string | undefined)?.replace(/\/+$/, '') || 'https://beresinser.my.id'
+const IS_AUTH_HOST = typeof window !== 'undefined' && window.location.host === new URL(AUTH_URL).host
 
 const DESKTOP_LINKS = [
   { to: '/', label: 'Katalog' },
@@ -190,10 +192,21 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Link>
 
             <nav aria-label="Navigasi utama" className="hidden lg:flex items-center gap-1">
-              {DESKTOP_LINKS.map((item) => (
+              {DESKTOP_LINKS.map((item) => {
+                const target = IS_AUTH_HOST ? `${MAIN_URL}${item.to}` : item.to
+
+                return IS_AUTH_HOST ? (
+                  <a
+                    key={item.to}
+                    href={target}
+                    className="inline-flex min-h-10 items-center whitespace-nowrap rounded-full px-3.5 text-sm font-medium text-ink-2 transition-colors hover:bg-subtle hover:text-ink"
+                  >
+                    {item.label}
+                  </a>
+                ) : (
                 <NavLink
                   key={item.to}
-                  to={item.to}
+                  to={target}
                   end={item.to === '/'}
                   className={({ isActive }) =>
                     `inline-flex min-h-10 items-center whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors ${
@@ -205,7 +218,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                 >
                   {item.label}
                 </NavLink>
-              ))}
+                )
+              })}
               {isAdminUser && (
                 <NavLink
                   to="/admin"
@@ -467,21 +481,34 @@ export function AppShell({ children }: { children: ReactNode }) {
         {mobileMenuOpen && (
           <div id="mobile-nav-sheet" className="border-t border-line bg-surface px-4 py-3 lg:hidden">
             <nav aria-label="Menu tambahan" className="grid grid-cols-2 gap-2">
-              {DESKTOP_LINKS.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.to === '/'}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={({ isActive }) =>
-                    `inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium ${
-                      isActive ? 'bg-brand-soft font-semibold text-brand' : 'text-ink-2 hover:bg-subtle'
-                    }`
-                  }
-                >
-                  {item.label}
-                </NavLink>
-              ))}
+              {DESKTOP_LINKS.map((item) => {
+                const target = IS_AUTH_HOST ? `${MAIN_URL}${item.to}` : item.to
+
+                return IS_AUTH_HOST ? (
+                  <a
+                    key={item.to}
+                    href={target}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium text-ink-2 hover:bg-subtle"
+                  >
+                    {item.label}
+                  </a>
+                ) : (
+                  <NavLink
+                    key={item.to}
+                    to={target}
+                    end={item.to === '/'}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={({ isActive }) =>
+                      `inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium ${
+                        isActive ? 'bg-brand-soft font-semibold text-brand' : 'text-ink-2 hover:bg-subtle'
+                      }`
+                    }
+                  >
+                    {item.label}
+                  </NavLink>
+                )
+              })}
               <NavLink
                 to="/ketentuan"
                 onClick={() => setMobileMenuOpen(false)}
