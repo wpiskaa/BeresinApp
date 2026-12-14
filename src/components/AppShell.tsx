@@ -20,9 +20,8 @@ import {
 } from './Icons'
 
 const THEME_STORAGE_KEY = 'beresin_theme'
-const CONFIGURED_AUTH_URL = (import.meta.env.VITE_AUTH_URL as string | undefined)?.replace(/\/+$/, '')
-const AUTH_URL = CONFIGURED_AUTH_URL || '/auth'
-const IS_EXTERNAL_AUTH_URL = /^https?:\/\//i.test(AUTH_URL)
+const AUTH_URL = (import.meta.env.VITE_AUTH_URL as string | undefined)?.replace(/\/+$/, '') || 'https://login.beresinser.my.id'
+const IS_EXTERNAL_AUTH_URL = true
 const MAIN_URL = (import.meta.env.VITE_MAIN_URL as string | undefined)?.replace(/\/+$/, '') || 'https://beresinser.my.id'
 const IS_AUTH_HOST =
   IS_EXTERNAL_AUTH_URL &&

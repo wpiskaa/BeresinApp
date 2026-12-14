@@ -47,6 +47,8 @@ function extractOAuthTokens(search: string, hash: string, pathname: string) {
 }
 
 function DomainRouteGuard() {
+  const location = useLocation()
+
   useEffect(() => {
     const host = window.location.host
     // Never redirect away on localhost / local dev servers
@@ -72,7 +74,7 @@ function DomainRouteGuard() {
     if (!isAuthHost && isAuthPath) {
       window.location.replace(`${AUTH_URL}${window.location.pathname}${window.location.search}${window.location.hash}`)
     }
-  }, [])
+  }, [location.pathname, location.search, location.hash])
 
   return null
 }
