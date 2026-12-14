@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { BrandLogo } from '../components/BrandLogo'
-import { apiRequest, ApiError, extractTokensFromPayload, setTokens } from '../lib/api'
+import { GoogleIcon } from '../components/Icons'
+import { apiRequest, ApiError, extractTokensFromPayload, getApiUrl, setTokens } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
-import { isDemoModeEnabled } from '../lib/demo-store'
+import { isDemoModeEnabled, setDemoModeEnabled } from '../lib/demo-store'
 
 type AuthTab = 'login' | 'register' | 'otp' | 'forgot' | 'reset_token'
 
@@ -13,13 +14,15 @@ export function AuthPage() {
   const [searchParams] = useSearchParams()
   const urlToken = searchParams.get('token') || ''
   const urlEmail = searchParams.get('email') || ''
+  const urlError = searchParams.get('error') || searchParams.get('message') || ''
+  const isResetLink = Boolean(urlToken && urlEmail)
 
-  const [tab, setTab] = useState<AuthTab>(urlToken ? 'reset_token' : 'login')
+  const [tab, setTab] = useState<AuthTab>(isResetLink ? 'reset_token' : 'login')
   const [termsVersionId, setTermsVersionId] = useState<string>('')
   const [termsVersionNumber, setTermsVersionNumber] = useState<string>('')
 
   const [email, setEmail] = useState(urlEmail)
-  const [resetToken, setResetToken] = useState(urlToken)
+  const [resetToken, setResetToken] = useState(isResetLink ? urlToken : '')
   const [password, setPassword] = useState('')
   const [passwordConfirm, setPasswordConfirm] = useState('')
   const [nama, setNama] = useState('')
@@ -33,8 +36,19 @@ export function AuthPage() {
   const [resetStep, setResetStep] = useState<'request' | 'verify'>('request')
 
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(urlError || null)
   const [info, setInfo] = useState<string | null>(null)
+
+  function handleGoogleLogin() {
+    setDemoModeEnabled(false)
+    const directUrl =
+      (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, '') ||
+      'https://api.serverrafli.my.id/api/v1'
+    const target = directUrl.startsWith('http')
+      ? `${directUrl}/auth/google/redirect`
+      : getApiUrl('/auth/google/redirect')
+    window.location.href = target
+  }
 
   useEffect(() => {
     void (async () => {
@@ -356,6 +370,23 @@ export function AuthPage() {
           >
             {busy ? 'Memproses...' : 'Masuk'}
           </button>
+
+          <div className="relative flex items-center py-1">
+            <div className="flex-1 border-t border-line" />
+            <span className="px-3 text-xs text-ink-muted">atau</span>
+            <div className="flex-1 border-t border-line" />
+          </div>
+
+          <button
+            type="button"
+            disabled={busy}
+            onClick={handleGoogleLogin}
+            className="inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-lg border border-line-strong bg-surface px-4 text-sm font-semibold text-ink hover:bg-subtle transition-colors disabled:opacity-50"
+          >
+            <GoogleIcon size={18} />
+            <span>Masuk dengan Google</span>
+          </button>
+
           <button
             type="button"
             onClick={() => setTab('forgot')}
@@ -488,6 +519,22 @@ export function AuthPage() {
             className="min-h-12 w-full rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
           >
             {busy ? 'Mendaftarkan...' : 'Daftar dan kirim kode OTP'}
+          </button>
+
+          <div className="relative flex items-center py-1">
+            <div className="flex-1 border-t border-line" />
+            <span className="px-3 text-xs text-ink-muted">atau</span>
+            <div className="flex-1 border-t border-line" />
+          </div>
+
+          <button
+            type="button"
+            disabled={busy}
+            onClick={handleGoogleLogin}
+            className="inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-lg border border-line-strong bg-surface px-4 text-sm font-semibold text-ink hover:bg-subtle transition-colors disabled:opacity-50"
+          >
+            <GoogleIcon size={18} />
+            <span>Daftar dengan Google</span>
           </button>
         </form>
       )}
