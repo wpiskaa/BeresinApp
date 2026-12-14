@@ -13,6 +13,11 @@ export default defineConfig({
         changeOrigin: true,
         secure: true,
       },
+      '/storage': {
+        target: 'https://api.serverrafli.my.id',
+        changeOrigin: true,
+        secure: true,
+      },
     },
   },
 })

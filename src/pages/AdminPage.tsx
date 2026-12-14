@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { orderStatusTone, StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
 import { apiRequest, ApiError, formatDateWib, formatRupiah } from '../lib/api'
+import { DEFAULT_CATEGORIES } from '../lib/categories'
 import { useAuth } from '../lib/auth-context'
 
 type AdminTab = 'verifikasi' | 'gateway' | 'sengketa' | 'moderasi' | 'master' | 'ai'
@@ -1019,6 +1020,40 @@ export function AdminPage() {
                     Tambah
                   </button>
                 </div>
+                {categories.length < DEFAULT_CATEGORIES.length && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void runAdminAction(async () => {
+                        const existingNames = new Set(
+                          categories.map((c) => String(c.nama || '').trim().toLowerCase()),
+                        )
+                        const toCreate = DEFAULT_CATEGORIES.filter(
+                          (dc) => !existingNames.has(dc.nama.toLowerCase()),
+                        )
+                        let created = 0
+                        for (const item of toCreate) {
+                          try {
+                            await apiRequest('/admin/categories', {
+                              method: 'POST',
+                              body: { nama: item.nama, slug: item.slug, deskripsi: item.deskripsi },
+                            })
+                            created += 1
+                          } catch {
+                            // Continue seeding remaining categories
+                          }
+                        }
+                        return created > 0
+                          ? `${created} kategori bawaan kampus berhasil ditambahkan ke database.`
+                          : 'Semua kategori bawaan sudah tersedia.'
+                      })
+                    }
+                    className="inline-flex min-h-9 items-center rounded-lg border border-brand/35 bg-brand-soft px-3.5 text-xs font-semibold text-brand hover:bg-brand hover:text-white transition-colors disabled:opacity-50"
+                  >
+                    + Isi 8 Kategori Bawaan Kampus ke Database
+                  </button>
+                )}
                 <ul className="divide-y divide-line text-xs">
                   {categories.map((c) => (
                     <li key={c.id} className="flex items-center justify-between py-2">

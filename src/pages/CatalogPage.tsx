@@ -16,6 +16,7 @@ import {
   type SavedAddress,
 } from '../lib/addresses'
 import { apiRequest, ApiError, formatRupiah } from '../lib/api'
+import { DEFAULT_CATEGORIES } from '../lib/categories'
 import { useAuth } from '../lib/auth-context'
 
 interface Category {
@@ -115,8 +116,10 @@ export function CatalogPage() {
           apiRequest<Category[]>('/categories'),
           apiRequest<AnnouncementItem[]>('/announcements'),
         ])
-        if (catRes.status === 'fulfilled' && Array.isArray(catRes.value.data)) {
+        if (catRes.status === 'fulfilled' && Array.isArray(catRes.value.data) && catRes.value.data.length > 0) {
           setCategories(catRes.value.data)
+        } else {
+          setCategories(DEFAULT_CATEGORIES)
         }
         if (annRes.status === 'fulfilled' && Array.isArray(annRes.value.data)) {
           setAnnouncements(annRes.value.data)

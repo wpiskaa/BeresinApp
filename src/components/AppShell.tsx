@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { apiRequest, formatDateWib } from '../lib/api'
+import { apiRequest, formatDateWib, resolveMediaUrl } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
 import { AiAssistantDrawer } from './AiAssistantDrawer'
 import { BrandLogo } from './BrandLogo'
@@ -68,6 +68,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
+  const [avatarFailed, setAvatarFailed] = useState(false)
+  const avatarSrc = !avatarFailed ? resolveMediaUrl(user?.foto_url) : null
   const [roleBusy, setRoleBusy] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
   const [recentNotifs, setRecentNotifs] = useState<QuickNotification[]>([])
@@ -84,6 +86,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       // Ignore storage error
     }
   }, [theme])
+
+  useEffect(() => {
+    setAvatarFailed(false)
+  }, [user?.foto_url])
 
   useEffect(() => {
     setSettingsOpen(false)
@@ -382,10 +388,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                 title="Pengaturan"
                 className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-line-strong bg-surface/90 text-ink hover:border-brand/40 hover:bg-brand-soft/40 transition-colors active:scale-95"
               >
-                {user?.foto_url ? (
+                {avatarSrc ? (
                   <img
-                    src={user.foto_url}
-                    alt={user.nama}
+                    src={avatarSrc}
+                    alt={user?.nama || 'Foto profil'}
+                    onError={() => setAvatarFailed(true)}
                     className="h-8 w-8 rounded-full object-cover"
                   />
                 ) : (
@@ -402,8 +409,13 @@ export function AppShell({ children }: { children: ReactNode }) {
                   {user && (
                     <div className="flex items-center gap-3 border-b border-line bg-canvas px-4 py-3">
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line bg-subtle text-xs font-bold text-ink">
-                        {user.foto_url ? (
-                          <img src={user.foto_url} alt={user.nama} className="h-full w-full object-cover" />
+                        {avatarSrc ? (
+                          <img
+                            src={avatarSrc}
+                            alt={user.nama}
+                            onError={() => setAvatarFailed(true)}
+                            className="h-full w-full object-cover"
+                          />
                         ) : (
                           <span>{user.nama?.slice(0, 2).toUpperCase() || 'BR'}</span>
                         )}
