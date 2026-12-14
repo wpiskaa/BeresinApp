@@ -264,6 +264,10 @@ export function GoogleMapsLocationInput({
         }}
       />
 
+      <p className="text-[11px] leading-relaxed text-ink-2">
+        Alamat bebas diisi manual tanpa peta berbayar. Titik pertemuan pasti juga dapat dibagikan dan disepakati ulang lewat Chat Pesanan di dalam aplikasi (dilindungi escrow).
+      </p>
+
       <AddressFormModal
         open={addOpen}
         defaultName={user?.nama || ''}

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { loadSavedAddresses, formatShortLocation } from '../lib/addresses'
 import { apiRequest, ApiError, formatDateWib } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
 import { useFeedback } from './FeedbackProvider'
-import { AlertIcon, ChatIcon, ChevronLeftIcon, CloseIcon, SendIcon, ShieldCheckIcon } from './Icons'
+import { AlertIcon, ChatIcon, ChevronLeftIcon, CloseIcon, PinIcon, SendIcon, ShieldCheckIcon } from './Icons'
 import { formatStatusLabel, orderStatusTone, StatusTag } from './StatusTag'
 
 interface ChatOrderSummary {
@@ -66,6 +67,7 @@ export function QuickChatPopover({
   const [loadingMsgs, setLoadingMsgs] = useState(false)
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
+  const [locating, setLocating] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
   const endRef = useRef<HTMLDivElement>(null)
 
@@ -134,6 +136,47 @@ export function QuickChatPopover({
   }, [messages.length, open, selectedOrder])
 
   const riskWarning = draft.trim() ? detectChatRisk(draft) : null
+
+  function handleInsertLocation() {
+    if (locating) return
+    setSendError(null)
+    const savedPrimary = loadSavedAddresses(user?.id).find((a) => a.is_utama) || loadSavedAddresses(user?.id)[0]
+
+    if ('geolocation' in navigator) {
+      setLocating(true)
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = Number(pos.coords.latitude.toFixed(6))
+          const lng = Number(pos.coords.longitude.toFixed(6))
+          const prefix = savedPrimary ? `${formatShortLocation(savedPrimary)} ` : ''
+          setDraft(
+            `Titik pertemuan: ${prefix}https://www.google.com/maps?q=${lat},${lng}`,
+          )
+          setLocating(false)
+          toast('Titik lokasi siap dikirim di chat aman Beresin.', 'info')
+        },
+        () => {
+          setLocating(false)
+          if (savedPrimary) {
+            setDraft(
+              `Titik pertemuan: ${formatShortLocation(savedPrimary)} (https://www.google.com/maps?q=${savedPrimary.lat},${savedPrimary.lng})`,
+            )
+            toast('Menggunakan Alamat Utama tersimpan.', 'info')
+          } else {
+            setDraft('Titik pertemuan: [isi alamat manual / patokan lokasi pertemuan]')
+            toast('GPS belum aktif. Ketik alamat pertemuan secara manual.', 'warning')
+          }
+        },
+        { timeout: 6000 },
+      )
+    } else if (savedPrimary) {
+      setDraft(
+        `Titik pertemuan: ${formatShortLocation(savedPrimary)} (https://www.google.com/maps?q=${savedPrimary.lat},${savedPrimary.lng})`,
+      )
+    } else {
+      setDraft('Titik pertemuan: [isi alamat manual / patokan lokasi pertemuan]')
+    }
+  }
 
   async function handleSend(e: React.FormEvent) {
     e.preventDefault()
@@ -376,7 +419,17 @@ export function QuickChatPopover({
                     {sendError}
                   </p>
                 )}
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={locating}
+                    onClick={handleInsertLocation}
+                    title="Bagikan titik lokasi pertemuan di chat (aman tanpa keluar aplikasi)"
+                    aria-label="Bagikan titik lokasi pertemuan di chat"
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line-strong bg-canvas text-brand hover:border-brand hover:bg-brand-soft/60 transition-colors disabled:opacity-50"
+                  >
+                    <PinIcon size={15} />
+                  </button>
                   <input
                     type="text"
                     value={draft}
