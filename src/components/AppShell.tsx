@@ -21,10 +21,14 @@ import {
   UserIcon,
 } from './Icons'
 
-const THEME_STORAGE_KEY = 'beresin_theme'
-const AUTH_URL = (import.meta.env.VITE_AUTH_URL as string | undefined)?.replace(/\/+$/, '') || 'https://login.beresinser.my.id'
-const IS_EXTERNAL_AUTH_URL = true
+const THEME_STORAGE_KEY = 'beresin_theme_v2'
+const RAW_AUTH_URL = (import.meta.env.VITE_AUTH_URL as string | undefined)?.replace(/\/+$/, '') || 'https://login.beresinser.my.id'
 const MAIN_URL = (import.meta.env.VITE_MAIN_URL as string | undefined)?.replace(/\/+$/, '') || 'https://beresinser.my.id'
+const IS_LOCAL_HOST =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+const AUTH_URL = IS_LOCAL_HOST ? '/auth' : RAW_AUTH_URL
+const IS_EXTERNAL_AUTH_URL = !IS_LOCAL_HOST && /^https?:\/\//i.test(AUTH_URL)
 const IS_AUTH_HOST =
   IS_EXTERNAL_AUTH_URL &&
   typeof window !== 'undefined' &&
@@ -375,18 +379,18 @@ export function AppShell({ children }: { children: ReactNode }) {
                 }}
                 aria-expanded={settingsOpen}
                 aria-label="Pengaturan dan akun"
-                className="inline-flex min-h-10 items-center gap-2 rounded-full border border-line-strong bg-surface/90 px-2.5 sm:px-3 text-xs font-semibold text-ink hover:border-brand/40 hover:bg-brand-soft/40 transition-colors"
+                title="Pengaturan"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-line-strong bg-surface/90 text-ink hover:border-brand/40 hover:bg-brand-soft/40 transition-colors active:scale-95"
               >
                 {user?.foto_url ? (
                   <img
                     src={user.foto_url}
                     alt={user.nama}
-                    className="h-6 w-6 rounded-full object-cover"
+                    className="h-8 w-8 rounded-full object-cover"
                   />
                 ) : (
-                  <SettingsIcon size={16} />
+                  <SettingsIcon size={18} />
                 )}
-                <span className="hidden sm:inline">Pengaturan</span>
               </button>
 
               {settingsOpen && (
