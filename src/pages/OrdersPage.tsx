@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { FileIcon, RefreshIcon, SendIcon, ShieldCheckIcon } from '../components/Icons'
 import { GoogleMapsBadgeLink } from '../components/GoogleMapsPicker'
 import { OrderLifecycleStepper } from '../components/OrderStepper'
-import { orderStatusTone, StatusTag } from '../components/StatusTag'
+import { formatStatusLabel, orderStatusTone, StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
 import { apiRequest, ApiError, formatDateWib, formatRupiah } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
@@ -482,7 +482,7 @@ export function OrdersPage() {
   const canOpenDispute = ['DIPROSES', 'DIKERJAKAN', 'SELESAI'].includes(orderStatus) && !activeOrder?.sengketa
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10 space-y-6">
+    <div className="mx-auto w-full max-w-[1360px] px-4 py-6 sm:px-6 lg:px-10 sm:py-8 space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6">
         <div className="space-y-1">
           <h1 className="text-2xl font-bold tracking-tight text-ink">Pesanan dan percakapan</h1>
@@ -530,7 +530,7 @@ export function OrdersPage() {
               <option value="">Semua status</option>
               {ORDER_STATUS_FILTERS.filter(Boolean).map((st) => (
                 <option key={st} value={st}>
-                  {st.replaceAll('_', ' ')}
+                  {formatStatusLabel(st)}
                 </option>
               ))}
             </select>
@@ -575,8 +575,8 @@ export function OrdersPage() {
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[320px_1fr]">
           {/* Left rail: Orders list */}
-          <aside aria-label="Daftar pesanan" className="space-y-2">
-            <div className="divide-y divide-line rounded-lg border border-line bg-surface">
+          <aside aria-label="Daftar pesanan" className="space-y-2.5">
+            <div className="divide-y divide-line overflow-hidden rounded-3xl border border-line bg-surface shadow-xs">
               {orders.map((ord) => {
                 const isSelected = ord.id === selectedId
                 return (
@@ -585,7 +585,7 @@ export function OrdersPage() {
                     type="button"
                     onClick={() => setSelectedId(ord.id)}
                     className={`w-full p-4 text-left transition-colors ${
-                      isSelected ? 'bg-brand-soft' : 'hover:bg-subtle'
+                      isSelected ? 'bg-brand-soft/80' : 'hover:bg-subtle'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -715,11 +715,11 @@ export function OrdersPage() {
                     </p>
                   )}
 
-                  {/* Receipt Preview */}
+                  {/* Receipt Preview (Human-readable card, zero raw JSON) */}
                   {receipt && (
-                    <div className="rounded-lg border border-brand bg-brand-soft p-4 space-y-2 text-xs text-ink">
+                    <div className="rounded-2xl border border-brand/30 bg-brand-soft/70 p-4 space-y-2.5 text-xs text-ink">
                       <div className="flex items-center justify-between">
-                        <p className="font-bold text-brand">Ringkasan bukti transaksi</p>
+                        <p className="font-bold text-brand">Bukti transaksi resmi</p>
                         <button
                           type="button"
                           onClick={() => setReceipt(null)}
@@ -728,9 +728,22 @@ export function OrdersPage() {
                           Tutup
                         </button>
                       </div>
-                      <pre className="overflow-x-auto whitespace-pre-wrap font-mono text-[11px] text-ink">
-                        {JSON.stringify(receipt, null, 2)}
-                      </pre>
+                      <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        {Object.entries(receipt).map(([k, v]) => (
+                          <div key={k} className="rounded-xl bg-surface/90 px-3 py-2 border border-line/70">
+                            <dt className="text-[11px] text-ink-2 capitalize">{k.replaceAll('_', ' ')}</dt>
+                            <dd className="font-semibold text-ink">
+                              {k.includes('total') || k.includes('nominal')
+                                ? formatRupiah(Number(v))
+                                : k.includes('status')
+                                  ? formatStatusLabel(String(v))
+                                  : k.includes('waktu')
+                                    ? formatDateWib(String(v))
+                                    : String(v ?? '-')}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
                     </div>
                   )}
 

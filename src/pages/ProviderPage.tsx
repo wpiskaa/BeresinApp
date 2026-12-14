@@ -62,11 +62,6 @@ interface Category {
   nama: string
 }
 
-interface MeetingPoint {
-  id: string
-  nama: string
-}
-
 interface PortfolioItem {
   id: string
   judul: string
@@ -120,7 +115,6 @@ export function ProviderPage() {
   const [tab, setTab] = useState<ProviderTab>('jasa')
   const [services, setServices] = useState<ProviderService[]>([])
   const [categories, setCategories] = useState<Category[]>([])
-  const [meetingPoints, setMeetingPoints] = useState<MeetingPoint[]>([])
   const [portfolio, setPortfolio] = useState<PortfolioItem[]>([])
   const [incomingRequests, setIncomingRequests] = useState<IncomingRequest[]>([])
   const [myOffers, setMyOffers] = useState<MyOfferItem[]>([])
@@ -144,7 +138,6 @@ export function ProviderPage() {
   const [durasiMenit, setDurasiMenit] = useState('60')
   const [hargaTermasukBiaya, setHargaTermasukBiaya] = useState(false)
   const [servicePhotos, setServicePhotos] = useState<File[]>([])
-  const [selectedMps, setSelectedMps] = useState<string[]>([])
   const [opsiList, setOpsiList] = useState<OpsiDraft[]>([])
   const [jadwalList, setJadwalList] = useState<JadwalDraft[]>([
     { hari: 1, jam_mulai: '09:00', jam_selesai: '17:00', kuota: '3' },
@@ -198,14 +191,13 @@ export function ProviderPage() {
     setLoading(true)
     setError(null)
     try {
-      const [sRes, bRes, bkRes, poRes, vRes, cRes, mpRes, pfRes, rqRes, ofRes] = await Promise.allSettled([
+      const [sRes, bRes, bkRes, poRes, vRes, cRes, pfRes, rqRes, ofRes] = await Promise.allSettled([
         apiRequest<ProviderService[]>('/provider/services'),
         apiRequest<BalanceInfo>('/provider/balance'),
         apiRequest<BankAccount[]>('/provider/bank-accounts'),
         apiRequest<PayoutItem[]>('/provider/payouts'),
         apiRequest<VerificationInfo>('/verification/mine'),
         apiRequest<Category[]>('/categories'),
-        apiRequest<MeetingPoint[]>('/meeting-points'),
         apiRequest<PortfolioItem[]>('/provider/portfolio'),
         apiRequest<IncomingRequest[]>('/provider/requests'),
         apiRequest<MyOfferItem[]>('/provider/offers'),
@@ -219,7 +211,6 @@ export function ProviderPage() {
       if (poRes.status === 'fulfilled' && Array.isArray(poRes.value.data)) setPayouts(poRes.value.data)
       if (vRes.status === 'fulfilled' && vRes.value.data) setVerification(vRes.value.data)
       if (cRes.status === 'fulfilled' && Array.isArray(cRes.value.data)) setCategories(cRes.value.data)
-      if (mpRes.status === 'fulfilled' && Array.isArray(mpRes.value.data)) setMeetingPoints(mpRes.value.data)
       if (pfRes.status === 'fulfilled' && Array.isArray(pfRes.value.data)) setPortfolio(pfRes.value.data)
       if (rqRes.status === 'fulfilled' && Array.isArray(rqRes.value.data)) setIncomingRequests(rqRes.value.data)
       if (ofRes.status === 'fulfilled' && Array.isArray(ofRes.value.data)) setMyOffers(ofRes.value.data)
@@ -270,7 +261,6 @@ export function ProviderPage() {
       fd.append('durasi_menit', durasiMenit)
       fd.append('harga_termasuk_biaya', hargaTermasukBiaya ? '1' : '0')
 
-      selectedMps.forEach((mpId) => fd.append('titik_temu_ids[]', mpId))
       servicePhotos.slice(0, 5).forEach((f) => fd.append('foto[]', f))
 
       opsiList
@@ -585,7 +575,7 @@ export function ProviderPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10 space-y-6">
+    <div className="mx-auto w-full max-w-[1360px] px-4 py-6 sm:px-6 lg:px-10 sm:py-8 space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6">
         <div className="space-y-1">
           <h1 className="text-2xl font-bold tracking-tight text-ink">Workspace penyedia jasa</h1>
@@ -1182,33 +1172,6 @@ export function ProviderPage() {
                     </div>
                   ))}
                 </div>
-
-                {/* Meeting Points Checkboxes */}
-                {meetingPoints.length > 0 && (
-                  <fieldset className="space-y-1.5 border-t border-line pt-3">
-                    <legend className="text-xs font-semibold text-ink">Titik temu yang dilayani</legend>
-                    <div className="grid grid-cols-1 gap-1.5 max-h-32 overflow-y-auto">
-                      {meetingPoints.map((mp) => {
-                        const checked = selectedMps.includes(mp.id)
-                        return (
-                          <label key={mp.id} className="flex items-center gap-2 text-xs text-ink">
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={(e) =>
-                                setSelectedMps((prev) =>
-                                  e.target.checked ? [...prev, mp.id] : prev.filter((x) => x !== mp.id),
-                                )
-                              }
-                              className="h-4 w-4 accent-brand"
-                            />
-                            <span>{mp.nama}</span>
-                          </label>
-                        )
-                      })}
-                    </div>
-                  </fieldset>
-                )}
 
                 {/* 3 Mandatory Declarations */}
                 <div className="space-y-2 border-t border-line pt-3 text-xs text-ink">

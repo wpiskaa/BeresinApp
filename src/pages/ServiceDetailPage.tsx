@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ChevronLeftIcon, ShieldCheckIcon } from '../components/Icons'
-import { GoogleMapsBadgeLink } from '../components/GoogleMapsPicker'
+import { ChevronLeftIcon, PinIcon, ShieldCheckIcon } from '../components/Icons'
 import { StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
 import { apiRequest, ApiError, formatDateWib, formatRupiah } from '../lib/api'
@@ -189,47 +188,37 @@ export function ServiceDetailPage() {
               </section>
             )}
 
-            {/* Schedule & Meeting Points */}
-            {((service.jadwals && service.jadwals.length > 0) ||
-              (service.titik_temus && service.titik_temus.length > 0)) && (
-              <section className="grid grid-cols-1 gap-4 border-b border-line pb-6 sm:grid-cols-2">
-                {service.jadwals && service.jadwals.length > 0 && (
-                  <div className="space-y-2">
-                    <h2 className="text-sm font-bold text-ink">Jadwal & kuota harian</h2>
-                    <ul className="space-y-1.5 text-xs text-ink-2">
-                      {service.jadwals.map((j, i) => (
-                        <li
-                          key={i}
-                          className="flex items-center justify-between rounded-lg border border-line bg-surface px-3 py-2"
-                        >
-                          <span className="font-semibold text-ink">{j.hari}</span>
-                          <span>
-                            {j.jam_mulai} - {j.jam_selesai} WIB
-                          </span>
-                          <span className="font-mono text-brand">Kuota {j.kuota}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {service.titik_temus && service.titik_temus.length > 0 && (
-                  <div className="space-y-2.5">
-                    <h2 className="text-sm font-bold text-ink">Titik temu Google Maps</h2>
-                    <div className="space-y-2">
-                      {service.titik_temus.map((mp) => (
-                        <div
-                          key={mp.id}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-xs"
-                        >
-                          <span className="font-semibold text-ink">{mp.nama}</span>
-                          <GoogleMapsBadgeLink placeName={mp.nama} compact />
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </section>
-            )}
+            {/* Schedule & Flexible Google Maps Location */}
+            <section className="grid grid-cols-1 gap-4 border-b border-line pb-6 sm:grid-cols-2">
+              {service.jadwals && service.jadwals.length > 0 && (
+                <div className="space-y-2">
+                  <h2 className="text-sm font-bold text-ink">Jadwal & kuota harian</h2>
+                  <ul className="space-y-1.5 text-xs text-ink-2">
+                    {service.jadwals.map((j, i) => (
+                      <li
+                        key={i}
+                        className="flex items-center justify-between rounded-xl border border-line bg-surface px-3 py-2"
+                      >
+                        <span className="font-semibold text-ink">{j.hari}</span>
+                        <span>
+                          {j.jam_mulai} - {j.jam_selesai} WIB
+                        </span>
+                        <span className="font-mono text-brand">Kuota {j.kuota}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <div className="space-y-2">
+                <h2 className="text-sm font-bold text-ink">Lokasi pertemuan</h2>
+                <div className="flex items-start gap-2.5 rounded-xl border border-line bg-surface p-3.5 text-xs text-ink-2">
+                  <PinIcon size={16} className="text-brand mt-0.5 shrink-0" />
+                  <p className="leading-relaxed">
+                    Lokasi pertemuan fleksibel menyesuaikan titik GPS kamu saat ini atau alamat Google Maps (dalam maupun luar kampus) yang kamu tentukan di formulir pesanan.
+                  </p>
+                </div>
+              </div>
+            </section>
 
             {/* Add-on Options */}
             {service.opsis && service.opsis.length > 0 && (

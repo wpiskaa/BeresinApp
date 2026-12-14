@@ -1,7 +1,7 @@
 import type { ApiEnvelope, ApiRequestOptions } from './api'
 
 const DEMO_MODE_KEY = 'beresin_demo_mode'
-const DEMO_DB_KEY = 'beresin_demo_db_v2'
+const DEMO_DB_KEY = 'beresin_demo_db_v3'
 const DEMO_USER_KEY = 'beresin_demo_active_user'
 
 export function isDemoModeEnabled(): boolean {
@@ -33,24 +33,23 @@ export function resetDemoDatabase(): void {
   }
 }
 
-function makeSvgCover(bg: string, accent: string, title: string, tag: string): string {
-  const safeTitle = title.replace(/[<>&"]/g, '')
+function makeSvgCover(bg: string, accent: string, _title: string, tag: string): string {
   const safeTag = tag.replace(/[<>&"]/g, '')
-  let motif = ''
+  let centerArt = ''
   if (tag.includes('Desain') || tag.includes('Portofolio')) {
-    motif = `<rect x="420" y="42" width="164" height="114" rx="14" fill="#FFFFFF" fill-opacity="0.92"/><rect x="438" y="60" width="70" height="50" rx="8" fill="${accent}" fill-opacity="0.22"/><circle cx="546" cy="84" r="22" fill="#6EE7B7"/><rect x="438" y="122" width="128" height="10" rx="5" fill="#E7E5E4"/>`
+    centerArt = `<rect x="170" y="92" width="300" height="200" rx="22" fill="#FFFFFF" stroke="#E7E5E4" stroke-width="2"/><rect x="198" y="122" width="122" height="96" rx="14" fill="${accent}" fill-opacity="0.16"/><circle cx="388" cy="170" r="46" fill="#6EE7B7" fill-opacity="0.85"/><circle cx="388" cy="170" r="22" fill="${accent}"/><rect x="198" y="236" width="244" height="14" rx="7" fill="#E7E5E4"/><rect x="198" y="260" width="150" height="10" rx="5" fill="#F5F5F4"/>`
   } else if (tag.includes('Cetak')) {
-    motif = `<rect x="444" y="40" width="126" height="96" rx="10" fill="#FFFFFF" fill-opacity="0.92"/><rect x="462" y="58" width="90" height="10" rx="5" fill="${accent}"/><rect x="462" y="78" width="74" height="8" rx="4" fill="#D6D3D1"/><rect x="462" y="96" width="84" height="8" rx="4" fill="#D6D3D1"/><rect x="432" y="128" width="150" height="28" rx="8" fill="#1C1917"/><circle cx="562" cy="142" r="5" fill="#6EE7B7"/>`
+    centerArt = `<rect x="196" y="78" width="248" height="162" rx="18" fill="#FFFFFF" stroke="#E7E5E4" stroke-width="2"/><rect x="226" y="110" width="188" height="16" rx="8" fill="${accent}"/><rect x="226" y="142" width="146" height="12" rx="6" fill="#D6D3D1"/><rect x="226" y="168" width="168" height="12" rx="6" fill="#E7E5E4"/><rect x="168" y="226" width="304" height="72" rx="18" fill="#1C1917"/><rect x="200" y="250" width="120" height="12" rx="6" fill="#57534E"/><circle cx="436" cy="262" r="10" fill="#6EE7B7"/>`
   } else if (tag.includes('Foto')) {
-    motif = `<rect x="422" y="50" width="162" height="108" rx="18" fill="#1C1917"/><circle cx="503" cy="104" r="34" fill="#047857"/><circle cx="503" cy="104" r="18" fill="#6EE7B7"/><circle cx="556" cy="72" r="6" fill="#FFFFFF"/>`
+    centerArt = `<rect x="164" y="102" width="312" height="196" rx="30" fill="#1C1917"/><rect x="242" y="78" width="96" height="32" rx="10" fill="#292524"/><circle cx="320" cy="200" r="62" fill="#047857"/><circle cx="320" cy="200" r="38" fill="#064E3B"/><circle cx="320" cy="200" r="18" fill="#6EE7B7"/><circle cx="430" cy="142" r="10" fill="#FFFFFF" fill-opacity="0.85"/>`
   } else if (tag.includes('Tutor')) {
-    motif = `<rect x="420" y="42" width="166" height="116" rx="14" fill="#FFFFFF" fill-opacity="0.92"/><path d="M442 132 L476 96 L508 112 L562 64" stroke="${accent}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="562" cy="64" r="7" fill="#6EE7B7"/><rect x="442" y="140" width="120" height="6" rx="3" fill="#E7E5E4"/>`
+    centerArt = `<rect x="172" y="88" width="296" height="212" rx="22" fill="#FFFFFF" stroke="#E7E5E4" stroke-width="2"/><path d="M210 242 L272 184 L326 208 L424 128" stroke="${accent}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="424" cy="128" r="14" fill="#6EE7B7" stroke="${accent}" stroke-width="4"/><rect x="210" y="264" width="220" height="10" rx="5" fill="#E7E5E4"/>`
   } else if (tag.includes('Teknologi')) {
-    motif = `<rect x="420" y="44" width="166" height="104" rx="12" fill="#1C1917"/><rect x="436" y="62" width="54" height="8" rx="4" fill="#6EE7B7"/><rect x="436" y="80" width="110" height="8" rx="4" fill="#57534E"/><rect x="436" y="98" width="86" height="8" rx="4" fill="#047857"/><rect x="404" y="152" width="198" height="10" rx="5" fill="#D6D3D1"/>`
+    centerArt = `<rect x="176" y="86" width="288" height="184" rx="18" fill="#1C1917"/><rect x="204" y="118" width="96" height="14" rx="7" fill="#6EE7B7"/><rect x="204" y="148" width="204" height="12" rx="6" fill="#57534E"/><rect x="204" y="176" width="164" height="12" rx="6" fill="#047857"/><rect x="204" y="204" width="128" height="12" rx="6" fill="#44403C"/><rect x="136" y="280" width="368" height="18" rx="9" fill="#D6D3D1"/>`
   } else {
-    motif = `<rect x="420" y="42" width="166" height="116" rx="14" fill="#FFFFFF" fill-opacity="0.92"/><path d="M440 132 C472 110 510 120 554 78" stroke="${accent}" stroke-width="4" stroke-dasharray="6 6" fill="none"/><circle cx="554" cy="78" r="16" fill="${accent}"/><circle cx="554" cy="78" r="6" fill="#6EE7B7"/>`
+    centerArt = `<rect x="172" y="88" width="296" height="212" rx="22" fill="#FFFFFF" stroke="#E7E5E4" stroke-width="2"/><path d="M212 246 C268 206 332 224 416 146" stroke="${accent}" stroke-width="7" stroke-dasharray="10 10" fill="none"/><circle cx="212" cy="246" r="12" fill="#1C1917"/><path d="M416 178 C416 178 446 146 446 122 A30 30 0 1 0 386 122 C386 146 416 178 416 178 Z" fill="${accent}"/><circle cx="416" cy="122" r="11" fill="#6EE7B7"/>`
   }
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bg}"/><stop offset="100%" stop-color="#FAFAF9"/></linearGradient></defs><rect width="640" height="400" fill="url(#g)"/><circle cx="90" cy="340" r="110" fill="${accent}" fill-opacity="0.09"/><circle cx="560" cy="60" r="88" fill="#6EE7B7" fill-opacity="0.18"/>${motif}<rect x="40" y="44" width="196" height="34" rx="9" fill="#FFFFFF" stroke="#E7E5E4" stroke-width="1.5"/><circle cx="60" cy="61" r="5" fill="#6EE7B7"/><text x="74" y="66" font-family="Plus Jakarta Sans,sans-serif" font-size="13" font-weight="700" fill="${accent}">${safeTag}</text><rect x="40" y="246" width="560" height="114" rx="14" fill="#FFFFFF" fill-opacity="0.96" stroke="#E7E5E4" stroke-width="1.5"/><text x="62" y="290" font-family="Plus Jakarta Sans,sans-serif" font-size="22" font-weight="800" fill="#1C1917">${safeTitle}</text><text x="62" y="324" font-family="Plus Jakarta Sans,sans-serif" font-size="13.5" font-weight="500" fill="#57534E">Beresin · Titik Temu Google Maps · Proteksi Escrow</text><circle cx="568" cy="303" r="8" fill="#6EE7B7"/></svg>`
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bg}"/><stop offset="100%" stop-color="#F5F5F4"/></linearGradient></defs><rect width="640" height="400" fill="url(#g)"/><circle cx="96" cy="340" r="120" fill="${accent}" fill-opacity="0.08"/><circle cx="560" cy="64" r="100" fill="#6EE7B7" fill-opacity="0.2"/>${centerArt}<rect x="28" y="28" width="168" height="32" rx="16" fill="#FFFFFF" fill-opacity="0.92"/><circle cx="46" cy="44" r="4.5" fill="#6EE7B7"/><text x="58" y="48.5" font-family="Plus Jakarta Sans,sans-serif" font-size="12" font-weight="700" fill="${accent}">${safeTag}</text></svg>`
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
 }
 

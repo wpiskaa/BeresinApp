@@ -40,6 +40,7 @@ export function CheckoutPage() {
   const [catatan, setCatatan] = useState('')
   const [voucherCode, setVoucherCode] = useState('')
   const [alamat, setAlamat] = useState('')
+  const [recipientName, setRecipientName] = useState('')
   const [fotoFiles, setFotoFiles] = useState<File[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
@@ -73,8 +74,8 @@ export function CheckoutPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!serviceId || !tanggal || !titikTemuId) {
-      setSubmitError('Lengkapi tanggal, jam, dan titik temu resmi terlebih dahulu.')
+    if (!serviceId || !tanggal || !alamat.trim()) {
+      setSubmitError('Lengkapi tanggal, jam, dan alamat lokasi Google Maps terlebih dahulu.')
       return
     }
     setSubmitting(true)
@@ -83,9 +84,15 @@ export function CheckoutPage() {
       const fd = new FormData()
       fd.append('jasa_id', serviceId)
       fd.append('jadwal_mulai', `${tanggal} ${jam}:00`)
-      fd.append('titik_temu_id', titikTemuId)
+      fd.append('titik_temu_id', titikTemuId || meetingPoints[0]?.id || '1')
       selectedOpsis.forEach((oid) => fd.append('opsi_ids[]', oid))
-      if (catatan.trim()) fd.append('catatan', catatan.trim())
+      const combinedNotes = [
+        recipientName.trim() ? `Penerima layanan: ${recipientName.trim()}` : '',
+        catatan.trim(),
+      ]
+        .filter(Boolean)
+        .join(' | ')
+      if (combinedNotes) fd.append('catatan', combinedNotes)
       if (voucherCode.trim()) fd.append('voucher_code', voucherCode.trim())
       if (alamat.trim()) fd.append('alamat', alamat.trim())
       fotoFiles.slice(0, 5).forEach((f) => fd.append('foto[]', f))
@@ -138,7 +145,7 @@ export function CheckoutPage() {
       ) : loadError ? (
         <ErrorState message={loadError} />
       ) : service ? (
-        <form onSubmit={handleSubmit} className="space-y-6 rounded-lg border border-line bg-surface p-5 sm:p-6">
+        <form onSubmit={handleSubmit} className="space-y-6 rounded-3xl border border-line bg-surface p-5 sm:p-7 beresin-card">
           <div className="border-b border-line pb-4">
             <p className="text-xs font-semibold text-ink-2">Layanan dipilih</p>
             <p className="text-base font-bold text-ink">{service.judul}</p>
@@ -173,36 +180,16 @@ export function CheckoutPage() {
             </div>
           </div>
 
-          <div>
-            <label htmlFor="ord-mp" className="mb-1.5 block text-sm font-semibold text-ink">
-              Titik temu terdaftar (opsional, atau tulis lokasi Google Maps di bawah)
-            </label>
-            <select
-              id="ord-mp"
-              required
-              value={titikTemuId}
-              onChange={(e) => {
-                setTitikTemuId(e.target.value)
-                const mp = meetingPoints.find((m) => m.id === e.target.value)
-                if (mp && !alamat.trim()) setAlamat(mp.nama)
-              }}
-              className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink"
-            >
-              <option value="">Pilih titik temu terdaftar</option>
-              {meetingPoints.map((mp) => (
-                <option key={mp.id} value={mp.id}>
-                  {mp.nama}{mp.alamat ? ` (${mp.alamat})` : ''}
-                </option>
-              ))}
-            </select>
-          </div>
-
           <GoogleMapsLocationInput
             id="ord-address"
-            label="Nama tempat titik temu sesuai Google Maps (dalam / luar kampus)"
+            label="Lokasi pertemuan (default lokasi kamu saat ini)"
             value={alamat}
             onChange={setAlamat}
-            placeholder="Contoh: Perpustakaan Pusat, Kopi Kenangan Margonda, Stasiun Pondok Cina..."
+            supportRecipientMode
+            recipientName={recipientName}
+            onRecipientNameChange={setRecipientName}
+            autoDetectGps
+            placeholder="Ketik alamat atau nama tempat sesuai Google Maps..."
           />
 
           {service.opsis && service.opsis.length > 0 && (
@@ -311,7 +298,7 @@ export function CheckoutPage() {
           <button
             type="submit"
             disabled={submitting || !user}
-            className="min-h-12 w-full rounded-lg bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+            className="beresin-glossy-btn min-h-12 w-full rounded-full px-5 text-sm font-semibold text-white disabled:opacity-50"
           >
             {submitting ? 'Membuat pesanan...' : 'Konfirmasi pesanan'}
           </button>

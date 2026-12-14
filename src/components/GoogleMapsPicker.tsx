@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { PinIcon } from './Icons'
 
 export function buildGoogleMapsSearchUrl(placeName?: string, lat?: number | null, lng?: number | null): string {
@@ -37,8 +37,8 @@ export function GoogleMapsBadgeLink({
       href={buildGoogleMapsSearchUrl(placeName, lat, lng)}
       target="_blank"
       rel="noreferrer"
-      className={`inline-flex items-center gap-1.5 rounded-lg border border-brand/25 bg-brand-soft font-semibold text-brand hover:bg-brand hover:text-white transition-colors ${
-        compact ? 'min-h-8 px-2.5 text-[11px]' : 'min-h-10 px-3 text-xs'
+      className={`inline-flex items-center gap-1.5 rounded-full border border-brand/25 bg-brand-soft font-semibold text-brand hover:bg-brand hover:text-white transition-colors ${
+        compact ? 'min-h-8 px-3 text-[11px]' : 'min-h-10 px-4 text-xs'
       }`}
     >
       <PinIcon size={compact ? 12 : 14} />
@@ -52,94 +52,186 @@ export function GoogleMapsLocationInput({
   label,
   value,
   onChange,
-  placeholder = 'Ketik nama tempat sesuai Google Maps (dalam atau luar kampus)...',
-  helperText = 'Bebas tentukan nama tempat yang terdaftar di Google Maps, baik di dalam kampus, kafe, stasiun, maupun area sekitar.',
+  supportRecipientMode = false,
+  recipientName = '',
+  onRecipientNameChange,
+  autoDetectGps = false,
+  placeholder = 'Ketik nama tempat atau alamat sesuai Google Maps...',
+  helperText = 'Bebas isi nama tempat yang terdaftar di Google Maps, baik di dalam kampus, kafe, stasiun, maupun alamat teman.',
 }: {
   id: string
   label: string
   value: string
   onChange: (next: string) => void
+  supportRecipientMode?: boolean
+  recipientName?: string
+  onRecipientNameChange?: (next: string) => void
+  autoDetectGps?: boolean
   placeholder?: string
   helperText?: string
 }) {
+  const [orderFor, setOrderFor] = useState<'self' | 'other'>('self')
   const [showMap, setShowMap] = useState(false)
   const [geoStatus, setGeoStatus] = useState<string | null>(null)
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null)
+  const autoTriedRef = useRef(false)
+  const userEditedRef = useRef(false)
+  const orderForRef = useRef<'self' | 'other'>('self')
 
-  function handleUseGps() {
+  function detectGps(silent = false) {
     if (!('geolocation' in navigator)) {
-      setGeoStatus('Peramban tidak mendukung deteksi lokasi GPS.')
+      if (!silent) setGeoStatus('Peramban tidak mendukung deteksi lokasi otomatis. Ketik alamat Google Maps secara manual.')
       return
     }
-    setGeoStatus('Mengambil titik koordinat GPS...')
+    if (!silent) setGeoStatus('Mendeteksi titik lokasi kamu saat ini...')
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        if (silent && (userEditedRef.current || orderForRef.current === 'other')) return
         const lat = Number(pos.coords.latitude.toFixed(6))
         const lng = Number(pos.coords.longitude.toFixed(6))
         setCoords({ lat, lng })
-        if (!value.trim()) {
+        if (!userEditedRef.current || !silent) {
           onChange(`${lat}, ${lng}`)
         }
-        setShowMap(true)
-        setGeoStatus(`Koordinat GPS aktif (${lat}, ${lng}). Kamu tetap bisa mengubah nama tempatnya.`)
+        setGeoStatus('Lokasi kamu saat ini aktif. Kamu tetap bisa mengganti dengan nama tempat Google Maps.')
       },
       () => {
-        setGeoStatus('Izin lokasi ditolak. Ketik langsung nama tempat yang terdaftar di Google Maps.')
+        if (!silent) {
+          setGeoStatus('Akses lokasi belum diizinkan. Silakan ketik langsung nama tempat atau alamat sesuai Google Maps.')
+        }
       },
-      { timeout: 8000 },
+      { timeout: 7000 },
     )
+  }
+
+  useEffect(() => {
+    if (autoDetectGps && orderFor === 'self' && !autoTriedRef.current) {
+      autoTriedRef.current = true
+      detectGps(true)
+    }
+  }, [autoDetectGps, orderFor])
+
+  function handleSwitchOrderFor(next: 'self' | 'other') {
+    setOrderFor(next)
+    orderForRef.current = next
+    if (next === 'self') {
+      userEditedRef.current = false
+      onRecipientNameChange?.('')
+      detectGps(false)
+    } else {
+      userEditedRef.current = true
+      setCoords(null)
+      setGeoStatus('Masukkan nama penerima dan alamat tujuan sesuai Google Maps untuk memesan atas nama teman atau orang lain.')
+    }
   }
 
   const hasQuery = Boolean(value.trim() || coords)
 
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <label htmlFor={id} className="block text-sm font-semibold text-ink">
-          {label}
-        </label>
-        <button
-          type="button"
-          onClick={handleUseGps}
-          className="inline-flex min-h-8 items-center gap-1 rounded-md border border-line-strong bg-surface px-2.5 text-[11px] font-semibold text-brand hover:bg-brand-soft"
-        >
-          <PinIcon size={12} />
-          Pakai lokasi GPS saya
-        </button>
+    <div className="space-y-3 rounded-2xl border border-line bg-canvas/70 p-4">
+      {supportRecipientMode && (
+        <div className="space-y-2">
+          <span className="block text-xs font-semibold text-ink-2">Pesanan ini untuk siapa?</span>
+          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Penerima layanan">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={orderFor === 'self'}
+              onClick={() => handleSwitchOrderFor('self')}
+              className={`min-h-10 rounded-full border px-3 text-xs font-semibold transition-colors ${
+                orderFor === 'self'
+                  ? 'border-brand bg-brand text-white'
+                  : 'border-line-strong bg-surface text-ink hover:bg-subtle'
+              }`}
+            >
+              Untuk saya (Lokasi saya)
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={orderFor === 'other'}
+              onClick={() => handleSwitchOrderFor('other')}
+              className={`min-h-10 rounded-full border px-3 text-xs font-semibold transition-colors ${
+                orderFor === 'other'
+                  ? 'border-brand bg-brand text-white'
+                  : 'border-line-strong bg-surface text-ink hover:bg-subtle'
+              }`}
+            >
+              Untuk teman / orang lain
+            </button>
+          </div>
+        </div>
+      )}
+
+      {supportRecipientMode && orderFor === 'other' && onRecipientNameChange && (
+        <div>
+          <label htmlFor={`${id}-recipient`} className="mb-1 block text-xs font-semibold text-ink">
+            Nama teman / penerima layanan
+          </label>
+          <input
+            id={`${id}-recipient`}
+            type="text"
+            required
+            value={recipientName}
+            onChange={(e) => onRecipientNameChange(e.target.value)}
+            placeholder="Contoh: Rina (Gedung B) atau Budi (Kost Melati)"
+            className="min-h-11 w-full rounded-xl border border-line-strong bg-surface px-3.5 text-sm text-ink placeholder:text-ink-muted"
+          />
+        </div>
+      )}
+
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label htmlFor={id} className="block text-sm font-semibold text-ink">
+            {orderFor === 'other' ? 'Alamat tujuan teman (sesuai Google Maps)' : label}
+          </label>
+          {orderFor === 'self' && (
+            <button
+              type="button"
+              onClick={() => detectGps(false)}
+              className="inline-flex min-h-8 items-center gap-1 rounded-full border border-brand/30 bg-brand-soft px-3 text-[11px] font-semibold text-brand hover:bg-brand hover:text-white transition-colors"
+            >
+              <PinIcon size={12} />
+              Gunakan lokasi saya
+            </button>
+          )}
+        </div>
+
+        <input
+          id={id}
+          type="text"
+          value={value}
+          onChange={(e) => {
+            userEditedRef.current = true
+            onChange(e.target.value)
+          }}
+          placeholder={
+            orderFor === 'other'
+              ? 'Ketik alamat atau nama tempat teman di Google Maps...'
+              : placeholder
+          }
+          className="min-h-11 w-full rounded-xl border border-line-strong bg-surface px-3.5 text-sm text-ink placeholder:text-ink-muted"
+        />
+
+        <p className="text-xs text-ink-2">{geoStatus || helperText}</p>
       </div>
-
-      <input
-        id={id}
-        type="text"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink placeholder:text-ink-muted"
-      />
-
-      <p className="text-xs text-ink-2">{geoStatus || helperText}</p>
 
       {hasQuery && (
         <div className="flex flex-wrap items-center gap-2 pt-0.5">
           <button
             type="button"
             onClick={() => setShowMap((v) => !v)}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-xs font-semibold text-ink hover:bg-subtle"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line-strong bg-surface px-3.5 text-xs font-semibold text-ink hover:bg-subtle"
           >
             <PinIcon size={13} className="text-brand" />
             {showMap ? 'Sembunyikan peta' : 'Lihat pratinjau Google Maps'}
           </button>
-          <GoogleMapsBadgeLink
-            placeName={value}
-            lat={coords?.lat}
-            lng={coords?.lng}
-            compact
-          />
+          <GoogleMapsBadgeLink placeName={value} lat={coords?.lat} lng={coords?.lng} compact />
         </div>
       )}
 
       {showMap && hasQuery && (
-        <div className="overflow-hidden rounded-xl border border-line bg-subtle">
+        <div className="overflow-hidden rounded-2xl border border-line bg-subtle">
           <iframe
             title={`Pratinjau Google Maps untuk ${value || 'lokasi terpilih'}`}
             src={buildGoogleMapsEmbedUrl(value, coords?.lat, coords?.lng)}

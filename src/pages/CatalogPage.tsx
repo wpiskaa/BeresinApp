@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CampusHeroArt, CampusPosterStrip } from '../components/CampusArt'
-import { PinIcon, SearchIcon, ShieldCheckIcon, SlidersIcon } from '../components/Icons'
-import { StatusTag } from '../components/StatusTag'
+import { PromoBannerCarousel } from '../components/CampusArt'
+import { PinIcon, SearchIcon, ShieldCheckIcon, SlidersIcon, StarIcon } from '../components/Icons'
+import { formatUnitLabel } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
 import { apiRequest, ApiError, formatRupiah } from '../lib/api'
 
@@ -11,12 +11,6 @@ interface Category {
   nama: string
   slug?: string
   jasa_aktif_count?: number
-}
-
-interface MeetingPoint {
-  id: string
-  nama: string
-  alamat?: string
 }
 
 interface ServiceItem {
@@ -38,13 +32,10 @@ interface ServiceItem {
     status_verifikasi?: string
     rating_rata?: number
     jumlah_ulasan?: number
+    jumlah_selesai?: number
     skor_keandalan?: number
   } | null
   jarak_meter?: number | null
-}
-
-interface ServiceStatusInfo {
-  gateway?: { vendor?: string; sehat?: boolean }
 }
 
 interface AnnouncementItem {
@@ -55,24 +46,21 @@ interface AnnouncementItem {
 
 export function CatalogPage() {
   const [categories, setCategories] = useState<Category[]>([])
-  const [meetingPoints, setMeetingPoints] = useState<MeetingPoint[]>([])
   const [services, setServices] = useState<ServiceItem[]>([])
-  const [gatewayStatus, setGatewayStatus] = useState<ServiceStatusInfo | null>(null)
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([])
   const [dismissedAnn, setDismissedAnn] = useState(false)
 
   const [q, setQ] = useState('')
   const [suggestions, setSuggestions] = useState<string[]>([])
   const [kategori, setKategori] = useState('')
-  const [titikTemu, setTitikTemu] = useState('')
   const [sort, setSort] = useState('relevansi')
   const [hargaMax, setHargaMax] = useState('')
   const [jarakMax, setJarakMax] = useState('')
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null)
-  const [geoMsg, setGeoMsg] = useState<string | null>(null)
+  const [geoLabel, setGeoLabel] = useState('Lokasi saya (aktif otomatis)')
   const [tersediaHariIni, setTersediaHariIni] = useState(false)
   const [terverifikasi, setTerverifikasi] = useState(true)
-  const [showMobileFilter, setShowMobileFilter] = useState(false)
+  const [showExtraFilter, setShowExtraFilter] = useState(false)
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -81,20 +69,12 @@ export function CatalogPage() {
   useEffect(() => {
     void (async () => {
       try {
-        const [catRes, mpRes, stRes, annRes] = await Promise.allSettled([
+        const [catRes, annRes] = await Promise.allSettled([
           apiRequest<Category[]>('/categories'),
-          apiRequest<MeetingPoint[]>('/meeting-points'),
-          apiRequest<ServiceStatusInfo>('/status'),
           apiRequest<AnnouncementItem[]>('/announcements'),
         ])
         if (catRes.status === 'fulfilled' && Array.isArray(catRes.value.data)) {
           setCategories(catRes.value.data)
-        }
-        if (mpRes.status === 'fulfilled' && Array.isArray(mpRes.value.data)) {
-          setMeetingPoints(mpRes.value.data)
-        }
-        if (stRes.status === 'fulfilled' && stRes.value.data) {
-          setGatewayStatus(stRes.value.data)
         }
         if (annRes.status === 'fulfilled' && Array.isArray(annRes.value.data)) {
           setAnnouncements(annRes.value.data)
@@ -105,7 +85,7 @@ export function CatalogPage() {
     })()
   }, [])
 
-  // Debounced keyword suggestions from GET /services/suggestions
+  // Debounced keyword suggestions
   useEffect(() => {
     const trimmed = q.trim()
     if (trimmed.length < 2) {
@@ -139,7 +119,6 @@ export function CatalogPage() {
         query: {
           q: q.trim() || undefined,
           kategori: kategori || undefined,
-          titik_temu: titikTemu || undefined,
           harga_max: hargaMax || undefined,
           jarak_max: coords && jarakMax ? jarakMax : undefined,
           lat: coords ? coords.lat : undefined,
@@ -147,7 +126,7 @@ export function CatalogPage() {
           tersedia_hari_ini: tersediaHariIni ? 1 : undefined,
           terverifikasi: terverifikasi ? 1 : undefined,
           sort,
-          per_page: 20,
+          per_page: 24,
         },
       })
       const rows = Array.isArray(res.data) ? res.data : []
@@ -158,7 +137,7 @@ export function CatalogPage() {
     } finally {
       setLoading(false)
     }
-  }, [q, kategori, titikTemu, hargaMax, jarakMax, coords, tersediaHariIni, terverifikasi, sort])
+  }, [q, kategori, hargaMax, jarakMax, coords, tersediaHariIni, terverifikasi, sort])
 
   useEffect(() => {
     void fetchServices()
@@ -166,23 +145,23 @@ export function CatalogPage() {
 
   function requestLocation() {
     if (!('geolocation' in navigator)) {
-      setGeoMsg('Peramban tidak mendukung deteksi lokasi.')
+      setGeoLabel('GPS tidak didukung peramban')
       return
     }
-    setGeoMsg('Mengambil koordinat lokasi kampus...')
+    setGeoLabel('Mendeteksi lokasi...')
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setCoords({
-          lat: Number(pos.coords.latitude.toFixed(6)),
-          lng: Number(pos.coords.longitude.toFixed(6)),
+          lat: Number(pos.coords.latitude.toFixed(5)),
+          lng: Number(pos.coords.longitude.toFixed(5)),
         })
         setJarakMax((prev) => prev || '3')
-        setGeoMsg('Lokasi aktif. Jarak dihitung dari posisimu.')
+        setGeoLabel('Lokasi saya aktif (GPS)')
       },
       () => {
-        setGeoMsg('Izin lokasi ditolak. Kamu tetap bisa memilih titik temu resmi di atas.')
+        setGeoLabel('Semua area Google Maps')
       },
-      { timeout: 8000 },
+      { timeout: 7000 },
     )
   }
 
@@ -190,151 +169,151 @@ export function CatalogPage() {
     setQ('')
     setSuggestions([])
     setKategori('')
-    setTitikTemu('')
     setHargaMax('')
     setJarakMax('')
     setCoords(null)
-    setGeoMsg(null)
+    setGeoLabel('Lokasi saya (aktif otomatis)')
     setTersediaHariIni(false)
     setTerverifikasi(true)
     setSort('relevansi')
   }
 
+  const hasActiveFilter = Boolean(q || kategori || hargaMax || coords || tersediaHariIni || sort !== 'relevansi')
+
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10 space-y-8">
-      {/* Live Admin Announcements Banner (only rendered when backend returns active announcements) */}
+    <div className="mx-auto w-full max-w-[1440px] px-3.5 py-4 sm:px-6 lg:px-10 sm:py-6 space-y-5 sm:space-y-6">
+      {/* Compact Tokopedia-style Search + Location Bar */}
+      <section aria-label="Pencarian dan lokasi" className="space-y-2.5">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            void fetchServices()
+          }}
+          className="flex items-center gap-2"
+        >
+          <div className="relative flex-1">
+            <label htmlFor="catalog-search" className="sr-only">
+              Cari jasa di Beresin
+            </label>
+            <SearchIcon
+              size={18}
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted"
+            />
+            <input
+              id="catalog-search"
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Cari desain poster, cetak skripsi, foto wisuda, tutor, servis laptop..."
+              className="min-h-11 sm:min-h-12 w-full rounded-xl border border-line-strong bg-surface pl-10 pr-4 text-sm text-ink placeholder:text-ink-muted shadow-xs"
+            />
+          </div>
+          <button
+            type="submit"
+            className="beresin-glossy-btn min-h-11 sm:min-h-12 rounded-xl px-4 sm:px-6 text-sm font-semibold text-white shrink-0"
+          >
+            Cari
+          </button>
+        </form>
+
+        {/* Subtle Tokopedia-style Location Strip */}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-2">
+          <button
+            type="button"
+            onClick={requestLocation}
+            className="inline-flex min-h-8 items-center gap-1.5 rounded-full px-2 py-1 hover:bg-subtle transition-colors text-left"
+          >
+            <PinIcon size={14} className="text-brand" />
+            <span>
+              Lokasi: <strong className="font-semibold text-ink">{geoLabel}</strong>
+            </span>
+            <span className="text-brand font-semibold">· Perbarui</span>
+          </button>
+
+          <Link
+            to="/permintaan"
+            className="inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-brand hover:underline"
+          >
+            Belum ketemu jasanya? Buat permintaan jasa
+          </Link>
+        </div>
+
+        {suggestions.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 text-xs" aria-label="Saran pencarian">
+            <span className="text-ink-muted">Saran:</span>
+            {suggestions.map((sg) => (
+              <button
+                key={sg}
+                type="button"
+                onClick={() => {
+                  setQ(sg)
+                  setSuggestions([])
+                }}
+                className="min-h-8 rounded-full border border-line bg-surface px-3 font-medium text-ink hover:border-brand hover:text-brand"
+              >
+                {sg}
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Dismissible Announcement Bar (only if backend/demo has active announcement) */}
       {!dismissedAnn && announcements.length > 0 && (
         <div
           role="region"
           aria-label="Pengumuman resmi"
-          className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-brand/30 bg-brand-soft px-4 py-3 text-xs text-ink"
+          className="flex items-center justify-between gap-3 rounded-xl border border-brand/25 bg-brand-soft px-4 py-2.5 text-xs text-ink"
         >
-          <div className="space-y-0.5">
-            <p className="font-bold text-brand">{announcements[0].judul || 'Pengumuman Beresin'}</p>
-            {announcements[0].isi && <p className="text-ink-2">{announcements[0].isi}</p>}
-          </div>
+          <p className="leading-relaxed">
+            <strong className="font-bold text-brand">{announcements[0].judul}:</strong>{' '}
+            <span className="text-ink-2">{announcements[0].isi}</span>
+          </p>
           <button
             type="button"
             onClick={() => setDismissedAnn(true)}
-            className="font-semibold text-brand hover:underline"
+            className="shrink-0 font-semibold text-brand hover:underline"
           >
             Tutup
           </button>
         </div>
       )}
 
-      {/* Lively Editorial Hero Card with Animated Campus Illustration */}
-      <section className="animate-beresin-fade-up rounded-2xl border border-line bg-surface p-5 sm:p-8 space-y-6">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
-          <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs font-bold uppercase tracking-wider text-brand">
-                Marketplace Jasa Mahasiswa & Sekitar Kampus
-              </p>
-              {gatewayStatus?.gateway && (
-                <StatusTag
-                  label={
-                    gatewayStatus.gateway.sehat
-                      ? `Gateway ${gatewayStatus.gateway.vendor || 'aktif'} normal`
-                      : 'Gateway sedang gangguan'
-                  }
-                  tone={gatewayStatus.gateway.sehat ? 'ok' : 'err'}
-                  showLiveDot={Boolean(gatewayStatus.gateway.sehat)}
-                />
-              )}
-            </div>
+      {/* Sleek Tokopedia-style Promo Carousel */}
+      <PromoBannerCarousel />
 
-            <div className="space-y-2">
-              <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl lg:text-[34px] lg:leading-tight">
-                Cari jasa mahasiswa terpercaya, ketemuan di titik Google Maps pilihanmu
-              </h1>
-              <p className="text-sm leading-relaxed text-ink-2 sm:text-base">
-                Desain, cetak jilid, dokumentasi, tutor belajar, hingga servis laptop oleh mahasiswa terverifikasi KTM. Bebas pilih titik temu dalam atau luar kampus dengan perlindungan escrow.
-              </p>
-            </div>
-
-            {/* Search & Filter Trigger Row */}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                void fetchServices()
-              }}
-              className="flex flex-col gap-2.5 sm:flex-row"
-            >
-              <div className="relative flex-1">
-                <label htmlFor="catalog-search" className="sr-only">
-                  Kata kunci jasa
-                </label>
-                <SearchIcon
-                  size={18}
-                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted"
-                />
-                <input
-                  id="catalog-search"
-                  type="search"
-                  value={q}
-                  onChange={(e) => setQ(e.target.value)}
-                  placeholder="Cari jasa desain, cetak jilid, dokumentasi, tutor, servis laptop..."
-                  className="min-h-12 w-full rounded-lg border border-line-strong bg-canvas pl-10 pr-4 text-sm text-ink placeholder:text-ink-muted"
-                />
-              </div>
-              <div className="flex gap-2">
-                <button
-                  type="submit"
-                  className="min-h-12 flex-1 sm:flex-none rounded-lg bg-brand px-6 text-sm font-semibold text-white hover:bg-brand-dark"
-                >
-                  Cari jasa
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowMobileFilter((v) => !v)}
-                  aria-expanded={showMobileFilter}
-                  className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-line-strong bg-surface px-4 text-sm font-semibold text-ink hover:bg-subtle lg:hidden"
-                >
-                  <SlidersIcon size={16} />
-                  <span>Filter</span>
-                </button>
-              </div>
-            </form>
-
-            {suggestions.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2 text-xs" aria-label="Saran pencarian">
-                <span className="font-medium text-ink-2">Saran:</span>
-                {suggestions.map((sg) => (
-                  <button
-                    key={sg}
-                    type="button"
-                    onClick={() => {
-                      setQ(sg)
-                      setSuggestions([])
-                    }}
-                    className="min-h-8 rounded-md border border-line bg-canvas px-2.5 font-medium text-ink hover:border-brand hover:text-brand"
-                  >
-                    {sg}
-                  </button>
-                ))}
-              </div>
+      {/* Horizontal Scrollable Category Shelf (mobile-friendly like Tokopedia) */}
+      {categories.length > 0 && (
+        <section aria-label="Kategori pilihan" className="space-y-2.5">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm sm:text-base font-bold text-ink">Kategori Pilihan</h2>
+            {kategori && (
+              <button
+                type="button"
+                onClick={() => setKategori('')}
+                className="text-xs font-semibold text-brand hover:underline"
+              >
+                Lihat semua
+              </button>
             )}
           </div>
-
-          <CampusHeroArt />
-        </div>
-
-        {/* Category Horizontal Strip */}
-        {categories.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 border-t border-line pt-5" role="tablist" aria-label="Kategori jasa">
+          <div
+            className="flex items-center gap-2 overflow-x-auto pb-1.5"
+            role="tablist"
+            aria-label="Pilih kategori jasa"
+          >
             <button
               type="button"
               role="tab"
               aria-selected={kategori === ''}
               onClick={() => setKategori('')}
-              className={`min-h-10 rounded-lg border px-3.5 text-xs font-semibold transition-colors ${
+              className={`min-h-10 shrink-0 rounded-xl border px-4 text-xs font-semibold transition-all ${
                 kategori === ''
-                  ? 'border-brand bg-brand text-white'
-                  : 'border-line bg-canvas text-ink-2 hover:border-brand/40 hover:text-ink'
+                  ? 'border-brand bg-brand text-white shadow-xs'
+                  : 'border-line bg-surface text-ink hover:border-brand/40'
               }`}
             >
-              Semua kategori
+              Semua
             </button>
             {categories.map((cat) => (
               <button
@@ -343,63 +322,79 @@ export function CatalogPage() {
                 role="tab"
                 aria-selected={kategori === cat.id}
                 onClick={() => setKategori(cat.id)}
-                className={`min-h-10 rounded-lg border px-3.5 text-xs font-semibold transition-colors ${
+                className={`min-h-10 shrink-0 rounded-xl border px-4 text-xs font-semibold transition-all ${
                   kategori === cat.id
-                    ? 'border-brand bg-brand text-white'
-                    : 'border-line bg-canvas text-ink-2 hover:border-brand/40 hover:text-ink'
+                    ? 'border-brand bg-brand text-white shadow-xs'
+                    : 'border-line bg-surface text-ink hover:border-brand/40'
                 }`}
               >
                 {cat.nama}
-                {typeof cat.jasa_aktif_count === 'number' ? ` (${cat.jasa_aktif_count})` : ''}
               </button>
             ))}
           </div>
-        )}
-      </section>
+        </section>
+      )}
 
-      {/* 3 Editorial Campaign Posters */}
-      <CampusPosterStrip />
+      {/* Compact Horizontal Filter & Sort Bar (Full-width, zero bulky sidebar) */}
+      <section aria-label="Filter dan urutan" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+          <div className="flex items-center gap-2">
+            <h2 className="text-sm sm:text-base font-bold text-ink">Rekomendasi Jasa</h2>
+            <span className="rounded-full bg-subtle px-2.5 py-0.5 text-xs font-semibold text-ink-2">
+              {loading ? '...' : `${total}`}
+            </span>
+          </div>
 
-      {/* Main Content: Left Filter Rail (Desktop) + Flat Hairline Service List */}
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[260px_1fr]">
-        <aside
-          aria-label="Penyaring katalog"
-          className={`${showMobileFilter ? 'block' : 'hidden'} lg:block space-y-6`}
-        >
-          <div className="space-y-5 rounded-lg border border-line bg-surface p-5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-ink">Penyaring</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="filter-sort" className="sr-only">
+              Urutkan hasil
+            </label>
+            <select
+              id="filter-sort"
+              value={sort}
+              onChange={(e) => setSort(e.target.value)}
+              className="min-h-9 rounded-lg border border-line-strong bg-surface px-3 text-xs font-semibold text-ink"
+            >
+              <option value="relevansi">Paling sesuai</option>
+              <option value="harga_asc">Harga terendah</option>
+              <option value="harga_desc">Harga tertinggi</option>
+              <option value="rating_desc">Rating tertinggi</option>
+              <option value="jarak">Terdekat</option>
+              <option value="terlaris">Terlaris</option>
+            </select>
+
+            <button
+              type="button"
+              onClick={() => setShowExtraFilter((v) => !v)}
+              aria-expanded={showExtraFilter}
+              className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors ${
+                showExtraFilter
+                  ? 'border-brand bg-brand-soft text-brand'
+                  : 'border-line-strong bg-surface text-ink hover:bg-subtle'
+              }`}
+            >
+              <SlidersIcon size={14} />
+              <span>Filter</span>
+            </button>
+
+            {hasActiveFilter && (
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="text-xs font-semibold text-brand hover:underline"
+                className="min-h-9 rounded-lg px-2.5 text-xs font-semibold text-brand hover:underline"
               >
                 Reset
               </button>
-            </div>
+            )}
+          </div>
+        </div>
 
-            <div className="space-y-1.5">
-              <label htmlFor="filter-meeting-point" className="block text-xs font-semibold text-ink-2">
-                Titik temu terdekat
-              </label>
-              <select
-                id="filter-meeting-point"
-                value={titikTemu}
-                onChange={(e) => setTitikTemu(e.target.value)}
-                className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink"
-              >
-                <option value="">Semua titik temu (radius 3 km)</option>
-                {meetingPoints.map((mp) => (
-                  <option key={mp.id} value={mp.id}>
-                    {mp.nama}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="filter-price-max" className="block text-xs font-semibold text-ink-2">
-                Batas harga maksimal (Rp)
+        {/* Collapsible Compact Filter Strip */}
+        {showExtraFilter && (
+          <div className="grid grid-cols-1 gap-3 rounded-xl border border-line bg-surface p-4 sm:grid-cols-4 sm:items-end">
+            <div>
+              <label htmlFor="filter-price-max" className="mb-1 block text-xs font-semibold text-ink-2">
+                Harga maksimal (Rp)
               </label>
               <input
                 id="filter-price-max"
@@ -409,277 +404,176 @@ export function CatalogPage() {
                 value={hargaMax}
                 onChange={(e) => setHargaMax(e.target.value)}
                 placeholder="Contoh: 100000"
-                className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink"
+                className="min-h-10 w-full rounded-lg border border-line-strong bg-canvas px-3 text-xs text-ink"
               />
             </div>
 
-            <div className="space-y-1.5">
-              <label htmlFor="filter-sort" className="block text-xs font-semibold text-ink-2">
-                Urutkan hasil
+            <div>
+              <label htmlFor="filter-radius" className="mb-1 block text-xs font-semibold text-ink-2">
+                Batas jarak (GPS)
               </label>
               <select
-                id="filter-sort"
-                value={sort}
-                onChange={(e) => setSort(e.target.value)}
-                className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink"
+                id="filter-radius"
+                value={jarakMax}
+                onChange={(e) => {
+                  setJarakMax(e.target.value)
+                  if (e.target.value && !coords) requestLocation()
+                }}
+                className="min-h-10 w-full rounded-lg border border-line-strong bg-canvas px-3 text-xs text-ink"
               >
-                <option value="relevansi">Relevansi</option>
-                <option value="harga_asc">Harga terendah</option>
-                <option value="harga_desc">Harga tertinggi</option>
-                <option value="rating_desc">Rating tertinggi</option>
-                <option value="jarak">Jarak terdekat</option>
-                <option value="terlaris">Paling banyak dipesan</option>
+                <option value="">Semua jarak</option>
+                <option value="1">Dalam 1 km</option>
+                <option value="3">Dalam 3 km</option>
+                <option value="10">Dalam 10 km</option>
               </select>
             </div>
 
-            <div className="space-y-2 border-t border-line pt-4">
-              <div className="flex items-center justify-between gap-2">
-                <label htmlFor="filter-radius" className="text-xs font-semibold text-ink-2">
-                  Radius jarak (GPS)
-                </label>
-                {coords && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCoords(null)
-                      setJarakMax('')
-                      setGeoMsg(null)
-                    }}
-                    className="text-[11px] font-semibold text-ink-2 hover:text-err-text"
-                  >
-                    Matikan
-                  </button>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={requestLocation}
-                className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-line-strong bg-canvas px-3 text-xs font-semibold text-ink hover:bg-subtle"
-              >
-                <PinIcon size={14} className="text-brand" />
-                {coords ? 'Perbarui lokasi saya' : 'Gunakan lokasi saya'}
-              </button>
-              {coords && (
-                <select
-                  id="filter-radius"
-                  value={jarakMax}
-                  onChange={(e) => setJarakMax(e.target.value)}
-                  className="min-h-10 w-full rounded-lg border border-line-strong bg-canvas px-3 text-xs text-ink"
+            <label htmlFor="chk-verified" className="flex min-h-10 items-center gap-2 text-xs font-medium text-ink">
+              <input
+                id="chk-verified"
+                type="checkbox"
+                checked={terverifikasi}
+                onChange={(e) => setTerverifikasi(e.target.checked)}
+                className="h-4 w-4 accent-brand"
+              />
+              <span>Hanya KTM Terverifikasi</span>
+            </label>
+
+            <label htmlFor="chk-today" className="flex min-h-10 items-center gap-2 text-xs font-medium text-ink">
+              <input
+                id="chk-today"
+                type="checkbox"
+                checked={tersediaHariIni}
+                onChange={(e) => setTersediaHariIni(e.target.checked)}
+                className="h-4 w-4 accent-brand"
+              />
+              <span>Tersedia hari ini</span>
+            </label>
+          </div>
+        )}
+      </section>
+
+      {/* Tokopedia-style Dense Product Card Grid (2 cols mobile, 3 cols tablet, 4 cols desktop) */}
+      <section aria-label="Daftar jasa">
+        {loading ? (
+          <LoadingState label="Memuat daftar jasa..." />
+        ) : error ? (
+          <ErrorState message={error} onRetry={() => void fetchServices()} />
+        ) : services.length === 0 ? (
+          <EmptyState
+            title="Belum ada jasa yang cocok"
+            description="Coba ubah kata kunci pencarian, atau buat permintaan jasa agar penyedia di sekitarmu dapat mengirim penawaran."
+            action={
+              <div className="flex flex-wrap gap-2.5">
+                <Link
+                  to="/permintaan"
+                  className="beresin-glossy-btn inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold text-white"
                 >
-                  <option value="1">Maksimal 1 km</option>
-                  <option value="2">Maksimal 2 km</option>
-                  <option value="3">Maksimal 3 km (zona kampus)</option>
-                </select>
-              )}
-              {geoMsg && <p className="text-[11px] text-ink-2">{geoMsg}</p>}
-            </div>
-
-            <div className="space-y-3 border-t border-line pt-4">
-              <label htmlFor="chk-verified" className="flex items-center gap-2.5 text-sm text-ink">
-                <input
-                  id="chk-verified"
-                  type="checkbox"
-                  checked={terverifikasi}
-                  onChange={(e) => setTerverifikasi(e.target.checked)}
-                  className="h-4 w-4 accent-brand"
-                />
-                <span>Hanya penyedia terverifikasi KTM</span>
-              </label>
-
-              <label htmlFor="chk-today" className="flex items-center gap-2.5 text-sm text-ink">
-                <input
-                  id="chk-today"
-                  type="checkbox"
-                  checked={tersediaHariIni}
-                  onChange={(e) => setTersediaHariIni(e.target.checked)}
-                  className="h-4 w-4 accent-brand"
-                />
-                <span>Tersedia hari ini</span>
-              </label>
-            </div>
-          </div>
-
-          {/* Direct link to Service Request when gig not in catalog */}
-          <div className="rounded-lg border border-line bg-surface p-5 space-y-2.5">
-            <h2 className="text-sm font-bold text-ink">Belum menemukan jasanya?</h2>
-            <p className="text-xs leading-relaxed text-ink-2">
-              Buat permintaan jasa agar penyedia terverifikasi di zona kampus dapat mengirim penawaran harga.
-            </p>
-            <Link
-              to="/permintaan"
-              className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-line-strong bg-canvas px-4 text-xs font-semibold text-ink hover:bg-subtle"
-            >
-              Buat permintaan jasa
-            </Link>
-          </div>
-        </aside>
-
-        {/* Results Column */}
-        <section aria-label="Daftar jasa" className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm text-ink-2">
-              {loading ? 'Memeriksa katalog...' : `Menampilkan ${total} jasa aktif dari server`}
-            </p>
-            <div className="inline-flex items-center gap-1.5 text-xs text-ink-2">
-              <ShieldCheckIcon size={15} className="text-brand" />
-              <span>Semua pembayaran melalui escrow gateway</span>
-            </div>
-          </div>
-
-          {loading ? (
-            <LoadingState label="Memuat daftar jasa..." />
-          ) : error ? (
-            <ErrorState message={error} onRetry={() => void fetchServices()} />
-          ) : services.length === 0 ? (
-            <EmptyState
-              title="Belum ada jasa yang sesuai di katalog"
-              description="Database katalog saat ini masih kosong atau filter yang dipilih belum memiliki layanan aktif. Kamu dapat membuka layanan pertama di halaman Penyedia atau membuat Permintaan Jasa."
-              action={
-                <div className="flex flex-wrap gap-3">
+                  Buat permintaan jasa
+                </Link>
+                <Link
+                  to="/penyedia"
+                  className="inline-flex min-h-11 items-center rounded-xl border border-line-strong bg-surface px-4 text-sm font-semibold text-ink hover:bg-subtle"
+                >
+                  Buka jasa sebagai penyedia
+                </Link>
+              </div>
+            }
+          />
+        ) : (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 sm:gap-4">
+            {services.map((svc) => {
+              const thumbUrl = svc.foto_utama || svc.fotos?.[0]?.url
+              const providerName = svc.penyedia?.nama_tampilan || svc.penyedia?.nama || 'Penyedia kampus'
+              const completed = svc.penyedia?.jumlah_selesai ?? 0
+              return (
+                <article
+                  key={svc.id}
+                  className="group beresin-card flex flex-col overflow-hidden rounded-2xl border border-line bg-surface hover:border-brand/40"
+                >
                   <Link
-                    to="/penyedia"
-                    className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
+                    to={`/jasa/${svc.id}`}
+                    className="relative block aspect-[4/3] w-full overflow-hidden bg-subtle"
                   >
-                    Buka jasa sebagai penyedia
+                    {thumbUrl ? (
+                      <img
+                        src={thumbUrl}
+                        alt={svc.judul}
+                        width={400}
+                        height={300}
+                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-xs text-ink-muted">
+                        Tanpa foto
+                      </div>
+                    )}
                   </Link>
-                  <Link
-                    to="/permintaan"
-                    className="inline-flex min-h-11 items-center rounded-lg border border-line-strong bg-surface px-4 text-sm font-semibold text-ink hover:bg-subtle"
-                  >
-                    Buat permintaan jasa
-                  </Link>
-                </div>
-              }
-            />
-          ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {services.map((svc) => {
-                const thumbUrl = svc.foto_utama || svc.fotos?.[0]?.url
-                const providerName = svc.penyedia?.nama_tampilan || svc.penyedia?.nama || 'Penyedia kampus'
-                const initials = providerName.slice(0, 2).toUpperCase()
-                return (
-                  <article
-                    key={svc.id}
-                    className="beresin-card flex flex-col overflow-hidden rounded-xl border border-line bg-surface hover:border-brand/40"
-                  >
-                    <Link to={`/jasa/${svc.id}`} className="block aspect-[16/10] w-full overflow-hidden bg-subtle">
-                      {thumbUrl ? (
-                        <img
-                          src={thumbUrl}
-                          alt={svc.judul}
-                          width={480}
-                          height={300}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-xs font-medium text-ink-muted">
-                          Tanpa foto
-                        </div>
-                      )}
-                    </Link>
 
-                    <div className="flex flex-1 flex-col justify-between p-4 sm:p-5 space-y-4">
-                      <div className="space-y-2">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {svc.kategori?.nama && <StatusTag label={svc.kategori.nama} tone="neutral" />}
-                          {svc.penyedia?.status_verifikasi === 'DISETUJUI' && (
-                            <StatusTag label="KTM Terverifikasi" tone="ok" />
-                          )}
-                        </div>
+                  <div className="flex flex-1 flex-col justify-between p-3 sm:p-3.5 space-y-2.5">
+                    <div className="space-y-1.5">
+                      <h3 className="line-clamp-2 text-[13px] sm:text-sm font-medium leading-snug text-ink">
+                        <Link to={`/jasa/${svc.id}`} className="hover:text-brand">
+                          {svc.judul}
+                        </Link>
+                      </h3>
 
-                        <h3 className="text-base font-bold leading-snug text-ink">
-                          <Link to={`/jasa/${svc.id}`} className="hover:text-brand hover:underline">
-                            {svc.judul}
+                      <div className="flex items-baseline gap-1">
+                        <span className="text-sm sm:text-base font-extrabold text-ink">
+                          {formatRupiah(svc.harga)}
+                        </span>
+                        <span className="text-[11px] text-ink-2">/ {formatUnitLabel(svc.satuan)}</span>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5 pt-1 text-[11px] sm:text-xs text-ink-2">
+                      <div className="flex items-center gap-1 min-w-0">
+                        {svc.penyedia?.status_verifikasi === 'DISETUJUI' && (
+                          <ShieldCheckIcon size={13} className="text-brand shrink-0" />
+                        )}
+                        {svc.penyedia?.user_id || svc.penyedia?.id ? (
+                          <Link
+                            to={`/penyedia/${svc.penyedia.user_id || svc.penyedia.id}`}
+                            className="truncate hover:text-brand hover:underline"
+                          >
+                            {providerName}
                           </Link>
-                        </h3>
-
-                        {svc.deskripsi && (
-                          <p className="line-clamp-2 text-xs leading-relaxed text-ink-2">{svc.deskripsi}</p>
+                        ) : (
+                          <span className="truncate">{providerName}</span>
                         )}
                       </div>
 
-                      <div className="space-y-3 border-t border-line pt-3">
-                        <div className="flex items-center justify-between gap-2 text-xs text-ink-2">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span
-                              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-subtle text-[10px] font-bold text-ink"
-                              aria-hidden="true"
-                            >
-                              {initials}
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        {typeof svc.penyedia?.rating_rata === 'number' && (
+                          <span className="inline-flex items-center gap-0.5 font-semibold text-ink">
+                            <StarIcon size={12} className="text-amber-500" />
+                            {svc.penyedia.rating_rata.toFixed(1)}
+                          </span>
+                        )}
+                        {completed > 0 && (
+                          <>
+                            <span className="text-line-strong">|</span>
+                            <span>{completed} selesai</span>
+                          </>
+                        )}
+                        {typeof svc.jarak_meter === 'number' && (
+                          <>
+                            <span className="text-line-strong">|</span>
+                            <span>
+                              {svc.jarak_meter >= 1000
+                                ? `${(svc.jarak_meter / 1000).toFixed(1)} km`
+                                : `${svc.jarak_meter} m`}
                             </span>
-                            {svc.penyedia?.user_id || svc.penyedia?.id ? (
-                              <Link
-                                to={`/penyedia/${svc.penyedia.user_id || svc.penyedia.id}`}
-                                className="truncate font-semibold text-ink hover:text-brand hover:underline"
-                              >
-                                {providerName}
-                              </Link>
-                            ) : (
-                              <span className="truncate font-semibold text-ink">{providerName}</span>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-2 shrink-0">
-                            {typeof svc.penyedia?.rating_rata === 'number' && (
-                              <span className="font-semibold text-ink">
-                                {svc.penyedia.rating_rata.toFixed(1)}/5
-                              </span>
-                            )}
-                            {typeof svc.jarak_meter === 'number' && (
-                              <span className="inline-flex items-center gap-0.5 text-ink-2">
-                                <PinIcon size={12} />
-                                {svc.jarak_meter >= 1000
-                                  ? `${(svc.jarak_meter / 1000).toFixed(1)} km`
-                                  : `${svc.jarak_meter} m`}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="flex items-center justify-between gap-2">
-                          <div>
-                            <span className="text-base font-extrabold text-ink">{formatRupiah(svc.harga)}</span>
-                            <span className="ml-1 text-xs text-ink-2">
-                              / {(svc.satuan || 'proyek').replace('per_', '')}
-                            </span>
-                          </div>
-                          <Link
-                            to={`/jasa/${svc.id}`}
-                            className="inline-flex min-h-9 items-center rounded-lg bg-brand-soft px-3 text-xs font-semibold text-brand hover:bg-brand hover:text-white"
-                          >
-                            Lihat detail
-                          </Link>
-                        </div>
+                          </>
+                        )}
                       </div>
                     </div>
-                  </article>
-                )
-              })}
-            </div>
-          )}
-        </section>
-      </div>
-
-      {/* Concise 4-Step How Escrow Works Section */}
-      <section aria-label="Cara kerja transaksi aman" className="rounded-xl border border-line bg-surface p-6 space-y-4">
-        <div className="space-y-1">
-          <h2 className="text-base font-bold text-ink">Alur transaksi aman di Beresin</h2>
-          <p className="text-xs text-ink-2">
-            Dirancang agar pencari jasa maupun penyedia mahasiswa sama-sama terlindungi.
-          </p>
-        </div>
-        <ol className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 text-xs">
-          {[
-            ['1. Pilih jasa atau buat permintaan', 'Bandingkan penyedia terverifikasi KTM, jadwal, dan lokasi titik temu resmi.'],
-            ['2. Bayar via escrow gateway', 'Pembayaran QRIS, VA, atau E-Wallet ditahan di escrow, bukan transfer pribadi.'],
-            ['3. Kerjakan & pantau di chat', 'Koordinasi aman dalam aplikasi dengan kode pertemuan 6 karakter dan bukti foto.'],
-            ['4. Konfirmasi & dana dilepas', 'Konfirmasi hasil pekerjaan agar dana cair ke penyedia atau ajukan sengketa bila bermasalah.'],
-          ].map(([title, desc]) => (
-            <li key={title} className="rounded-lg border border-line bg-canvas p-4 space-y-1.5">
-              <p className="font-bold text-ink">{title}</p>
-              <p className="leading-relaxed text-ink-2">{desc}</p>
-            </li>
-          ))}
-        </ol>
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+        )}
       </section>
     </div>
   )

@@ -185,3 +185,36 @@ export function FileIcon(props: IconProps) {
     </BaseIcon>
   )
 }
+
+export function StarIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props} fill="currentColor" strokeWidth={1.2}>
+      <path d="M12 2.7l2.85 5.77 6.37.93-4.61 4.49 1.09 6.34L12 17.24l-5.7 2.99 1.09-6.34-4.61-4.49 6.37-.93L12 2.7Z" />
+    </BaseIcon>
+  )
+}
+
+export function ChevronRightIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M9 6L15 12L9 18" />
+    </BaseIcon>
+  )
+}
+
+export function SunIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2.5V5M12 19V21.5M4.9 4.9L6.7 6.7M17.3 17.3L19.1 19.1M2.5 12H5M19 12H21.5M4.9 19.1L6.7 17.3M17.3 6.7L19.1 4.9" />
+    </BaseIcon>
+  )
+}
+
+export function MoonIcon(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M20.2 14.4A8.5 8.5 0 1 1 9.6 3.8a6.8 6.8 0 0 0 10.6 10.6Z" />
+    </BaseIcon>
+  )
+}

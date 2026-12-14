@@ -53,8 +53,12 @@ export function AuthPage() {
     setBusy(true)
     setError(null)
     try {
-      await login(email, password)
-      navigate('/')
+      const signedIn = await login(email, password)
+      if (signedIn?.is_admin || signedIn?.roles?.includes('admin')) {
+        navigate('/admin')
+      } else {
+        navigate('/')
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Gagal masuk ke akun.')
     } finally {

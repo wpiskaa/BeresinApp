@@ -5,7 +5,20 @@ import { useAuth } from '../lib/auth-context'
 import { isDemoModeEnabled, resetDemoDatabase, setDemoModeEnabled } from '../lib/demo-store'
 import { AiAssistantDrawer } from './AiAssistantDrawer'
 import { BrandLogo } from './BrandLogo'
-import { BagIcon, BriefcaseIcon, ChatIcon, HomeIcon, ListIcon, MenuIcon, UserIcon, CloseIcon } from './Icons'
+import {
+  BagIcon,
+  BriefcaseIcon,
+  ChatIcon,
+  CloseIcon,
+  HomeIcon,
+  ListIcon,
+  MenuIcon,
+  MoonIcon,
+  SunIcon,
+  UserIcon,
+} from './Icons'
+
+const THEME_STORAGE_KEY = 'beresin_theme'
 
 const DESKTOP_LINKS = [
   { to: '/', label: 'Katalog' },
@@ -13,8 +26,17 @@ const DESKTOP_LINKS = [
   { to: '/pesanan', label: 'Pesanan' },
   { to: '/penyedia', label: 'Penyedia' },
   { to: '/ketentuan', label: 'S&K & Status' },
-  { to: '/admin', label: 'Admin' },
 ]
+
+function getInitialTheme(): 'light' | 'dark' {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY)
+    if (saved === 'dark' || saved === 'light') return saved
+  } catch {
+    // Ignore storage error
+  }
+  return 'light'
+}
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, sessionNotice, clearSessionNotice, switchRole, logout } = useAuth()
@@ -22,7 +44,21 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [roleBusy, setRoleBusy] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
+  const [theme, setTheme] = useState<'light' | 'dark'>(getInitialTheme)
   const location = useLocation()
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme)
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme)
+    } catch {
+      // Ignore storage error
+    }
+  }, [theme])
+
+  function toggleTheme() {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))
+  }
 
   useEffect(() => {
     if (!user) {
@@ -51,6 +87,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const activeOrderMatch = location.pathname.match(/^\/pesanan\/([^/]+)/)
   const activeOrderId = activeOrderMatch ? activeOrderMatch[1] : undefined
   const isProviderMode = user?.role_aktif === 'jasa'
+  const isAdminUser = Boolean(user?.is_admin || user?.roles?.includes('admin'))
   const showModeBar = import.meta.env.VITE_DEMO_MODE !== 'false'
   const demoActive = isDemoModeEnabled()
 
@@ -86,46 +123,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         Langsung ke konten utama
       </a>
 
-      {/* Honest Mode Switcher Utility Strip (hidden automatically when VITE_DEMO_MODE=false in production) */}
-      {showModeBar && (
-        <div className="border-b border-line bg-ink text-white">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs sm:px-6">
-            <div className="flex items-center gap-2">
-              <span
-                className={`h-2 w-2 rounded-full ${demoActive ? 'bg-mint' : 'bg-[#D6D3D1]'}`}
-                aria-hidden="true"
-              />
-              <span>
-                {demoActive
-                  ? 'Mode Uji Coba Aktif (data dummy interaktif untuk simulasi penuh)'
-                  : 'Terhubung ke Server Live (/api/v1)'}
-              </span>
-            </div>
-            <div className="flex items-center gap-3">
-              {demoActive && (
-                <button
-                  type="button"
-                  onClick={handleResetDemo}
-                  className="text-xs font-medium text-[#D6D3D1] underline underline-offset-2 hover:text-white"
-                >
-                  Reset data uji
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={handleSwitchDataMode}
-                className="rounded-md bg-white/15 px-2.5 py-1 text-xs font-semibold text-white hover:bg-white/25"
-              >
-                {demoActive ? 'Pindah ke Server Live' : 'Aktifkan Mode Uji Coba'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-30 border-b border-line bg-surface">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+      {/* Top Navigation Bar (Full-Width Edge-to-Edge Frosted Glass) */}
+      <header className="sticky top-0 z-30 border-b border-line/70 beresin-glass">
+        <div className="flex h-16 w-full items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
           <div className="flex items-center gap-6">
             <Link to="/" aria-label="Beranda Beresin" className="inline-flex min-h-11 items-center">
               <BrandLogo size={32} />
@@ -138,7 +138,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   to={item.to}
                   end={item.to === '/'}
                   className={({ isActive }) =>
-                    `inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-medium transition-colors ${
+                    `inline-flex min-h-10 items-center whitespace-nowrap rounded-full px-3.5 text-sm font-medium transition-colors ${
                       isActive
                         ? 'bg-brand-soft font-semibold text-brand'
                         : 'text-ink-2 hover:bg-subtle hover:text-ink'
@@ -148,33 +148,58 @@ export function AppShell({ children }: { children: ReactNode }) {
                   {item.label}
                 </NavLink>
               ))}
+              {isAdminUser && (
+                <NavLink
+                  to="/admin"
+                  className={({ isActive }) =>
+                    `inline-flex min-h-10 items-center whitespace-nowrap rounded-full px-3.5 text-sm font-semibold transition-colors ${
+                      isActive
+                        ? 'bg-brand-soft text-brand'
+                        : 'text-brand hover:bg-brand-soft/60'
+                    }`
+                  }
+                >
+                  Panel Admin
+                </NavLink>
+              )}
             </nav>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-pressed={theme === 'dark'}
+              aria-label={theme === 'dark' ? 'Ganti ke mode siang' : 'Ganti ke mode malam'}
+              title={theme === 'dark' ? 'Mode Siang' : 'Mode Malam'}
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-line-strong bg-surface/90 text-ink hover:border-brand/40 hover:bg-brand-soft/40 transition-colors"
+            >
+              {theme === 'dark' ? <SunIcon size={17} className="text-amber-400" /> : <MoonIcon size={16} />}
+            </button>
+
             <button
               type="button"
               onClick={() => setAiOpen(true)}
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line-strong bg-surface px-3 text-xs sm:text-sm font-semibold text-ink hover:bg-subtle"
+              className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full border border-line-strong bg-surface/90 px-3.5 text-xs sm:text-sm font-semibold text-ink hover:border-brand/40 hover:bg-brand-soft/40 transition-colors"
             >
               <ChatIcon size={16} className="text-brand" />
               <span>Asisten AI</span>
             </button>
 
             {user ? (
-              <div className="hidden sm:flex items-center gap-2">
+              <div className="hidden sm:flex items-center gap-1.5">
                 <button
                   type="button"
                   disabled={roleBusy}
                   onClick={() => void handleRoleToggle()}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line-strong bg-canvas px-3 text-xs font-semibold text-ink hover:bg-subtle disabled:opacity-50"
+                  className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full border border-line-strong bg-canvas px-3 text-xs font-semibold text-ink hover:bg-subtle disabled:opacity-50"
                 >
                   <span className="h-2 w-2 rounded-full bg-mint" aria-hidden="true" />
                   {isProviderMode ? 'Mode Penyedia' : 'Mode Pencari'}
                 </button>
                 <Link
                   to="/profil"
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-xs font-semibold text-ink hover:bg-subtle"
+                  className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-surface px-3 text-xs font-semibold text-ink hover:bg-subtle"
                 >
                   <UserIcon size={15} />
                   <span>Akun</span>
@@ -187,7 +212,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <button
                   type="button"
                   onClick={() => void logout()}
-                  className="inline-flex min-h-11 items-center rounded-lg px-2.5 text-xs font-semibold text-ink-2 hover:bg-subtle hover:text-ink"
+                  className="inline-flex min-h-10 items-center whitespace-nowrap rounded-full px-2.5 text-xs font-semibold text-ink-2 hover:bg-subtle hover:text-ink"
                 >
                   Keluar
                 </button>
@@ -195,19 +220,19 @@ export function AppShell({ children }: { children: ReactNode }) {
             ) : (
               <Link
                 to="/auth"
-                className="hidden sm:inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
+                className="beresin-glossy-btn hidden sm:inline-flex min-h-10 items-center rounded-full px-5 text-sm font-semibold text-white"
               >
                 Masuk
               </Link>
             )}
 
-            {/* Mobile/Tablet Menu Trigger (labelled for discoverability) */}
+            {/* Mobile/Tablet Menu Trigger */}
             <button
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav-sheet"
-              className="inline-flex lg:hidden min-h-11 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-xs font-semibold text-ink hover:bg-subtle"
+              className="inline-flex lg:hidden min-h-10 items-center gap-1.5 rounded-full border border-line-strong bg-surface px-3.5 text-xs font-semibold text-ink hover:bg-subtle"
             >
               {mobileMenuOpen ? <CloseIcon size={16} /> : <MenuIcon size={16} />}
               <span>Menu</span>
@@ -302,23 +327,40 @@ export function AppShell({ children }: { children: ReactNode }) {
         {children}
       </main>
 
-      {/* Minimal Honest Footer (no 4-column template filler R-05) */}
-      <footer className="hidden lg:block border-t border-line bg-surface">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-6 text-xs text-ink-2">
+      {/* Minimal Honest Full-Width Footer + Discreet Testing Switcher */}
+      <footer className="hidden lg:block border-t border-line bg-surface/90">
+        <div className="flex w-full flex-wrap items-center justify-between gap-4 px-6 lg:px-10 py-5 text-xs text-ink-2">
           <div className="flex items-center gap-3">
             <BrandLogo size={22} wordmarkClassName="text-sm" />
-            <span>Marketplace jasa mahasiswa satu kampus (radius 3 km) dengan escrow payment gateway.</span>
+            <span>Marketplace jasa mahasiswa dengan lokasi fleksibel Google Maps dan proteksi escrow.</span>
           </div>
-          <div className="flex items-center gap-5">
+          <div className="flex flex-wrap items-center gap-4">
             <Link to="/ketentuan" className="hover:text-ink underline-offset-4 hover:underline">
               Syarat & Ketentuan
             </Link>
             <Link to="/ketentuan#status" className="hover:text-ink underline-offset-4 hover:underline">
               Status Layanan
             </Link>
-            <Link to="/admin" className="hover:text-ink underline-offset-4 hover:underline">
-              Panel Admin
-            </Link>
+            {showModeBar && (
+              <div className="flex items-center gap-2 border-l border-line pl-4">
+                <button
+                  type="button"
+                  onClick={handleSwitchDataMode}
+                  className="rounded-full border border-line-strong bg-canvas px-3 py-1 text-[11px] font-semibold text-ink hover:bg-subtle"
+                >
+                  {demoActive ? 'Mode Uji Coba · Pindah ke Server Live' : 'Server Live · Aktifkan Uji Coba'}
+                </button>
+                {demoActive && (
+                  <button
+                    type="button"
+                    onClick={handleResetDemo}
+                    className="text-[11px] font-medium text-ink-muted hover:text-ink underline"
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </footer>

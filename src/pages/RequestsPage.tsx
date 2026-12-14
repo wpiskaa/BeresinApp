@@ -11,11 +11,6 @@ interface Category {
   nama: string
 }
 
-interface MeetingPoint {
-  id: string
-  nama: string
-}
-
 interface OfferItem {
   id: string
   harga: number
@@ -40,7 +35,6 @@ export function RequestsPage() {
   const navigate = useNavigate()
   const [requests, setRequests] = useState<ServiceRequestItem[]>([])
   const [categories, setCategories] = useState<Category[]>([])
-  const [meetingPoints, setMeetingPoints] = useState<MeetingPoint[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [showCreate, setShowCreate] = useState(false)
@@ -51,8 +45,8 @@ export function RequestsPage() {
   const [deskripsi, setDeskripsi] = useState('')
   const [anggaran, setAnggaran] = useState('')
   const [tenggat, setTenggat] = useState('')
-  const [titikTemuId, setTitikTemuId] = useState('')
   const [lokasiMaps, setLokasiMaps] = useState('')
+  const [recipientName, setRecipientName] = useState('')
   const [fotoFiles, setFotoFiles] = useState<File[]>([])
   const [acceptSchedule, setAcceptSchedule] = useState<Record<string, string>>({})
   const [submitting, setSubmitting] = useState(false)
@@ -62,15 +56,9 @@ export function RequestsPage() {
     setLoading(true)
     setError(null)
     try {
-      const [catRes, mpRes] = await Promise.allSettled([
-        apiRequest<Category[]>('/categories'),
-        apiRequest<MeetingPoint[]>('/meeting-points'),
-      ])
-      if (catRes.status === 'fulfilled' && Array.isArray(catRes.value.data)) {
-        setCategories(catRes.value.data)
-      }
-      if (mpRes.status === 'fulfilled' && Array.isArray(mpRes.value.data)) {
-        setMeetingPoints(mpRes.value.data)
+      const catRes = await apiRequest<Category[]>('/categories').catch(() => ({ data: [] as Category[] }))
+      if (Array.isArray(catRes.data)) {
+        setCategories(catRes.data)
       }
       if (user) {
         const reqRes = await apiRequest<ServiceRequestItem[]>('/requests')
@@ -98,8 +86,10 @@ export function RequestsPage() {
       fd.append('deskripsi', deskripsi.trim())
       fd.append('tenggat', `${tenggat} 23:59:00`)
       if (anggaran) fd.append('anggaran', anggaran)
-      if (titikTemuId) fd.append('titik_temu_id', titikTemuId)
       if (lokasiMaps.trim()) fd.append('lokasi', lokasiMaps.trim())
+      if (recipientName.trim()) {
+        fd.set('deskripsi', `Penerima: ${recipientName.trim()} | ${deskripsi.trim()}`)
+      }
       fotoFiles.slice(0, 5).forEach((f) => fd.append('foto[]', f))
 
       await apiRequest('/requests', { method: 'POST', body: fd })
@@ -107,6 +97,7 @@ export function RequestsPage() {
       setDeskripsi('')
       setAnggaran('')
       setLokasiMaps('')
+      setRecipientName('')
       setFotoFiles([])
       setShowCreate(false)
       setFormMsg('Permintaan jasa berhasil dipublikasikan ke penyedia terverifikasi.')
@@ -225,31 +216,16 @@ export function RequestsPage() {
               </select>
             </div>
 
-            <div>
-              <label htmlFor="req-mp" className="mb-1.5 block text-sm font-semibold text-ink">
-                Titik temu terdaftar (opsional)
-              </label>
-              <select
-                id="req-mp"
-                value={titikTemuId}
-                onChange={(e) => setTitikTemuId(e.target.value)}
-                className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
-              >
-                <option value="">Pilih titik temu terdaftar</option>
-                {meetingPoints.map((mp) => (
-                  <option key={mp.id} value={mp.id}>
-                    {mp.nama}
-                  </option>
-                ))}
-              </select>
-            </div>
-
             <div className="sm:col-span-2">
               <GoogleMapsLocationInput
                 id="req-lokasi-maps"
-                label="Lokasi pertemuan sesuai Google Maps (dalam / luar kampus)"
+                label="Lokasi pertemuan (default lokasi kamu saat ini)"
                 value={lokasiMaps}
                 onChange={setLokasiMaps}
+                supportRecipientMode
+                recipientName={recipientName}
+                onRecipientNameChange={setRecipientName}
+                autoDetectGps
               />
             </div>
 

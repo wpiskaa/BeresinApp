@@ -28,11 +28,11 @@ interface AuthContextValue {
   loading: boolean
   sessionNotice: string | null
   clearSessionNotice: () => void
-  login: (email: string, password: string) => Promise<void>
+  login: (email: string, password: string) => Promise<AuthUser | null>
   logout: () => Promise<void>
   logoutAll: () => Promise<void>
   switchRole: (role: 'user' | 'jasa') => Promise<void>
-  refreshUser: () => Promise<void>
+  refreshUser: () => Promise<AuthUser | null>
 }
 
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000
@@ -48,23 +48,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSessionNotice(null)
   }, [])
 
-  const refreshUser = useCallback(async () => {
+  const refreshUser = useCallback(async (): Promise<AuthUser | null> => {
     const token = getAccessToken()
     if (!token) {
       setUser(null)
       setLoading(false)
-      return
+      return null
     }
     try {
       const res = await apiRequest<AuthUser>('/me')
       if (res.data && typeof res.data === 'object') {
         setUser(res.data)
-      } else {
-        setUser(null)
+        return res.data
       }
+      setUser(null)
+      return null
     } catch {
       clearTokens()
       setUser(null)
+      return null
     } finally {
       setLoading(false)
     }
@@ -142,7 +144,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user, logout])
 
   const login = useCallback(
-    async (email: string, password: string) => {
+    async (email: string, password: string): Promise<AuthUser | null> => {
       setSessionNotice(null)
       const res = await apiRequest<Record<string, unknown>>('/auth/login', {
         method: 'POST',
@@ -153,7 +155,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (accessToken) {
         setTokens(accessToken, refreshToken)
       }
-      await refreshUser()
+      return refreshUser()
     },
     [refreshUser],
   )
