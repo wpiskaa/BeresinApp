@@ -23,8 +23,8 @@ export function validateWhatsapp(phone: string, required = true): string | null 
 
 export function validatePassword(password: string): string | null {
   if (password.length < 8) return 'Kata sandi minimal 8 karakter.'
-  if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
-    return 'Kata sandi harus mengandung kombinasi huruf dan angka.'
+  if (!/[A-Z]/.test(password)) {
+    return 'Kata sandi harus mengandung minimal 1 huruf besar.'
   }
   return null
 }
