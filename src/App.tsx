@@ -20,10 +20,43 @@ import { TermsStatusPage } from './pages/TermsStatusPage'
 const AUTH_URL = (import.meta.env.VITE_AUTH_URL as string | undefined)?.replace(/\/+$/, '') || 'https://login.beresinser.my.id'
 const MAIN_URL = (import.meta.env.VITE_MAIN_URL as string | undefined)?.replace(/\/+$/, '') || 'https://beresinser.my.id'
 const AUTH_HOST = new URL(AUTH_URL).host
+const MAIN_HOST = new URL(MAIN_URL).host
+
+function extractOAuthTokens(search: string, hash: string, pathname: string) {
+  const queryParams = new URLSearchParams(search)
+  const hashRaw = hash.startsWith('#') ? hash.slice(1) : hash
+  const hashParams = new URLSearchParams(hashRaw.includes('=') ? hashRaw : '')
+
+  const isPasswordReset =
+    pathname === '/reset-password' || (queryParams.has('token') && queryParams.has('email'))
+  if (isPasswordReset) return { accessToken: null, refreshToken: null }
+
+  const accessToken =
+    queryParams.get('access_token') ||
+    hashParams.get('access_token') ||
+    queryParams.get('token') ||
+    hashParams.get('token') ||
+    queryParams.get('auth_token') ||
+    hashParams.get('auth_token') ||
+    queryParams.get('jwt') ||
+    hashParams.get('jwt') ||
+    null
+
+  const refreshToken = queryParams.get('refresh_token') || hashParams.get('refresh_token') || null
+  return { accessToken, refreshToken }
+}
 
 function DomainRouteGuard() {
   useEffect(() => {
-    const isAuthHost = window.location.host === AUTH_HOST
+    const host = window.location.host
+    // Never redirect away on localhost / local dev servers
+    if (host !== AUTH_HOST && host !== MAIN_HOST) return
+
+    // If URL carries OAuth tokens, let OAuthCallbackCatcher process them first
+    const { accessToken } = extractOAuthTokens(window.location.search, window.location.hash, window.location.pathname)
+    if (accessToken) return
+
+    const isAuthHost = host === AUTH_HOST
     const isAuthPath = ['/auth', '/auth/callback', '/auth/google/callback', '/reset-password'].includes(window.location.pathname)
 
     if (isAuthHost && window.location.pathname === '/') {
@@ -45,27 +78,12 @@ function DomainRouteGuard() {
 }
 
 function OAuthCallbackCatcher() {
-
   const location = useLocation()
   const navigate = useNavigate()
   const { refreshUser } = useAuth()
 
   useEffect(() => {
-    const queryParams = new URLSearchParams(location.search)
-    const hashRaw = location.hash.startsWith('#') ? location.hash.slice(1) : location.hash
-    const hashParams = new URLSearchParams(hashRaw.includes('=') ? hashRaw : '')
-
-    // Ignore password reset links which carry both token and email on /reset-password or /auth
-    const isPasswordReset =
-      location.pathname === '/reset-password' || (queryParams.has('token') && queryParams.has('email'))
-    if (isPasswordReset) return
-
-    const accessToken =
-      queryParams.get('access_token') ||
-      hashParams.get('access_token') ||
-      (location.pathname.includes('callback') ? queryParams.get('token') || hashParams.get('token') : null)
-    const refreshToken = queryParams.get('refresh_token') || hashParams.get('refresh_token')
-
+    const { accessToken, refreshToken } = extractOAuthTokens(location.search, location.hash, location.pathname)
     if (!accessToken) return
 
     setTokens(accessToken, refreshToken)
@@ -73,9 +91,9 @@ function OAuthCallbackCatcher() {
 
     void (async () => {
       const signedIn = await refreshUser()
-      const target = signedIn?.is_admin || signedIn?.roles?.includes('admin') ? '/admin' : '/profil'
+      const target = signedIn?.is_admin || signedIn?.roles?.includes('admin') ? '/admin' : '/'
 
-      if (window.location.hostname === AUTH_HOST) {
+      if (window.location.host === AUTH_HOST) {
         window.location.replace(`${MAIN_URL}${target}`)
         return
       }

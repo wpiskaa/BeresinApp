@@ -1,9 +1,6 @@
 name: Deploy Frontend ke VPS
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 jobs:

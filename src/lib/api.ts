@@ -30,19 +30,75 @@ export class ApiError extends Error {
   }
 }
 
+function getSharedCookieDomain(): string | null {
+  if (typeof window === 'undefined') return null
+  const host = window.location.hostname.toLowerCase()
+  if (host === 'beresinser.my.id' || host.endsWith('.beresinser.my.id')) {
+    return '.beresinser.my.id'
+  }
+  return null
+}
+
+function readCookie(name: string): string | null {
+  if (typeof document === 'undefined') return null
+  const prefix = `${encodeURIComponent(name)}=`
+  const parts = document.cookie.split(';')
+  for (const part of parts) {
+    const trimmed = part.trim()
+    if (trimmed.startsWith(prefix)) {
+      try {
+        return decodeURIComponent(trimmed.slice(prefix.length))
+      } catch {
+        return trimmed.slice(prefix.length)
+      }
+    }
+  }
+  return null
+}
+
+function writeSharedCookie(name: string, value: string, maxAgeSeconds = 60 * 60 * 24 * 14): void {
+  if (typeof document === 'undefined') return
+  const domain = getSharedCookieDomain()
+  if (!domain) return
+  const secure = window.location.protocol === 'https:' ? '; Secure' : ''
+  document.cookie = `${encodeURIComponent(name)}=${encodeURIComponent(value)}; Domain=${domain}; Path=/; Max-Age=${maxAgeSeconds}; SameSite=Lax${secure}`
+}
+
+function clearSharedCookie(name: string): void {
+  if (typeof document === 'undefined') return
+  const domain = getSharedCookieDomain()
+  if (!domain) return
+  const secure = window.location.protocol === 'https:' ? '; Secure' : ''
+  document.cookie = `${encodeURIComponent(name)}=; Domain=${domain}; Path=/; Max-Age=0; SameSite=Lax${secure}`
+}
+
 export function getAccessToken(): string | null {
   try {
-    return localStorage.getItem(ACCESS_TOKEN_KEY)
-  } catch {
+    const local = localStorage.getItem(ACCESS_TOKEN_KEY)
+    if (local) return local
+    const shared = readCookie(ACCESS_TOKEN_KEY)
+    if (shared) {
+      localStorage.setItem(ACCESS_TOKEN_KEY, shared)
+      return shared
+    }
     return null
+  } catch {
+    return readCookie(ACCESS_TOKEN_KEY)
   }
 }
 
 export function getRefreshToken(): string | null {
   try {
-    return localStorage.getItem(REFRESH_TOKEN_KEY)
-  } catch {
+    const local = localStorage.getItem(REFRESH_TOKEN_KEY)
+    if (local) return local
+    const shared = readCookie(REFRESH_TOKEN_KEY)
+    if (shared) {
+      localStorage.setItem(REFRESH_TOKEN_KEY, shared)
+      return shared
+    }
     return null
+  } catch {
+    return readCookie(REFRESH_TOKEN_KEY)
   }
 }
 
@@ -55,6 +111,10 @@ export function setTokens(accessToken: string, refreshToken?: string | null): vo
   } catch {
     // Storage may be unavailable in restricted browsing modes
   }
+  writeSharedCookie(ACCESS_TOKEN_KEY, accessToken)
+  if (refreshToken) {
+    writeSharedCookie(REFRESH_TOKEN_KEY, refreshToken)
+  }
 }
 
 export function clearTokens(): void {
@@ -64,6 +124,8 @@ export function clearTokens(): void {
   } catch {
     // Ignore storage errors
   }
+  clearSharedCookie(ACCESS_TOKEN_KEY)
+  clearSharedCookie(REFRESH_TOKEN_KEY)
 }
 
 type AuthExpiredListener = () => void
