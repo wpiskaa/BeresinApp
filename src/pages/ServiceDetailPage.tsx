@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { useFeedback } from '../components/FeedbackProvider'
 import { ChevronLeftIcon, PinIcon, ShieldCheckIcon } from '../components/Icons'
 import { StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
@@ -42,6 +43,7 @@ interface ReviewItem {
 export function ServiceDetailPage() {
   const { id } = useParams<{ id: string }>()
   const { user } = useAuth()
+  const { toast } = useFeedback()
   const [service, setService] = useState<ServiceDetail | null>(null)
   const [reviews, setReviews] = useState<ReviewItem[]>([])
   const [loading, setLoading] = useState(true)
@@ -77,8 +79,11 @@ export function ServiceDetailPage() {
     try {
       await apiRequest(`/favorites/${id}`, { method: 'POST' })
       setFavMessage('Disimpan ke daftar favorit.')
+      toast('Jasa disimpan ke daftar favorit.', 'success')
     } catch (err) {
-      setFavMessage(err instanceof ApiError ? err.message : 'Gagal menyimpan favorit.')
+      const msg = err instanceof ApiError ? err.message : 'Gagal menyimpan favorit.'
+      setFavMessage(msg)
+      toast(msg, 'error')
     }
   }
 

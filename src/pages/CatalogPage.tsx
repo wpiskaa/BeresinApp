@@ -2,10 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AddressFormModal } from '../components/AddressFormModal'
 import { PromoBannerCarousel } from '../components/CampusArt'
+import { useFeedback } from '../components/FeedbackProvider'
 import { InteractiveMapPicker, reverseGeocodeCoords } from '../components/InteractiveMapPicker'
 import { CloseIcon, PinIcon, SearchIcon, ShieldCheckIcon, SlidersIcon, StarIcon } from '../components/Icons'
 import { formatUnitLabel } from '../components/StatusTag'
-import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
+import { CatalogSkeleton, EmptyState, ErrorState } from '../components/UiStates'
 import {
   formatRegionLine,
   formatShortLocation,
@@ -57,6 +58,7 @@ interface AnnouncementItem {
 
 export function CatalogPage() {
   const { user } = useAuth()
+  const { toast } = useFeedback()
   const [categories, setCategories] = useState<Category[]>([])
   const [services, setServices] = useState<ServiceItem[]>([])
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([])
@@ -256,6 +258,7 @@ export function CatalogPage() {
       } catch {
         // Ignore
       }
+      toast('Lokasi pencarian diperbarui.', 'success')
     }
     setShowLocationBox(false)
   }
@@ -564,6 +567,7 @@ export function CatalogPage() {
               setGeoLabel(label)
               setAddAddressOpen(false)
               setShowLocationBox(false)
+              toast('Alamat baru tersimpan dan langsung dipakai.', 'success')
               try {
                 localStorage.setItem('beresin_loc_mode', 'manual')
                 localStorage.setItem('beresin_loc_manual', label)
@@ -792,7 +796,7 @@ export function CatalogPage() {
       {/* Tokopedia-style Dense Product Card Grid (2 cols mobile, 3 cols tablet, 4 cols desktop) */}
       <section aria-label="Daftar jasa">
         {loading ? (
-          <LoadingState label="Memuat daftar jasa..." />
+          <CatalogSkeleton count={10} />
         ) : error ? (
           <ErrorState message={error} onRetry={() => void fetchServices()} />
         ) : services.length === 0 ? (
@@ -825,7 +829,7 @@ export function CatalogPage() {
               return (
                 <article
                   key={svc.id}
-                  className="group beresin-card flex flex-col overflow-hidden rounded-2xl border border-line bg-surface hover:border-brand/40"
+                  className="animate-beresin-fade-up group beresin-card flex flex-col overflow-hidden rounded-2xl border border-line bg-surface hover:border-brand/40"
                 >
                   <Link
                     to={`/jasa/${svc.id}`}

@@ -1,24 +1,35 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { AppShell } from './components/AppShell'
+import { FeedbackProvider } from './components/FeedbackProvider'
+import { LoadingState } from './components/UiStates'
 import { setTokens } from './lib/api'
 import { AuthProvider, useAuth } from './lib/auth-context'
-import { AdminPage } from './pages/AdminPage'
-import { AddressesPage } from './pages/AddressesPage'
 import { AuthPage } from './pages/AuthPage'
 import { CatalogPage } from './pages/CatalogPage'
-import { CheckoutPage } from './pages/CheckoutPage'
-import { OrdersPage } from './pages/OrdersPage'
-import { PaymentPage } from './pages/PaymentPage'
-import { ProfilePage } from './pages/ProfilePage'
-import { ProviderPage } from './pages/ProviderPage'
-import { ProviderPublicPage } from './pages/ProviderPublicPage'
-import { RequestsPage } from './pages/RequestsPage'
-import { ServiceDetailPage } from './pages/ServiceDetailPage'
-import { TermsStatusPage } from './pages/TermsStatusPage'
 
-const AUTH_URL = (import.meta.env.VITE_AUTH_URL as string | undefined)?.replace(/\/+$/, '') || 'https://login.beresinser.my.id'
-const MAIN_URL = (import.meta.env.VITE_MAIN_URL as string | undefined)?.replace(/\/+$/, '') || 'https://beresinser.my.id'
+const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })))
+const AddressesPage = lazy(() => import('./pages/AddressesPage').then((m) => ({ default: m.AddressesPage })))
+const CheckoutPage = lazy(() => import('./pages/CheckoutPage').then((m) => ({ default: m.CheckoutPage })))
+const OrdersPage = lazy(() => import('./pages/OrdersPage').then((m) => ({ default: m.OrdersPage })))
+const PaymentPage = lazy(() => import('./pages/PaymentPage').then((m) => ({ default: m.PaymentPage })))
+const ProfilePage = lazy(() => import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage })))
+const ProviderPage = lazy(() => import('./pages/ProviderPage').then((m) => ({ default: m.ProviderPage })))
+const ProviderPublicPage = lazy(() =>
+  import('./pages/ProviderPublicPage').then((m) => ({ default: m.ProviderPublicPage })),
+)
+const RequestsPage = lazy(() => import('./pages/RequestsPage').then((m) => ({ default: m.RequestsPage })))
+const ServiceDetailPage = lazy(() =>
+  import('./pages/ServiceDetailPage').then((m) => ({ default: m.ServiceDetailPage })),
+)
+const TermsStatusPage = lazy(() =>
+  import('./pages/TermsStatusPage').then((m) => ({ default: m.TermsStatusPage })),
+)
+
+const AUTH_URL =
+  (import.meta.env.VITE_AUTH_URL as string | undefined)?.replace(/\/+$/, '') || 'https://login.beresinser.my.id'
+const MAIN_URL =
+  (import.meta.env.VITE_MAIN_URL as string | undefined)?.replace(/\/+$/, '') || 'https://beresinser.my.id'
 const AUTH_HOST = new URL(AUTH_URL).host
 const MAIN_HOST = new URL(MAIN_URL).host
 
@@ -51,15 +62,15 @@ function DomainRouteGuard() {
 
   useEffect(() => {
     const host = window.location.host
-    // Never redirect away on localhost / local dev servers
     if (host !== AUTH_HOST && host !== MAIN_HOST) return
 
-    // If URL carries OAuth tokens, let OAuthCallbackCatcher process them first
     const { accessToken } = extractOAuthTokens(window.location.search, window.location.hash, window.location.pathname)
     if (accessToken) return
 
     const isAuthHost = host === AUTH_HOST
-    const isAuthPath = ['/auth', '/auth/callback', '/auth/google/callback', '/reset-password'].includes(window.location.pathname)
+    const isAuthPath = ['/auth', '/auth/callback', '/auth/google/callback', '/reset-password'].includes(
+      window.location.pathname,
+    )
 
     if (isAuthHost && window.location.pathname === '/') {
       window.location.replace(`${AUTH_URL}/auth`)
@@ -107,35 +118,47 @@ function OAuthCallbackCatcher() {
   return null
 }
 
+function PageFallback() {
+  return (
+    <div className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 lg:px-10">
+      <LoadingState label="Menyiapkan halaman..." />
+    </div>
+  )
+}
+
 export default function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
-        <DomainRouteGuard />
-        <OAuthCallbackCatcher />
-        <AppShell>
-          <Routes>
-            <Route path="/" element={<CatalogPage />} />
-            <Route path="/jasa/:id" element={<ServiceDetailPage />} />
-            <Route path="/pesan/:serviceId" element={<CheckoutPage />} />
-            <Route path="/pembayaran/:orderId" element={<PaymentPage />} />
-            <Route path="/pesanan" element={<OrdersPage />} />
-            <Route path="/pesanan/:orderId" element={<OrdersPage />} />
-            <Route path="/permintaan" element={<RequestsPage />} />
-            <Route path="/penyedia" element={<ProviderPage />} />
-            <Route path="/penyedia/:userId" element={<ProviderPublicPage />} />
-            <Route path="/profil" element={<ProfilePage />} />
-            <Route path="/alamat" element={<AddressesPage />} />
-            <Route path="/ketentuan" element={<TermsStatusPage />} />
-            <Route path="/admin" element={<AdminPage />} />
-            <Route path="/auth" element={<AuthPage />} />
-            <Route path="/auth/callback" element={<AuthPage />} />
-            <Route path="/auth/google/callback" element={<AuthPage />} />
-            <Route path="/reset-password" element={<AuthPage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </AppShell>
-      </BrowserRouter>
+      <FeedbackProvider>
+        <BrowserRouter>
+          <DomainRouteGuard />
+          <OAuthCallbackCatcher />
+          <AppShell>
+            <Suspense fallback={<PageFallback />}>
+              <Routes>
+                <Route path="/" element={<CatalogPage />} />
+                <Route path="/jasa/:id" element={<ServiceDetailPage />} />
+                <Route path="/pesan/:serviceId" element={<CheckoutPage />} />
+                <Route path="/pembayaran/:orderId" element={<PaymentPage />} />
+                <Route path="/pesanan" element={<OrdersPage />} />
+                <Route path="/pesanan/:orderId" element={<OrdersPage />} />
+                <Route path="/permintaan" element={<RequestsPage />} />
+                <Route path="/penyedia" element={<ProviderPage />} />
+                <Route path="/penyedia/:userId" element={<ProviderPublicPage />} />
+                <Route path="/profil" element={<ProfilePage />} />
+                <Route path="/alamat" element={<AddressesPage />} />
+                <Route path="/ketentuan" element={<TermsStatusPage />} />
+                <Route path="/admin" element={<AdminPage />} />
+                <Route path="/auth" element={<AuthPage />} />
+                <Route path="/auth/callback" element={<AuthPage />} />
+                <Route path="/auth/google/callback" element={<AuthPage />} />
+                <Route path="/reset-password" element={<AuthPage />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </Suspense>
+          </AppShell>
+        </BrowserRouter>
+      </FeedbackProvider>
     </AuthProvider>
   )
 }

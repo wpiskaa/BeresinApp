@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { useFeedback } from '../components/FeedbackProvider'
 import { FileIcon, RefreshIcon, SendIcon, ShieldCheckIcon } from '../components/Icons'
 import { GoogleMapsBadgeLink } from '../components/GoogleMapsPicker'
 import { OrderLifecycleStepper } from '../components/OrderStepper'
@@ -87,6 +88,7 @@ const ORDER_STATUS_FILTERS = [
 export function OrdersPage() {
   const { orderId } = useParams<{ orderId?: string }>()
   const { user } = useAuth()
+  const { confirm, toast } = useFeedback()
 
   const [roleView, setRoleView] = useState<'user' | 'penyedia'>(
     user?.role_aktif === 'jasa' ? 'penyedia' : 'user',
@@ -292,9 +294,18 @@ export function OrdersPage() {
 
   async function handleConfirmOrder() {
     if (!activeOrder) return
+    const ok = await confirm({
+      title: 'Konfirmasi pekerjaan selesai?',
+      description: 'Setelah dikonfirmasi selesai, dana escrow akan dilepaskan ke saldo penyedia dan pesanan tidak dapat dibatalkan.',
+      confirmLabel: 'Ya, Selesai & Lepas Dana',
+      cancelLabel: 'Periksa Lagi',
+    })
+    if (!ok) return
     await runAction(async () => {
       const res = await apiRequest(`/orders/${activeOrder.id}/confirm`, { method: 'POST' })
-      setNotice(res.message || 'Pesanan dikonfirmasi selesai dan dana escrow dilepas ke penyedia.')
+      const msg = res.message || 'Pesanan dikonfirmasi selesai dan dana escrow dilepas ke penyedia.'
+      setNotice(msg)
+      toast(msg, 'success')
     })
   }
 
@@ -304,6 +315,14 @@ export function OrdersPage() {
       setNotice('Tuliskan alasan pembatalan minimal 10 karakter.')
       return
     }
+    const ok = await confirm({
+      title: 'Batalkan pesanan ini?',
+      description: 'Pesanan akan dibatalkan sesuai ketentuan pengembalian dana escrow Beresin.',
+      confirmLabel: 'Ya, Batalkan Pesanan',
+      cancelLabel: 'Kembali',
+      danger: true,
+    })
+    if (!ok) return
     await runAction(async () => {
       const res = await apiRequest(`/orders/${activeOrder.id}/cancel`, {
         method: 'POST',
@@ -311,7 +330,9 @@ export function OrdersPage() {
       })
       setCancelReason('')
       setShowCancelBox(false)
-      setNotice(res.message || 'Pesanan dibatalkan sesuai ketentuan pembatalan.')
+      const msg = res.message || 'Pesanan dibatalkan sesuai ketentuan pembatalan.'
+      setNotice(msg)
+      toast(msg, 'info')
     })
   }
 

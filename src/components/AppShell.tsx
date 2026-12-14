@@ -4,6 +4,8 @@ import { apiRequest, formatDateWib } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
 import { AiAssistantDrawer } from './AiAssistantDrawer'
 import { BrandLogo } from './BrandLogo'
+import { useFeedback } from './FeedbackProvider'
+import { QuickChatPopover } from './QuickChatPopover'
 import {
   BagIcon,
   BellIcon,
@@ -56,10 +58,12 @@ function getInitialTheme(): 'light' | 'dark' {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, sessionNotice, clearSessionNotice, switchRole, logout } = useAuth()
+  const { confirm, toast } = useFeedback()
   const [aiOpen, setAiOpen] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
+  const [chatOpen, setChatOpen] = useState(false)
   const [roleBusy, setRoleBusy] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
   const [recentNotifs, setRecentNotifs] = useState<QuickNotification[]>([])
@@ -80,6 +84,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     setSettingsOpen(false)
     setNotifOpen(false)
+    setChatOpen(false)
     setMobileMenuOpen(false)
   }, [location.pathname])
 
@@ -88,12 +93,14 @@ export function AppShell({ children }: { children: ReactNode }) {
       if (headerActionsRef.current && !headerActionsRef.current.contains(e.target as Node)) {
         setSettingsOpen(false)
         setNotifOpen(false)
+        setChatOpen(false)
       }
     }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setSettingsOpen(false)
         setNotifOpen(false)
+        setChatOpen(false)
         setMobileMenuOpen(false)
       }
     }
@@ -134,6 +141,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     const next = !notifOpen
     setNotifOpen(next)
     setSettingsOpen(false)
+    setChatOpen(false)
     if (next && user) {
       setLoadingNotifs(true)
       try {
@@ -161,7 +169,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   function toggleTheme() {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))
+    setTheme((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark'
+      toast(next === 'dark' ? 'Mode Malam diaktifkan.' : 'Mode Siang diaktifkan.', 'info')
+      return next
+    })
   }
 
   const activeOrderMatch = location.pathname.match(/^\/pesanan\/([^/]+)/)
@@ -173,10 +185,26 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (!user || roleBusy) return
     setRoleBusy(true)
     try {
-      await switchRole(isProviderMode ? 'user' : 'jasa')
+      const nextRole = isProviderMode ? 'user' : 'jasa'
+      await switchRole(nextRole)
+      toast(nextRole === 'jasa' ? 'Beralih ke Mode Penyedia.' : 'Beralih ke Mode Pencari.', 'success')
     } finally {
       setRoleBusy(false)
     }
+  }
+
+  async function handleConfirmLogout() {
+    setSettingsOpen(false)
+    const ok = await confirm({
+      title: 'Keluar dari akun Beresin?',
+      description: 'Kamu perlu masuk kembali untuk mengakses pesanan, chat penyedia, dan saldo.',
+      confirmLabel: 'Ya, Keluar',
+      cancelLabel: 'Batal',
+      danger: true,
+    })
+    if (!ok) return
+    await logout()
+    toast('Berhasil keluar dari akun.', 'info')
   }
 
   return (
@@ -242,8 +270,19 @@ export function AppShell({ children }: { children: ReactNode }) {
             </nav>
           </div>
 
-          {/* Compact Right Controls: Notifications Bell + Settings Menu + Login */}
+          {/* Compact Right Controls: Quick Chat + Notifications Bell + Settings Menu + Login */}
           <div ref={headerActionsRef} className="relative flex items-center gap-2 shrink-0">
+            {/* Real-Time Quick Chat Popover */}
+            <QuickChatPopover
+              open={chatOpen}
+              onToggle={() => {
+                setChatOpen((v) => !v)
+                setNotifOpen(false)
+                setSettingsOpen(false)
+              }}
+              onClose={() => setChatOpen(false)}
+            />
+
             {/* Notification Bell */}
             <div className="relative">
               <button
@@ -332,6 +371,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 onClick={() => {
                   setSettingsOpen((v) => !v)
                   setNotifOpen(false)
+                  setChatOpen(false)
                 }}
                 aria-expanded={settingsOpen}
                 aria-label="Pengaturan dan akun"
@@ -446,10 +486,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     {user ? (
                       <button
                         type="button"
-                        onClick={() => {
-                          setSettingsOpen(false)
-                          void logout()
-                        }}
+                        onClick={() => void handleConfirmLogout()}
                         className="flex min-h-10 w-full items-center rounded-xl px-3 font-semibold text-err-text hover:bg-err-bg"
                       >
                         Keluar

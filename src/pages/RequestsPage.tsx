@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { useFeedback } from '../components/FeedbackProvider'
 import { orderStatusTone, StatusTag } from '../components/StatusTag'
 import { GoogleMapsLocationInput } from '../components/GoogleMapsPicker'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
@@ -33,6 +34,7 @@ interface ServiceRequestItem {
 
 export function RequestsPage() {
   const { user } = useAuth()
+  const { confirm, toast } = useFeedback()
   const navigate = useNavigate()
   const [requests, setRequests] = useState<ServiceRequestItem[]>([])
   const [categories, setCategories] = useState<Category[]>([])
@@ -150,13 +152,23 @@ export function RequestsPage() {
   }
 
   async function closeRequest(reqId: string) {
+    const ok = await confirm({
+      title: 'Tutup permintaan jasa ini?',
+      description: 'Setelah ditutup, penyedia jasa tidak lagi dapat mengirimkan penawaran baru untuk permintaan ini.',
+      confirmLabel: 'Ya, Tutup Permintaan',
+      cancelLabel: 'Batal',
+      danger: true,
+    })
+    if (!ok) return
     setFormMsg(null)
     try {
       const res = await apiRequest(`/requests/${reqId}/close`, {
         method: 'POST',
         body: { alasan: 'Permintaan ditutup oleh pembuat.' },
       })
-      setFormMsg(res.message || 'Permintaan jasa ditutup.')
+      const msg = res.message || 'Permintaan jasa ditutup.'
+      setFormMsg(msg)
+      toast(msg, 'info')
       await loadData()
     } catch (err) {
       setFormMsg(err instanceof ApiError ? err.message : 'Gagal menutup permintaan.')

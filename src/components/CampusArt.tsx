@@ -48,27 +48,31 @@ const SLIDES: PromoSlide[] = [
 
 export function PromoBannerCarousel() {
   const [index, setIndex] = useState(0)
+  const [paused, setPaused] = useState(false)
 
   useEffect(() => {
+    if (paused) return
     const timer = window.setInterval(() => {
       setIndex((prev) => (prev + 1) % SLIDES.length)
     }, 6500)
     return () => window.clearInterval(timer)
-  }, [])
+  }, [paused])
 
   const slide = SLIDES[index]
 
   return (
     <section
       aria-label="Promo dan sorotan Beresin"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
       className="relative overflow-hidden rounded-2xl shadow-sm"
     >
       <div
-        className={`relative bg-gradient-to-r ${slide.bgClass} px-5 py-6 sm:px-9 sm:py-8 text-white transition-colors duration-300`}
+        className={`relative bg-gradient-to-r ${slide.bgClass} px-5 py-6 sm:px-9 sm:py-8 text-white transition-all duration-500`}
       >
-        {/* Subtle decorative visual motif (clean, non-distracting) */}
+        {/* Subtle decorative floating motif */}
         <svg
-          className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 h-40 w-40 sm:h-52 sm:w-52 opacity-20"
+          className="animate-beresin-float-slow pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 h-40 w-40 sm:h-52 sm:w-52 opacity-20"
           viewBox="0 0 180 180"
           fill="none"
           aria-hidden="true"

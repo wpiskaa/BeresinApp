@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AddressFormModal } from '../components/AddressFormModal'
+import { useFeedback } from '../components/FeedbackProvider'
 import { ChevronLeftIcon, PinIcon } from '../components/Icons'
 import { EmptyState } from '../components/UiStates'
 import {
@@ -16,6 +17,7 @@ import { useAuth } from '../lib/auth-context'
 
 export function AddressesPage() {
   const { user } = useAuth()
+  const { confirm, toast } = useFeedback()
   const [addresses, setAddresses] = useState<SavedAddress[]>(() => loadSavedAddresses(user?.id))
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<SavedAddress | null>(null)
@@ -43,21 +45,36 @@ export function AddressesPage() {
     setAddresses(next)
     setModalOpen(false)
     setEditing(null)
-    setNotice(data.id ? 'Alamat berhasil diperbarui.' : 'Alamat baru berhasil disimpan.')
+    const msg = data.id ? 'Alamat berhasil diperbarui.' : 'Alamat baru berhasil disimpan.'
+    setNotice(msg)
+    toast(msg, 'success')
   }
 
-  function handleDelete(id: string) {
+  async function handleDelete(id: string) {
+    const target = addresses.find((a) => a.id === id)
+    const ok = await confirm({
+      title: 'Hapus alamat ini?',
+      description: target
+        ? `Alamat "${target.jalan}" (${target.nama_penerima}) akan dihapus dari daftar Alamat Saya.`
+        : 'Alamat yang dipilih akan dihapus permanen dari daftar Alamat Saya.',
+      confirmLabel: 'Ya, Hapus',
+      cancelLabel: 'Batal',
+      danger: true,
+    })
+    if (!ok) return
     const next = deleteSavedAddress(id, user?.id)
     setAddresses(next)
     setModalOpen(false)
     setEditing(null)
     setNotice('Alamat berhasil dihapus.')
+    toast('Alamat berhasil dihapus.', 'info')
   }
 
   function handleSetPrimary(id: string) {
     const next = setPrimaryAddress(id, user?.id)
     setAddresses(next)
     setNotice('Alamat utama berhasil diperbarui.')
+    toast('Alamat utama berhasil diperbarui.', 'success')
   }
 
   return (
