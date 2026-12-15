@@ -5,6 +5,7 @@ import { orderStatusTone, StatusTag } from '../components/StatusTag'
 import { GoogleMapsLocationInput } from '../components/GoogleMapsPicker'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
 import { apiRequest, ApiError, formatDateWib, formatRupiah } from '../lib/api'
+import { DEFAULT_CATEGORIES } from '../lib/categories'
 import { useAuth } from '../lib/auth-context'
 import { validateFutureDate, validateImageFile, validateMinLength } from '../lib/validation'
 
@@ -60,8 +61,10 @@ export function RequestsPage() {
     setError(null)
     try {
       const catRes = await apiRequest<Category[]>('/categories').catch(() => ({ data: [] as Category[] }))
-      if (Array.isArray(catRes.data)) {
+      if (Array.isArray(catRes.data) && catRes.data.length > 0) {
         setCategories(catRes.data)
+      } else {
+        setCategories(DEFAULT_CATEGORIES)
       }
       if (user) {
         const reqRes = await apiRequest<ServiceRequestItem[]>('/requests')

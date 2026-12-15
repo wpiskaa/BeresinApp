@@ -16,6 +16,7 @@ import {
   type SavedAddress,
 } from '../lib/addresses'
 import { apiRequest, ApiError, formatRupiah } from '../lib/api'
+import { DEFAULT_CATEGORIES } from '../lib/categories'
 import { useAuth } from '../lib/auth-context'
 
 interface Category {
@@ -115,8 +116,10 @@ export function CatalogPage() {
           apiRequest<Category[]>('/categories'),
           apiRequest<AnnouncementItem[]>('/announcements'),
         ])
-        if (catRes.status === 'fulfilled' && Array.isArray(catRes.value.data)) {
+        if (catRes.status === 'fulfilled' && Array.isArray(catRes.value.data) && catRes.value.data.length > 0) {
           setCategories(catRes.value.data)
+        } else {
+          setCategories(DEFAULT_CATEGORIES)
         }
         if (annRes.status === 'fulfilled' && Array.isArray(annRes.value.data)) {
           setAnnouncements(annRes.value.data)
@@ -340,12 +343,14 @@ export function CatalogPage() {
               </span>
             </button>
 
-            <Link
-              to="/permintaan"
-              className="inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-brand hover:underline"
-            >
-              Belum ketemu jasanya? Buat permintaan jasa
-            </Link>
+            {user && (
+              <Link
+                to="/permintaan"
+                className="inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-brand hover:underline"
+              >
+                Belum ketemu jasanya? Buat permintaan jasa
+              </Link>
+            )}
           </div>
 
           {/* Tokopedia-style Centered Location Modal */}
@@ -380,34 +385,36 @@ export function CatalogPage() {
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-canvas p-1 text-xs font-semibold" role="tablist">
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={locationTab === 'map'}
-                      onClick={() => setLocationTab('map')}
-                      className={`min-h-9 rounded-lg transition-colors ${
-                        locationTab === 'map'
-                          ? 'bg-surface text-brand shadow-xs'
-                          : 'text-ink-2 hover:text-ink'
-                      }`}
-                    >
-                      Peta & GPS
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={locationTab === 'saved'}
-                      onClick={() => setLocationTab('saved')}
-                      className={`min-h-9 rounded-lg transition-colors ${
-                        locationTab === 'saved'
-                          ? 'bg-surface text-brand shadow-xs'
-                          : 'text-ink-2 hover:text-ink'
-                      }`}
-                    >
-                      Alamat Saya ({savedAddresses.length})
-                    </button>
-                  </div>
+                  {user && (
+                    <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-canvas p-1 text-xs font-semibold" role="tablist">
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={locationTab === 'map'}
+                        onClick={() => setLocationTab('map')}
+                        className={`min-h-9 rounded-lg transition-colors ${
+                          locationTab === 'map'
+                            ? 'bg-surface text-brand shadow-xs'
+                            : 'text-ink-2 hover:text-ink'
+                        }`}
+                      >
+                        Peta & GPS
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={locationTab === 'saved'}
+                        onClick={() => setLocationTab('saved')}
+                        className={`min-h-9 rounded-lg transition-colors ${
+                          locationTab === 'saved'
+                            ? 'bg-surface text-brand shadow-xs'
+                            : 'text-ink-2 hover:text-ink'
+                        }`}
+                      >
+                        Alamat Saya ({savedAddresses.length})
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 <div className="p-4 sm:p-5 space-y-3">
@@ -445,13 +452,15 @@ export function CatalogPage() {
                         }}
                       />
 
-                      <button
-                        type="button"
-                        onClick={() => setAddAddressOpen(true)}
-                        className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-brand/50 bg-brand-soft/30 text-xs font-bold text-brand hover:border-brand hover:bg-brand-soft/60 transition-colors"
-                      >
-                        <span>+ Tambah sebagai Alamat Baru</span>
-                      </button>
+                      {user && (
+                        <button
+                          type="button"
+                          onClick={() => setAddAddressOpen(true)}
+                          className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-brand/50 bg-brand-soft/30 text-xs font-bold text-brand hover:border-brand hover:bg-brand-soft/60 transition-colors"
+                        >
+                          <span>+ Tambah sebagai Alamat Baru</span>
+                        </button>
+                      )}
                     </>
                   ) : (
                     <div className="space-y-3">

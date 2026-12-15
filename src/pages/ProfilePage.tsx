@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { orderStatusTone, StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
-import { apiRequest, ApiError, formatDateWib, formatRupiah } from '../lib/api'
+import { apiRequest, ApiError, formatDateWib, formatRupiah, resolveMediaUrl } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
 import {
   validateEmail,
@@ -83,6 +83,8 @@ export function ProfilePage() {
   const [noWhatsapp, setNoWhatsapp] = useState('')
   const [avatarFile, setAvatarFile] = useState<File | null>(null)
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null)
+  const [avatarBroken, setAvatarBroken] = useState(false)
+  const [avatarVersion, setAvatarVersion] = useState(0)
 
   useEffect(() => {
     if (!avatarFile) {
@@ -227,6 +229,8 @@ export function ProfilePage() {
       fd.append('foto', avatarFile)
       const res = await apiRequest('/profile/avatar', { method: 'POST', body: fd })
       setAvatarFile(null)
+      setAvatarBroken(false)
+      setAvatarVersion(Date.now())
       setNotice(res.message || 'Foto profil berhasil diperbarui.')
       await refreshUser()
     } catch (err) {
@@ -554,10 +558,14 @@ export function ProfilePage() {
                 <h2 className="text-base font-bold text-ink">Foto profil</h2>
                 <div className="flex items-center gap-4">
                   <div className="h-20 w-20 shrink-0 overflow-hidden rounded-full border-2 border-brand/30 bg-subtle flex items-center justify-center text-base font-bold text-ink-2">
-                    {avatarPreviewUrl || user.foto_url ? (
+                    {avatarPreviewUrl || (resolveMediaUrl(user.foto_url) && !avatarBroken) ? (
                       <img
-                        src={avatarPreviewUrl || user.foto_url || ''}
+                        src={
+                          avatarPreviewUrl ||
+                          `${resolveMediaUrl(user.foto_url)}${avatarVersion ? `${resolveMediaUrl(user.foto_url)?.includes('?') ? '&' : '?'}v=${avatarVersion}` : ''}`
+                        }
                         alt={user.nama}
+                        onError={() => setAvatarBroken(true)}
                         className="h-full w-full object-cover"
                       />
                     ) : (

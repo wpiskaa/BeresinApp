@@ -36,7 +36,10 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
   const toast = useCallback(
     (message: string, tone: ToastTone = 'success') => {
       const id = `t-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
-      setToasts((prev) => [...prev.slice(-3), { id, message, tone }])
+      setToasts((prev) => {
+        const withoutDup = prev.filter((item) => item.message !== message)
+        return [...withoutDup.slice(-3), { id, message, tone }]
+      })
       window.setTimeout(() => {
         dismissToast(id)
       }, 3800)

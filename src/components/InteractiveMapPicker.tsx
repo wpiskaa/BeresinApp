@@ -531,14 +531,14 @@ export function InteractiveMapPicker({
         <p className="rounded-lg bg-err-bg px-3 py-2 text-xs text-err-text">{gpsError}</p>
       )}
 
-      {/* Shopee-Style Interactive Map with Floating "Alamat yang Dipilih" Card + "Alamatmu di sini" Center Pin + GPS Crosshair */}
+      {/* Shopee-Style Map Card: Dedicated Header Strip Above Map Canvas (Zero Pin Overlap) */}
       {loadError ? (
         <div className="rounded-xl border border-line bg-canvas p-4 text-xs text-ink-2">{loadError}</div>
       ) : (
-        <div className="relative overflow-hidden rounded-2xl border border-line bg-subtle">
-          {/* Floating Top Card: Alamat yang Dipilih */}
-          <div className="pointer-events-none absolute inset-x-3 top-3 z-[500]">
-            <div className="rounded-xl border border-line/80 bg-surface/95 px-3.5 py-2.5 shadow-md backdrop-blur-xs">
+        <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-xs">
+          {/* Dedicated Top Strip: Alamat yang Dipilih (never collides with center pin) */}
+          <div className="flex items-start justify-between gap-2 border-b border-line bg-surface px-3.5 py-2.5">
+            <div className="min-w-0">
               <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">
                 Alamat yang Dipilih
               </p>
@@ -548,68 +548,73 @@ export function InteractiveMapPicker({
                   : selectedLabel.trim() || `${lat.toFixed(5)}, ${lng.toFixed(5)}`}
               </p>
             </div>
+            <span className="shrink-0 font-mono text-[10px] text-ink-muted pt-0.5">
+              {lat.toFixed(4)}, {lng.toFixed(4)}
+            </span>
           </div>
 
-          <div ref={mapElRef} className={`${heightClass} w-full z-0`} />
+          <div className="relative bg-subtle">
+            <div ref={mapElRef} className={`${heightClass} w-full z-0`} />
 
-          {/* Fixed Center Pin with Speech Bubble ("Alamatmu di sini") */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute left-1/2 top-1/2 z-[500] -translate-x-1/2 -translate-y-full"
-          >
+            {/* Fixed Center Pin with Speech Bubble ("Alamatmu di sini") */}
             <div
-              className={`flex flex-col items-center transition-transform duration-150 ${
-                dragging ? '-translate-y-2' : 'translate-y-0'
-              }`}
+              aria-hidden="true"
+              className="pointer-events-none absolute left-1/2 top-1/2 z-[500] -translate-x-1/2 -translate-y-full"
             >
-              <div className="mb-1.5 whitespace-nowrap rounded-full bg-[#047857] px-3 py-1 text-[11px] font-bold text-white shadow-md">
-                {dragging ? 'Lepaskan titik di sini' : 'Alamatmu di sini'}
-              </div>
-              <div className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-[#047857] shadow-md">
-                <div className="h-2 w-2 rounded-full bg-[#6EE7B7]" />
-              </div>
-              <div className="h-3 w-0.5 rounded-b-full bg-[#047857]" />
-            </div>
-            <div
-              className={`mx-auto h-1.5 rounded-full bg-black/30 blur-[1px] transition-all duration-150 ${
-                dragging ? 'w-2.5 opacity-40' : 'w-3.5 opacity-70'
-              }`}
-            />
-          </div>
-
-          {/* Floating Circular GPS Crosshair Button (Bottom-Right inside Map) */}
-          {onRequestGps && (
-            <button
-              type="button"
-              disabled={gpsLoading}
-              onClick={onRequestGps}
-              title="Gunakan lokasi saya saat ini (GPS)"
-              aria-label="Gunakan lokasi saya saat ini (GPS)"
-              className="absolute bottom-3 right-3 z-[500] inline-flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface text-ink shadow-lg hover:border-brand hover:text-brand transition-colors disabled:opacity-60"
-            >
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className={gpsLoading ? 'animate-spin text-brand' : ''}
-                aria-hidden="true"
+              <div
+                className={`flex flex-col items-center transition-transform duration-150 ${
+                  dragging ? '-translate-y-2' : 'translate-y-0'
+                }`}
               >
-                <circle cx="12" cy="12" r="4" />
-                <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
-              </svg>
-            </button>
-          )}
-
-          {!ready && (
-            <div className="absolute inset-0 z-[600] flex items-center justify-center bg-canvas/85 text-xs font-medium text-ink-2">
-              Memuat peta...
+                <div className="mb-1 whitespace-nowrap rounded-full bg-[#047857] px-2.5 py-1 text-[11px] font-bold text-white shadow-md">
+                  {dragging ? 'Lepaskan titik di sini' : 'Alamatmu di sini'}
+                </div>
+                <div className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-[#047857] shadow-md">
+                  <div className="h-1.5 w-1.5 rounded-full bg-[#6EE7B7]" />
+                </div>
+                <div className="h-2.5 w-0.5 rounded-b-full bg-[#047857]" />
+              </div>
+              <div
+                className={`mx-auto h-1.5 rounded-full bg-black/30 blur-[1px] transition-all duration-150 ${
+                  dragging ? 'w-2.5 opacity-40' : 'w-3.5 opacity-70'
+                }`}
+              />
             </div>
-          )}
+
+            {/* Floating Circular GPS Crosshair Button (Bottom-Right inside Map) */}
+            {onRequestGps && (
+              <button
+                type="button"
+                disabled={gpsLoading}
+                onClick={onRequestGps}
+                title="Gunakan lokasi saya saat ini (GPS)"
+                aria-label="Gunakan lokasi saya saat ini (GPS)"
+                className="absolute bottom-3 right-3 z-[500] inline-flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface text-ink shadow-lg hover:border-brand hover:text-brand transition-colors disabled:opacity-60"
+              >
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className={gpsLoading ? 'animate-spin text-brand' : ''}
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+                </svg>
+              </button>
+            )}
+
+            {!ready && (
+              <div className="absolute inset-0 z-[600] flex items-center justify-center bg-canvas/85 text-xs font-medium text-ink-2">
+                Memuat peta...
+              </div>
+            )}
+          </div>
         </div>
       )}
 

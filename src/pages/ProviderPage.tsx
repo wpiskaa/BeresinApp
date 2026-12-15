@@ -4,6 +4,7 @@ import { FileIcon } from '../components/Icons'
 import { orderStatusTone, StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
 import { apiRequest, ApiError, formatDateWib, formatRupiah, getApiUrl } from '../lib/api'
+import { DEFAULT_CATEGORIES } from '../lib/categories'
 import { useAuth } from '../lib/auth-context'
 import {
   validateBankNumber,
@@ -216,7 +217,11 @@ export function ProviderPage() {
       }
       if (poRes.status === 'fulfilled' && Array.isArray(poRes.value.data)) setPayouts(poRes.value.data)
       if (vRes.status === 'fulfilled' && vRes.value.data) setVerification(vRes.value.data)
-      if (cRes.status === 'fulfilled' && Array.isArray(cRes.value.data)) setCategories(cRes.value.data)
+      if (cRes.status === 'fulfilled' && Array.isArray(cRes.value.data) && cRes.value.data.length > 0) {
+        setCategories(cRes.value.data)
+      } else {
+        setCategories(DEFAULT_CATEGORIES)
+      }
       if (pfRes.status === 'fulfilled' && Array.isArray(pfRes.value.data)) setPortfolio(pfRes.value.data)
       if (rqRes.status === 'fulfilled' && Array.isArray(rqRes.value.data)) setIncomingRequests(rqRes.value.data)
       if (ofRes.status === 'fulfilled' && Array.isArray(ofRes.value.data)) setMyOffers(ofRes.value.data)

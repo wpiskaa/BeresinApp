@@ -3,6 +3,31 @@ const REFRESH_TOKEN_KEY = 'beresin_refresh_token'
 
 export const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, '') || '/api/v1'
 
+const MEDIA_ORIGIN = (() => {
+  const configured = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim()
+  if (configured && /^https?:\/\//i.test(configured)) {
+    try {
+      return new URL(configured).origin
+    } catch {
+      // Fallback below
+    }
+  }
+  return 'https://api.serverrafli.my.id'
+})()
+
+export function resolveMediaUrl(url?: string | null): string | null {
+  if (!url) return null
+  const trimmed = url.trim()
+  if (!trimmed) return null
+  if (trimmed.startsWith('blob:') || trimmed.startsWith('data:')) return trimmed
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(trimmed)) {
+    return trimmed.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, MEDIA_ORIGIN)
+  }
+  if (/^https?:\/\//i.test(trimmed)) return trimmed
+  const path = trimmed.startsWith('/') ? trimmed : `/${trimmed}`
+  return `${MEDIA_ORIGIN}${path}`
+}
+
 export interface ApiMeta {
   current_page?: number
   per_page?: number

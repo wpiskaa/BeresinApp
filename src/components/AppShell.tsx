@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { apiRequest, formatDateWib } from '../lib/api'
+import { resolveMediaUrl } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
 import { AiAssistantDrawer } from './AiAssistantDrawer'
 import { BrandLogo } from './BrandLogo'
 import { useFeedback } from './FeedbackProvider'
+import { LiveNotificationBell } from './LiveNotificationBell'
 import { QuickChatPopover } from './QuickChatPopover'
 import {
   BagIcon,
-  BellIcon,
   BriefcaseIcon,
   CloseIcon,
   HomeIcon,
@@ -34,21 +34,17 @@ const IS_AUTH_HOST =
   typeof window !== 'undefined' &&
   window.location.hostname === new URL(AUTH_URL).hostname
 
-const DESKTOP_LINKS = [
+const AUTH_DESKTOP_LINKS = [
   { to: '/', label: 'Katalog' },
   { to: '/permintaan', label: 'Permintaan' },
   { to: '/pesanan', label: 'Pesanan' },
   { to: '/penyedia', label: 'Penyedia' },
 ]
 
-interface QuickNotification {
-  id: string
-  judul?: string
-  isi?: string
-  pesan?: string
-  dibaca_pada?: string | null
-  created_at?: string
-}
+const GUEST_DESKTOP_LINKS = [
+  { to: '/', label: 'Katalog' },
+  { to: '/ketentuan', label: 'S&K & Status' },
+]
 
 function getInitialTheme(): 'light' | 'dark' {
   try {
@@ -68,10 +64,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
+  const [avatarFailed, setAvatarFailed] = useState(false)
+  const avatarSrc = !avatarFailed ? resolveMediaUrl(user?.foto_url) : null
   const [roleBusy, setRoleBusy] = useState(false)
-  const [unreadCount, setUnreadCount] = useState(0)
-  const [recentNotifs, setRecentNotifs] = useState<QuickNotification[]>([])
-  const [loadingNotifs, setLoadingNotifs] = useState(false)
   const [theme, setTheme] = useState<'light' | 'dark'>(getInitialTheme)
   const location = useLocation()
   const headerActionsRef = useRef<HTMLDivElement>(null)
@@ -84,6 +79,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       // Ignore storage error
     }
   }, [theme])
+
+  useEffect(() => {
+    setAvatarFailed(false)
+  }, [user?.foto_url])
 
   useEffect(() => {
     setSettingsOpen(false)
@@ -116,68 +115,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  useEffect(() => {
-    if (!user) {
-      setUnreadCount(0)
-      setRecentNotifs([])
-      return
-    }
-    let active = true
-    const fetchUnread = async () => {
-      try {
-        const res = await apiRequest<{ belum_dibaca?: number }>('/notifications/unread-count')
-        if (active && typeof res.data?.belum_dibaca === 'number') {
-          setUnreadCount(res.data.belum_dibaca)
-        }
-      } catch {
-        // Ignore transient badge error
-      }
-    }
-    void fetchUnread()
-    const timer = window.setInterval(() => void fetchUnread(), 30000)
-    return () => {
-      active = false
-      window.clearInterval(timer)
-    }
-  }, [user, location.pathname])
-
-  async function toggleNotifPopover() {
-    const next = !notifOpen
-    setNotifOpen(next)
-    setSettingsOpen(false)
-    setChatOpen(false)
-    if (next && user) {
-      setLoadingNotifs(true)
-      try {
-        const res = await apiRequest<QuickNotification[]>('/notifications', { query: { per_page: 8 } })
-        if (Array.isArray(res.data)) setRecentNotifs(res.data)
-      } catch {
-        // Keep prior list
-      } finally {
-        setLoadingNotifs(false)
-      }
-    }
-  }
-
-  async function markAllRead() {
-    if (!user) return
-    try {
-      await apiRequest('/notifications/read-all', { method: 'POST' })
-      setUnreadCount(0)
-      setRecentNotifs((prev) =>
-        prev.map((n) => ({ ...n, dibaca_pada: n.dibaca_pada || new Date().toISOString() })),
-      )
-    } catch {
-      // Ignore transient error
-    }
-  }
-
   function toggleTheme() {
-    setTheme((prev) => {
-      const next = prev === 'dark' ? 'light' : 'dark'
-      toast(next === 'dark' ? 'Mode Malam diaktifkan.' : 'Mode Siang diaktifkan.', 'info')
-      return next
-    })
+    const next = theme === 'dark' ? 'light' : 'dark'
+    setTheme(next)
+    toast(next === 'dark' ? 'Mode Malam diaktifkan.' : 'Mode Siang diaktifkan.', 'info')
   }
 
   const activeOrderMatch = location.pathname.match(/^\/pesanan\/([^/]+)/)
@@ -211,6 +152,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     toast('Berhasil keluar dari akun.', 'info')
   }
 
+  const visibleNavLinks = user ? AUTH_DESKTOP_LINKS : GUEST_DESKTOP_LINKS
+
   return (
     <div className="min-h-dvh flex flex-col bg-canvas text-ink">
       <a
@@ -229,7 +172,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Link>
 
             <nav aria-label="Navigasi utama" className="hidden lg:flex items-center gap-1">
-              {DESKTOP_LINKS.map((item) => {
+              {visibleNavLinks.map((item) => {
                 const target = IS_AUTH_HOST ? `${MAIN_URL}${item.to}` : item.to
 
                 return IS_AUTH_HOST ? (
@@ -274,150 +217,86 @@ export function AppShell({ children }: { children: ReactNode }) {
             </nav>
           </div>
 
-          {/* Compact Right Controls: Quick Chat + Notifications Bell + Settings Menu + Login */}
+          {/* Compact Right Controls: Guest sees only Theme + Masuk; Logged-in sees Chat + Notifications + Settings */}
           <div ref={headerActionsRef} className="relative flex items-center gap-2 shrink-0">
-            {/* Real-Time Quick Chat Popover */}
-            <QuickChatPopover
-              open={chatOpen}
-              onToggle={() => {
-                setChatOpen((v) => !v)
-                setNotifOpen(false)
-                setSettingsOpen(false)
-              }}
-              onClose={() => setChatOpen(false)}
-            />
+            {user ? (
+              <>
+                {/* Real-Time Quick Chat Popover */}
+                <QuickChatPopover
+                  open={chatOpen}
+                  onToggle={() => {
+                    setChatOpen((v) => !v)
+                    setNotifOpen(false)
+                    setSettingsOpen(false)
+                  }}
+                  onClose={() => setChatOpen(false)}
+                />
 
-            {/* Notification Bell */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => void toggleNotifPopover()}
-                aria-expanded={notifOpen}
-                aria-label="Notifikasi"
-                className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-line-strong bg-surface/90 text-ink hover:border-brand/40 hover:bg-brand-soft/40 transition-colors"
-              >
-                <BellIcon size={18} />
-                {unreadCount > 0 && (
-                  <span className="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-white">
-                    {unreadCount > 99 ? '99+' : unreadCount}
-                  </span>
-                )}
-              </button>
+                {/* Live Real-Time Notification Bell */}
+                <LiveNotificationBell
+                  open={notifOpen}
+                  onToggle={() => {
+                    setNotifOpen((v) => !v)
+                    setSettingsOpen(false)
+                    setChatOpen(false)
+                  }}
+                  onClose={() => setNotifOpen(false)}
+                  authUrl={AUTH_URL}
+                  isExternalAuth={IS_EXTERNAL_AUTH_URL}
+                />
 
-              {notifOpen && (
-                <div
-                  role="region"
-                  aria-label="Daftar notifikasi terbaru"
-                  className="absolute right-0 mt-2 w-[310px] sm:w-[360px] overflow-hidden rounded-2xl border border-line bg-surface shadow-xl z-50"
-                >
-                  <div className="flex items-center justify-between border-b border-line px-4 py-3">
-                    <p className="text-sm font-bold text-ink">Notifikasi</p>
-                    {user && unreadCount > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => void markAllRead()}
-                        className="text-xs font-semibold text-brand hover:underline"
-                      >
-                        Tandai semua dibaca
-                      </button>
+                {/* Settings Dropdown (holds Profile, Alamat Saya, Role Switch, Theme Switch, S&K & Status, Logout) */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSettingsOpen((v) => !v)
+                      setNotifOpen(false)
+                      setChatOpen(false)
+                    }}
+                    aria-expanded={settingsOpen}
+                    aria-label="Pengaturan dan akun"
+                    title="Pengaturan"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-line-strong bg-surface/90 text-ink hover:border-brand/40 hover:bg-brand-soft/40 transition-colors active:scale-95"
+                  >
+                    {avatarSrc ? (
+                      <img
+                        src={avatarSrc}
+                        alt={user.nama || 'Foto profil'}
+                        onError={() => setAvatarFailed(true)}
+                        className="h-8 w-8 rounded-full object-cover"
+                      />
+                    ) : (
+                      <SettingsIcon size={18} />
                     )}
-                  </div>
+                  </button>
 
-                  {!user ? (
-                    <div className="p-4 space-y-3 text-xs text-ink-2">
-                      <p>Masuk ke akunmu untuk melihat pembaruan pesanan, pembayaran escrow, dan pesan baru.</p>
-                      <Link
-                        to={AUTH_URL}
-                        onClick={() => setNotifOpen(false)}
-                        className="inline-flex min-h-9 items-center rounded-full bg-brand px-4 font-semibold text-white"
-                      >
-                        Masuk sekarang
-                      </Link>
-                    </div>
-                  ) : loadingNotifs ? (
-                    <p className="p-4 text-xs text-ink-2">Memuat notifikasi...</p>
-                  ) : recentNotifs.length === 0 ? (
-                    <p className="p-4 text-xs text-ink-2">Belum ada notifikasi baru.</p>
-                  ) : (
-                    <ul className="max-h-72 divide-y divide-line overflow-y-auto">
-                      {recentNotifs.map((n) => (
-                        <li
-                          key={n.id}
-                          className={`px-4 py-3 text-xs space-y-0.5 ${n.dibaca_pada ? '' : 'bg-brand-soft/40'}`}
-                        >
-                          <p className="font-semibold text-ink">{n.judul || 'Pemberitahuan'}</p>
-                          <p className="text-ink-2 line-clamp-2">{n.isi || n.pesan || '-'}</p>
-                          <p className="text-[10px] text-ink-muted">{formatDateWib(n.created_at)}</p>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-
-                  {user && (
-                    <div className="border-t border-line bg-canvas px-4 py-2.5 text-center">
-                      <Link
-                        to="/profil"
-                        onClick={() => setNotifOpen(false)}
-                        className="text-xs font-semibold text-brand hover:underline"
-                      >
-                        Kelola semua notifikasi & preferensi
-                      </Link>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Settings Dropdown (holds Profile, Role Switch, Theme Switch, S&K & Status, Logout) */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => {
-                  setSettingsOpen((v) => !v)
-                  setNotifOpen(false)
-                  setChatOpen(false)
-                }}
-                aria-expanded={settingsOpen}
-                aria-label="Pengaturan dan akun"
-                title="Pengaturan"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-line-strong bg-surface/90 text-ink hover:border-brand/40 hover:bg-brand-soft/40 transition-colors active:scale-95"
-              >
-                {user?.foto_url ? (
-                  <img
-                    src={user.foto_url}
-                    alt={user.nama}
-                    className="h-8 w-8 rounded-full object-cover"
-                  />
-                ) : (
-                  <SettingsIcon size={18} />
-                )}
-              </button>
-
-              {settingsOpen && (
-                <div
-                  role="menu"
-                  aria-label="Menu pengaturan"
-                  className="absolute right-0 mt-2 w-64 overflow-hidden rounded-2xl border border-line bg-surface shadow-xl z-50"
-                >
-                  {user && (
-                    <div className="flex items-center gap-3 border-b border-line bg-canvas px-4 py-3">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line bg-subtle text-xs font-bold text-ink">
-                        {user.foto_url ? (
-                          <img src={user.foto_url} alt={user.nama} className="h-full w-full object-cover" />
-                        ) : (
-                          <span>{user.nama?.slice(0, 2).toUpperCase() || 'BR'}</span>
-                        )}
+                  {settingsOpen && (
+                    <div
+                      role="menu"
+                      aria-label="Menu pengaturan"
+                      className="animate-beresin-pop absolute right-0 mt-2 w-64 overflow-hidden rounded-2xl border border-line bg-surface shadow-xl z-50"
+                    >
+                      <div className="flex items-center gap-3 border-b border-line bg-canvas px-4 py-3">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line bg-subtle text-xs font-bold text-ink">
+                          {avatarSrc ? (
+                            <img
+                              src={avatarSrc}
+                              alt={user.nama}
+                              onError={() => setAvatarFailed(true)}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <span>{user.nama?.slice(0, 2).toUpperCase() || 'BR'}</span>
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-bold text-ink">{user.nama}</p>
+                          <p className="truncate text-[11px] text-ink-2">{user.email}</p>
+                        </div>
                       </div>
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-bold text-ink">{user.nama}</p>
-                        <p className="truncate text-[11px] text-ink-2">{user.email}</p>
-                      </div>
-                    </div>
-                  )}
 
-                  <div className="p-2 space-y-1 text-xs">
-                    {user && (
-                      <>
+                      <div className="p-2 space-y-1 text-xs">
                         <Link
                           to="/profil"
                           onClick={() => setSettingsOpen(false)}
@@ -425,6 +304,15 @@ export function AppShell({ children }: { children: ReactNode }) {
                         >
                           <UserIcon size={15} className="text-brand" />
                           <span>Profil & Foto</span>
+                        </Link>
+
+                        <Link
+                          to="/alamat"
+                          onClick={() => setSettingsOpen(false)}
+                          className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 font-semibold text-ink hover:bg-subtle"
+                        >
+                          <PinIcon size={15} className="text-brand" />
+                          <span>Alamat Saya</span>
                         </Link>
 
                         <button
@@ -439,92 +327,84 @@ export function AppShell({ children }: { children: ReactNode }) {
                           </span>
                           <span className="text-[11px] text-brand">Ganti</span>
                         </button>
-                      </>
-                    )}
 
-                    <Link
-                      to="/alamat"
-                      onClick={() => setSettingsOpen(false)}
-                      className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 font-semibold text-ink hover:bg-subtle"
-                    >
-                      <PinIcon size={15} className="text-brand" />
-                      <span>Alamat Saya</span>
-                    </Link>
+                        <button
+                          type="button"
+                          onClick={toggleTheme}
+                          className="flex min-h-10 w-full items-center justify-between rounded-xl px-3 font-semibold text-ink hover:bg-subtle"
+                        >
+                          <span className="flex items-center gap-2.5">
+                            {theme === 'dark' ? (
+                              <SunIcon size={15} className="text-amber-400" />
+                            ) : (
+                              <MoonIcon size={15} className="text-ink-2" />
+                            )}
+                            <span>{theme === 'dark' ? 'Mode Malam' : 'Mode Siang'}</span>
+                          </span>
+                          <span className="text-[11px] text-brand">Ubah</span>
+                        </button>
 
-                    <button
-                      type="button"
-                      onClick={toggleTheme}
-                      className="flex min-h-10 w-full items-center justify-between rounded-xl px-3 font-semibold text-ink hover:bg-subtle"
-                    >
-                      <span className="flex items-center gap-2.5">
-                        {theme === 'dark' ? (
-                          <SunIcon size={15} className="text-amber-400" />
-                        ) : (
-                          <MoonIcon size={15} className="text-ink-2" />
+                        <Link
+                          to="/ketentuan"
+                          onClick={() => setSettingsOpen(false)}
+                          className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 font-semibold text-ink hover:bg-subtle"
+                        >
+                          <span>S&K & Status Layanan</span>
+                        </Link>
+
+                        {isAdminUser && (
+                          <Link
+                            to="/admin"
+                            onClick={() => setSettingsOpen(false)}
+                            className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 font-semibold text-brand hover:bg-brand-soft/60"
+                          >
+                            <span>Panel Admin</span>
+                          </Link>
                         )}
-                        <span>{theme === 'dark' ? 'Mode Malam' : 'Mode Siang'}</span>
-                      </span>
-                      <span className="text-[11px] text-brand">Ubah</span>
-                    </button>
 
-                    <Link
-                      to="/ketentuan"
-                      onClick={() => setSettingsOpen(false)}
-                      className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 font-semibold text-ink hover:bg-subtle"
-                    >
-                      <span>S&K & Status Layanan</span>
-                    </Link>
+                        <div className="my-1 border-t border-line" />
 
-                    {isAdminUser && (
-                      <Link
-                        to="/admin"
-                        onClick={() => setSettingsOpen(false)}
-                        className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 font-semibold text-brand hover:bg-brand-soft/60"
-                      >
-                        <span>Panel Admin</span>
-                      </Link>
-                    )}
-
-                    <div className="my-1 border-t border-line" />
-
-                    {user ? (
-                      <button
-                        type="button"
-                        onClick={() => void handleConfirmLogout()}
-                        className="flex min-h-10 w-full items-center rounded-xl px-3 font-semibold text-err-text hover:bg-err-bg"
-                      >
-                        Keluar
-                      </button>
-                    ) : (
-                      <Link
-                        to={AUTH_URL}
-                        onClick={() => setSettingsOpen(false)}
-                        className="flex min-h-10 w-full items-center justify-center rounded-xl bg-brand font-semibold text-white hover:bg-brand-dark"
-                      >
-                        Masuk atau Daftar
-                      </Link>
-                    )}
-                  </div>
+                        <button
+                          type="button"
+                          onClick={() => void handleConfirmLogout()}
+                          className="flex min-h-10 w-full items-center rounded-xl px-3 font-semibold text-err-text hover:bg-err-bg"
+                        >
+                          Keluar
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  aria-label={theme === 'dark' ? 'Ubah ke Mode Siang' : 'Ubah ke Mode Malam'}
+                  title={theme === 'dark' ? 'Mode Siang' : 'Mode Malam'}
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-line-strong bg-surface/90 text-ink hover:border-brand/40 hover:bg-brand-soft/40 transition-colors active:scale-95"
+                >
+                  {theme === 'dark' ? <SunIcon size={17} className="text-amber-400" /> : <MoonIcon size={17} />}
+                </button>
 
-            {!user &&
-              (IS_EXTERNAL_AUTH_URL ? (
-<a
-                   href={AUTH_URL}
-                  className="beresin-glossy-btn hidden sm:inline-flex min-h-10 items-center rounded-full px-5 text-sm font-semibold text-white"
-                >
-                  Masuk
-                </a>
-              ) : (
-                <Link
-                  to={AUTH_URL}
-                  className="beresin-glossy-btn hidden sm:inline-flex min-h-10 items-center rounded-full px-5 text-sm font-semibold text-white"
-                >
-                  Masuk
-                </Link>
-              ))}
+                {IS_EXTERNAL_AUTH_URL ? (
+                  <a
+                    href={AUTH_URL}
+                    className="beresin-glossy-btn inline-flex min-h-10 items-center rounded-full px-5 text-sm font-semibold text-white"
+                  >
+                    Masuk
+                  </a>
+                ) : (
+                  <Link
+                    to={AUTH_URL}
+                    className="beresin-glossy-btn inline-flex min-h-10 items-center rounded-full px-5 text-sm font-semibold text-white"
+                  >
+                    Masuk
+                  </Link>
+                )}
+              </>
+            )}
 
             {/* Mobile Menu Trigger */}
             <button
@@ -544,7 +424,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {mobileMenuOpen && (
           <div id="mobile-nav-sheet" className="border-t border-line bg-surface px-4 py-3 lg:hidden">
             <nav aria-label="Menu tambahan" className="grid grid-cols-2 gap-2">
-              {DESKTOP_LINKS.map((item) => {
+              {visibleNavLinks.map((item) => {
                 const target = IS_AUTH_HOST ? `${MAIN_URL}${item.to}` : item.to
 
                 return IS_AUTH_HOST ? (
@@ -643,19 +523,26 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </footer>
 
-      {/* Mobile Bottom Navigation */}
+      {/* Mobile Bottom Navigation: 3 clean items for Guest, 5 full items for Logged-in User */}
       <nav
         aria-label="Navigasi bawah"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
-        <div className="grid grid-cols-5">
-          {[
-            { to: '/', label: 'Katalog', icon: HomeIcon },
-            { to: '/permintaan', label: 'Minta', icon: ListIcon },
-            { to: '/pesanan', label: 'Pesanan', icon: BagIcon },
-            { to: '/penyedia', label: 'Penyedia', icon: BriefcaseIcon },
-            { to: user ? '/profil' : AUTH_URL, label: user ? 'Akun' : 'Masuk', icon: UserIcon, external: !user && IS_EXTERNAL_AUTH_URL },
-          ].map(({ to, label, icon: Icon, external }) =>
+        <div className={user ? 'grid grid-cols-5' : 'grid grid-cols-3'}>
+          {(user
+            ? [
+                { to: '/', label: 'Katalog', icon: HomeIcon, external: false },
+                { to: '/permintaan', label: 'Minta', icon: ListIcon, external: false },
+                { to: '/pesanan', label: 'Pesanan', icon: BagIcon, external: false },
+                { to: '/penyedia', label: 'Penyedia', icon: BriefcaseIcon, external: false },
+                { to: '/profil', label: 'Akun', icon: UserIcon, external: false },
+              ]
+            : [
+                { to: '/', label: 'Katalog', icon: HomeIcon, external: false },
+                { to: '/ketentuan', label: 'Ketentuan', icon: ListIcon, external: false },
+                { to: AUTH_URL, label: 'Masuk', icon: UserIcon, external: IS_EXTERNAL_AUTH_URL },
+              ]
+          ).map(({ to, label, icon: Icon, external }) =>
             external ? (
               <a
                 key={to}
@@ -684,13 +571,15 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </nav>
 
-      {/* Bottom-Right Floating AI Assistant Chat Bubble & Popup */}
-      <AiAssistantDrawer
-        open={aiOpen}
-        onToggle={() => setAiOpen((v) => !v)}
-        onClose={() => setAiOpen(false)}
-        orderId={activeOrderId}
-      />
+      {/* Bottom-Right Floating AI Assistant Chat Bubble & Popup (authenticated users only) */}
+      {user && (
+        <AiAssistantDrawer
+          open={aiOpen}
+          onToggle={() => setAiOpen((v) => !v)}
+          onClose={() => setAiOpen(false)}
+          orderId={activeOrderId}
+        />
+      )}
     </div>
   )
 }

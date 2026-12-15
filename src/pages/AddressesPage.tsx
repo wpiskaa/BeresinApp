@@ -94,13 +94,15 @@ export function AddressesPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={openCreate}
-          className="beresin-glossy-btn inline-flex min-h-10 items-center gap-1.5 rounded-xl px-4 text-xs sm:text-sm font-bold text-white"
-        >
-          <span>+ Tambah Alamat Baru</span>
-        </button>
+        {user && (
+          <button
+            type="button"
+            onClick={openCreate}
+            className="beresin-glossy-btn inline-flex min-h-10 items-center gap-1.5 rounded-xl px-4 text-xs sm:text-sm font-bold text-white"
+          >
+            <span>+ Tambah Alamat Baru</span>
+          </button>
+        )}
       </div>
 
       {notice && (
@@ -115,7 +117,20 @@ export function AddressesPage() {
         </div>
       )}
 
-      {addresses.length === 0 ? (
+      {!user ? (
+        <EmptyState
+          title="Masuk untuk mengelola Alamat Saya"
+          description="Simpan alamat kos, kampus, atau rumah lengkap dengan titik peta setelah kamu masuk ke akun Beresin."
+          action={
+            <Link
+              to="/auth"
+              className="beresin-glossy-btn inline-flex min-h-11 items-center rounded-xl px-5 text-sm font-bold text-white"
+            >
+              Masuk atau daftar akun
+            </Link>
+          }
+        />
+      ) : addresses.length === 0 ? (
         <EmptyState
           title="Belum ada alamat tersimpan"
           description="Tambahkan alamat kos, kampus, atau rumah lengkap dengan titik peta supaya tinggal klik saat mencari atau memesan jasa."
