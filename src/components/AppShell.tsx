@@ -62,6 +62,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
+  const [quickCreateOpen, setQuickCreateOpen] = useState(false)
   const [avatarFailed, setAvatarFailed] = useState(false)
   const avatarSrc = !avatarFailed ? resolveMediaUrl(user?.foto_url) : null
   const [roleBusy, setRoleBusy] = useState(false)
@@ -86,6 +87,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     setSettingsOpen(false)
     setNotifOpen(false)
     setChatOpen(false)
+    setQuickCreateOpen(false)
   }, [location.pathname])
 
   useEffect(() => {
@@ -101,6 +103,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         setSettingsOpen(false)
         setNotifOpen(false)
         setChatOpen(false)
+        setQuickCreateOpen(false)
       }
     }
     document.addEventListener('mousedown', onPointerDown)
@@ -443,52 +446,184 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </footer>
 
-      {/* Mobile Bottom Navigation: 3 clean items for Guest, 5 full items for Logged-in User */}
+      {/* Mobile Center Affordance Quick-Action Popup (Buat Pesanan / Buat Permintaan) */}
+      {user && quickCreateOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/45 backdrop-blur-xs lg:hidden"
+          onClick={() => setQuickCreateOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {user && quickCreateOpen && (
+        <div
+          role="dialog"
+          aria-label="Pilih aksi cepat"
+          className="animate-beresin-pop fixed inset-x-4 bottom-24 z-40 mx-auto max-w-sm rounded-2xl border border-line bg-surface p-3 shadow-2xl lg:hidden"
+        >
+          <p className="px-2 pb-2 text-[11px] font-bold uppercase tracking-wide text-ink-muted">
+            Mau mulai apa hari ini?
+          </p>
+          <div className="space-y-2">
+            <Link
+              to="/"
+              onClick={() => {
+                setQuickCreateOpen(false)
+                window.setTimeout(() => {
+                  const el = document.getElementById('catalog-search')
+                  el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                  el?.focus()
+                }, 120)
+              }}
+              className="flex items-center gap-3 rounded-xl border border-line bg-canvas p-3 hover:border-brand/40 hover:bg-brand-soft/40 transition-colors active:scale-[0.99]"
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand text-white shadow-xs">
+                <BagIcon size={18} />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm font-bold text-ink">Buat Pesanan Jasa</span>
+                <span className="block text-[11px] text-ink-2">
+                  Pilih jasa langsung dari katalog mahasiswa
+                </span>
+              </span>
+            </Link>
+
+            <Link
+              to="/permintaan"
+              onClick={() => setQuickCreateOpen(false)}
+              className="flex items-center gap-3 rounded-xl border border-line bg-canvas p-3 hover:border-brand/40 hover:bg-brand-soft/40 transition-colors active:scale-[0.99]"
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand border border-brand/25">
+                <ListIcon size={18} />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm font-bold text-ink">Buat Permintaan Jasa</span>
+                <span className="block text-[11px] text-ink-2">
+                  Umumkan kebutuhanmu agar penyedia kirim penawaran
+                </span>
+              </span>
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Bottom Navigation: 3 clean items for Guest, 5 items with Raised Center Affordance FAB for Logged-in User */}
       <nav
         aria-label="Navigasi bawah"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
-        <div className={user ? 'grid grid-cols-5' : 'grid grid-cols-3'}>
-          {(user
-            ? [
-                { to: '/', label: 'Katalog', icon: HomeIcon, external: false },
-                { to: '/permintaan', label: 'Minta', icon: ListIcon, external: false },
-                { to: '/pesanan', label: 'Pesanan', icon: BagIcon, external: false },
-                { to: '/penyedia', label: 'Penyedia', icon: BriefcaseIcon, external: false },
-                { to: '/profil', label: 'Akun', icon: UserIcon, external: false },
-              ]
-            : [
-                { to: '/', label: 'Katalog', icon: HomeIcon, external: false },
-                { to: '/ketentuan', label: 'Ketentuan', icon: ListIcon, external: false },
-                { to: AUTH_URL, label: 'Masuk', icon: UserIcon, external: IS_EXTERNAL_AUTH_URL },
-              ]
-          ).map(({ to, label, icon: Icon, external }) =>
-            external ? (
-              <a
-                key={to}
-                href={to}
-                className="flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium text-ink-2"
+        {user ? (
+          <div className="grid grid-cols-5 items-end">
+            <NavLink
+              to="/"
+              end
+              className={({ isActive }) =>
+                `flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium ${
+                  isActive ? 'font-bold text-brand' : 'text-ink-2'
+                }`
+              }
+            >
+              <HomeIcon size={18} />
+              <span>Katalog</span>
+            </NavLink>
+
+            <NavLink
+              to="/pesanan"
+              className={({ isActive }) =>
+                `flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium ${
+                  isActive ? 'font-bold text-brand' : 'text-ink-2'
+                }`
+              }
+            >
+              <BagIcon size={18} />
+              <span>Pesanan</span>
+            </NavLink>
+
+            {/* Raised Center Affordance Action Button */}
+            <div className="flex flex-col items-center justify-end pb-1.5">
+              <button
+                type="button"
+                onClick={() => setQuickCreateOpen((v) => !v)}
+                aria-expanded={quickCreateOpen}
+                aria-label="Buat pesanan atau permintaan jasa"
+                className="beresin-glossy-btn -mt-6 flex h-13 w-13 items-center justify-center rounded-full text-white ring-4 ring-surface shadow-xl transition-transform duration-200 active:scale-95"
               >
-                <Icon size={18} />
-                <span>{label}</span>
-              </a>
-            ) : (
-              <NavLink
-                key={to}
-                to={to}
-                end={to === '/'}
-                className={({ isActive }) =>
-                  `flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium ${
-                    isActive ? 'font-bold text-brand' : 'text-ink-2'
-                  }`
-                }
-              >
-                <Icon size={18} />
-                <span>{label}</span>
-              </NavLink>
-            ),
-          )}
-        </div>
+                <svg
+                  width="22"
+                  height="22"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className={`transition-transform duration-200 ${quickCreateOpen ? 'rotate-45' : 'rotate-0'}`}
+                  aria-hidden="true"
+                >
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+              </button>
+              <span className="mt-0.5 text-[10px] font-bold text-brand">Buat</span>
+            </div>
+
+            <NavLink
+              to="/penyedia"
+              className={({ isActive }) =>
+                `flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium ${
+                  isActive ? 'font-bold text-brand' : 'text-ink-2'
+                }`
+              }
+            >
+              <BriefcaseIcon size={18} />
+              <span>Penyedia</span>
+            </NavLink>
+
+            <NavLink
+              to="/profil"
+              className={({ isActive }) =>
+                `flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium ${
+                  isActive ? 'font-bold text-brand' : 'text-ink-2'
+                }`
+              }
+            >
+              <UserIcon size={18} />
+              <span>Akun</span>
+            </NavLink>
+          </div>
+        ) : (
+          <div className="grid grid-cols-3">
+            {[
+              { to: '/', label: 'Katalog', icon: HomeIcon, external: false },
+              { to: '/ketentuan', label: 'Ketentuan', icon: ListIcon, external: false },
+              { to: AUTH_URL, label: 'Masuk', icon: UserIcon, external: IS_EXTERNAL_AUTH_URL },
+            ].map(({ to, label, icon: Icon, external }) =>
+              external ? (
+                <a
+                  key={to}
+                  href={to}
+                  className="flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium text-ink-2"
+                >
+                  <Icon size={18} />
+                  <span>{label}</span>
+                </a>
+              ) : (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={to === '/'}
+                  className={({ isActive }) =>
+                    `flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium ${
+                      isActive ? 'font-bold text-brand' : 'text-ink-2'
+                    }`
+                  }
+                >
+                  <Icon size={18} />
+                  <span>{label}</span>
+                </NavLink>
+              ),
+            )}
+          </div>
+        )}
       </nav>
 
       {/* Mandatory Real Biodata Onboarding for New Non-Admin Accounts */}
