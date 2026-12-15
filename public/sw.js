@@ -1,4 +1,4 @@
-const CACHE_NAME = 'beresin-shell-v3'
+const CACHE_NAME = 'beresin-shell-v5'
 const SHELL_ASSETS = ['/', '/index.html', '/favicon.svg', '/manifest.webmanifest']
 
 self.addEventListener('install', (event) => {
@@ -27,7 +27,13 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url)
   if (url.origin !== self.location.origin) return
-  if (url.pathname.startsWith('/api/')) return
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/auth') ||
+    url.pathname.startsWith('/register')
+  ) {
+    return
+  }
 
   if (request.mode === 'navigate') {
     event.respondWith(

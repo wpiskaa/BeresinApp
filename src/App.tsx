@@ -7,6 +7,7 @@ import { setTokens } from './lib/api'
 import { AuthProvider, isAdminAccount, useAuth } from './lib/auth-context'
 import { AuthPage } from './pages/AuthPage'
 import { CatalogPage } from './pages/CatalogPage'
+import { GoogleRegisterPage } from './pages/GoogleRegisterPage'
 import { needsBiodataOnboarding, OnboardingBiodataPage } from './pages/OnboardingBiodataPage'
 
 const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })))
@@ -152,10 +153,14 @@ function MainRoutesWithShell() {
 
   // Keep newly registered non-admin users outside the lobby until biodata is completed
   if (!loading && user && needsBiodataOnboarding(user)) {
-    const allowedOutside = ['/lengkapi-profil', '/auth', '/ketentuan']
+    const allowedOutside = ['/lengkapi-profil', '/register/google', '/auth', '/ketentuan']
     if (!allowedOutside.includes(location.pathname)) {
       return <Navigate to="/lengkapi-profil" replace />
     }
+  }
+
+  if (location.pathname === '/register/google') {
+    return <GoogleRegisterPage />
   }
 
   if (location.pathname === '/lengkapi-profil') {
@@ -204,6 +209,7 @@ export default function App() {
                 <Route path="/auth/callback" element={<AuthPage />} />
                 <Route path="/auth/google/callback" element={<AuthPage />} />
                 <Route path="/reset-password" element={<AuthPage />} />
+                <Route path="/register/google" element={<GoogleRegisterPage />} />
                 <Route path="/lengkapi-profil" element={<OnboardingBiodataPage />} />
                 <Route path="*" element={<Navigate to="/auth" replace />} />
               </Routes>
