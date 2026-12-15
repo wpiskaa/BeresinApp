@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { AlertIcon, BellIcon, PinIcon, SettingsIcon, ShieldCheckIcon, StarIcon, UserIcon } from '../components/Icons'
 import { PasswordInput } from '../components/PasswordInput'
 import { orderStatusTone, StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
@@ -441,12 +442,21 @@ export function ProfilePage() {
           </p>
         </div>
         {user && (
-          <Link
-            to={`/penyedia/${user.id}`}
-            className="inline-flex min-h-10 items-center rounded-lg border border-line-strong bg-surface px-4 text-xs font-semibold text-ink hover:bg-subtle"
-          >
-            Lihat profil publik saya
-          </Link>
+          <div className="flex items-center gap-2 lg:hidden">
+            <Link
+              to="/alamat"
+              className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-line-strong bg-surface px-3 text-xs font-semibold text-ink hover:bg-subtle"
+            >
+              <PinIcon size={13} className="text-brand" />
+              <span>Alamat Saya</span>
+            </Link>
+            <Link
+              to={`/penyedia/${user.id}`}
+              className="inline-flex min-h-9 items-center rounded-xl border border-line-strong bg-surface px-3 text-xs font-semibold text-ink hover:bg-subtle"
+            >
+              Profil publik
+            </Link>
+          </div>
         )}
       </div>
 
@@ -456,8 +466,8 @@ export function ProfilePage() {
           description="Pengaturan profil, keamanan perangkat, notifikasi, dan daftar favorit tersedia setelah kamu masuk."
           action={
             <Link
-              to="https://login.beresinser.my.id"
-              className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
+              to="/auth"
+              className="beresin-glossy-btn inline-flex min-h-11 items-center rounded-xl px-5 text-sm font-semibold text-white"
             >
               Masuk atau daftar akun
             </Link>
@@ -468,106 +478,124 @@ export function ProfilePage() {
       ) : error ? (
         <ErrorState message={error} onRetry={() => void loadAccountData()} />
       ) : (
-        <div className="space-y-6">
-          <div className="flex gap-2 overflow-x-auto no-scrollbar border-b border-line pb-3" role="tablist">
-            {(
-              [
-                ['profil', 'Profil & Foto', null],
-                ['keamanan', 'Sandi & Email', null],
-                ['perangkat', 'Perangkat', devices.length],
-                ['notifikasi', 'Notifikasi', unreadCount > 0 ? unreadCount : null],
-                ['favorit', 'Favorit', favorites.length],
-                ['sanksi', 'Sanksi & Banding', sanctions.length > 0 ? sanctions.length : null],
-              ] as Array<[ProfileTab, string, number | null]>
-            ).map(([k, lbl, badge]) => (
-              <button
-                key={k}
-                type="button"
-                role="tab"
-                aria-selected={tab === k}
-                onClick={() => setTab(k)}
-                className={`inline-flex shrink-0 whitespace-nowrap min-h-10 items-center gap-1.5 rounded-xl px-3.5 text-xs sm:text-sm font-semibold transition-colors ${
-                  tab === k ? 'bg-brand text-white shadow-xs' : 'border border-line bg-surface text-ink-2 hover:text-ink'
-                }`}
-              >
-                <span>{lbl}</span>
-                {badge !== null && (
-                  <span
-                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                      tab === k ? 'bg-white/20 text-white' : 'bg-subtle text-ink-2'
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[248px_1fr] items-start">
+          {/* Desktop Sticky Sidebar / Mobile Compact Horizontal Pill Strip */}
+          <aside className="lg:sticky lg:top-20 space-y-3">
+            {/* Compact Desktop Identity Card */}
+            <div className="hidden lg:block rounded-2xl border border-line bg-surface p-4 space-y-3">
+              <div className="flex items-center gap-3">
+                <div className="h-11 w-11 shrink-0 overflow-hidden rounded-full border border-brand/30 bg-subtle flex items-center justify-center text-xs font-bold text-ink-2">
+                  {avatarPreviewUrl || (resolveMediaUrl(user.foto_url) && !avatarBroken) ? (
+                    <img
+                      src={
+                        avatarPreviewUrl ||
+                        `${resolveMediaUrl(user.foto_url)}${avatarVersion ? `${resolveMediaUrl(user.foto_url)?.includes('?') ? '&' : '?'}v=${avatarVersion}` : ''}`
+                      }
+                      alt={user.nama}
+                      onError={() => setAvatarBroken(true)}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span>{user.nama?.slice(0, 2).toUpperCase() || 'BR'}</span>
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-bold text-ink">{user.nama}</p>
+                  <p className="truncate text-[11px] text-ink-2">{user.email}</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 pt-1 border-t border-line">
+                <Link
+                  to="/alamat"
+                  className="inline-flex min-h-8 flex-1 items-center justify-center gap-1 rounded-lg bg-canvas px-2 text-[11px] font-semibold text-ink hover:bg-brand-soft hover:text-brand transition-colors"
+                >
+                  <PinIcon size={12} />
+                  <span>Alamat Saya</span>
+                </Link>
+                <Link
+                  to={`/penyedia/${user.id}`}
+                  className="inline-flex min-h-8 flex-1 items-center justify-center rounded-lg bg-canvas px-2 text-[11px] font-semibold text-ink hover:bg-brand-soft hover:text-brand transition-colors"
+                >
+                  Profil Publik
+                </Link>
+              </div>
+            </div>
+
+            {/* Responsive Navigation Menu */}
+            <nav
+              aria-label="Navigasi pengaturan akun"
+              role="tablist"
+              className="flex lg:flex-col gap-1.5 overflow-x-auto no-scrollbar rounded-2xl border border-line bg-surface p-1.5 lg:p-2"
+            >
+              {(
+                [
+                  ['profil', 'Profil & Foto', null, UserIcon],
+                  ['keamanan', 'Sandi & Email', null, ShieldCheckIcon],
+                  ['perangkat', 'Perangkat', devices.length, SettingsIcon],
+                  ['notifikasi', 'Notifikasi', unreadCount > 0 ? unreadCount : null, BellIcon],
+                  ['favorit', 'Favorit', favorites.length, StarIcon],
+                  ['sanksi', 'Sanksi & Banding', sanctions.length > 0 ? sanctions.length : null, AlertIcon],
+                ] as Array<[ProfileTab, string, number | null, typeof UserIcon]>
+              ).map(([k, lbl, badge, Icon]) => {
+                const active = tab === k
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setTab(k)}
+                    className={`inline-flex shrink-0 lg:w-full whitespace-nowrap min-h-9 lg:min-h-10 items-center justify-between gap-2 rounded-xl px-3 text-xs font-semibold transition-colors ${
+                      active
+                        ? 'bg-brand text-white shadow-xs'
+                        : 'text-ink-2 hover:bg-subtle hover:text-ink'
                     }`}
                   >
-                    {badge}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
+                    <span className="inline-flex items-center gap-2">
+                      <Icon size={15} className={active ? 'text-white' : 'text-brand'} />
+                      <span>{lbl}</span>
+                    </span>
+                    {badge !== null && (
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                          active ? 'bg-white/20 text-white' : 'bg-subtle text-ink-2'
+                        }`}
+                      >
+                        {badge}
+                      </span>
+                    )}
+                  </button>
+                )
+              })}
+            </nav>
+          </aside>
 
+          {/* Main Content Pane */}
+          <div className="min-w-0 space-y-5">
           {notice && (
-            <div role="status" className="rounded-lg bg-brand-soft px-4 py-3 text-sm font-medium text-brand">
+            <div role="status" className="rounded-xl bg-brand-soft px-4 py-3 text-xs sm:text-sm font-medium text-brand">
               {notice}
             </div>
           )}
 
           {tab === 'profil' && (
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_340px]">
-              <form onSubmit={saveProfile} className="rounded-lg border border-line bg-surface p-6 space-y-4">
-                <h2 className="text-base font-bold text-ink">Informasi profil</h2>
-                <div>
-                  <label htmlFor="prof-nama" className="mb-1 block text-xs font-semibold text-ink">
-                    Nama lengkap
-                  </label>
-                  <input
-                    id="prof-nama"
-                    type="text"
-                    required
-                    minLength={2}
-                    value={nama}
-                    onChange={(e) => setNama(e.target.value)}
-                    className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
-                  />
+            <div className="space-y-5 max-w-3xl">
+              {/* 1. Foto Profil di Atas */}
+              <form onSubmit={uploadAvatar} className="rounded-2xl border border-line bg-surface p-5 sm:p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-bold text-ink">Foto profil</h2>
+                    <p className="text-xs text-ink-2">Format JPG, PNG, atau WebP · Maksimal 2 MB</p>
+                  </div>
+                  {avatarPreviewUrl && (
+                    <span className="rounded-full bg-brand-soft px-2.5 py-1 text-[11px] font-semibold text-brand">
+                      Pratinjau foto baru siap disimpan
+                    </span>
+                  )}
                 </div>
-                <div>
-                  <label htmlFor="prof-wa" className="mb-1 block text-xs font-semibold text-ink">
-                    Nomor WhatsApp
-                  </label>
-                  <input
-                    id="prof-wa"
-                    type="tel"
-                    value={noWhatsapp}
-                    onChange={(e) => setNoWhatsapp(e.target.value)}
-                    placeholder="08xxxxxxxxxx"
-                    className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="prof-bio" className="mb-0.5 block text-xs font-semibold text-ink">
-                    Bio singkat
-                  </label>
-                  <p className="mb-1.5 text-[11px] text-ink-2">Ditampilkan di halaman profil publik dan etalase penyedia.</p>
-                  <textarea
-                    id="prof-bio"
-                    rows={3}
-                    maxLength={500}
-                    value={bio}
-                    onChange={(e) => setBio(e.target.value)}
-                    placeholder="Contoh: Mahasiswa Desain Komunikasi Visual semester 6, biasa melayani desain poster dan presentasi"
-                    className="w-full rounded-lg border border-line-strong bg-canvas p-3 text-sm"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="min-h-11 rounded-lg bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
-                >
-                  {busy ? 'Menyimpan...' : 'Simpan profil'}
-                </button>
-              </form>
 
-              <form onSubmit={uploadAvatar} className="h-fit rounded-2xl border border-line bg-surface p-6 space-y-4">
-                <h2 className="text-base font-bold text-ink">Foto profil</h2>
-                <div className="flex items-center gap-4">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-4">
                   <div className="h-20 w-20 shrink-0 overflow-hidden rounded-full border-2 border-brand/30 bg-subtle flex items-center justify-center text-base font-bold text-ink-2">
                     {avatarPreviewUrl || (resolveMediaUrl(user.foto_url) && !avatarBroken) ? (
                       <img
@@ -583,33 +611,82 @@ export function ProfilePage() {
                       <span>{user.nama?.slice(0, 2).toUpperCase() || 'BR'}</span>
                     )}
                   </div>
-                  <div className="min-w-0 text-xs text-ink-2 space-y-0.5">
-                    <p className="truncate font-bold text-ink">{user.nama}</p>
-                    <p className="truncate">{user.email}</p>
-                    {avatarPreviewUrl && (
-                      <p className="font-semibold text-brand">Pratinjau foto baru siap disimpan</p>
-                    )}
+
+                  <div className="flex-1 min-w-0 space-y-2.5">
+                    <label htmlFor="prof-avatar" className="sr-only">
+                      Pilih foto profil
+                    </label>
+                    <input
+                      id="prof-avatar"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={(e) => handleSelectAvatar(e.target.files?.[0] || null)}
+                      className="block w-full rounded-xl border border-line-strong bg-canvas p-2 text-xs"
+                    />
+                    <button
+                      type="submit"
+                      disabled={busy || !avatarFile}
+                      className="beresin-glossy-btn min-h-10 rounded-xl px-5 text-xs sm:text-sm font-semibold text-white disabled:opacity-50"
+                    >
+                      {busy ? 'Mengunggah foto...' : 'Simpan foto profil'}
+                    </button>
+                  </div>
+                </div>
+              </form>
+
+              {/* 2. Informasi Profil di Bawahnya */}
+              <form onSubmit={saveProfile} className="rounded-2xl border border-line bg-surface p-5 sm:p-6 space-y-4">
+                <h2 className="text-base font-bold text-ink">Informasi profil</h2>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="prof-nama" className="mb-1 block text-xs font-semibold text-ink">
+                      Nama lengkap asli
+                    </label>
+                    <input
+                      id="prof-nama"
+                      type="text"
+                      required
+                      minLength={2}
+                      value={nama}
+                      onChange={(e) => setNama(e.target.value)}
+                      className="min-h-11 w-full rounded-xl border border-line-strong bg-canvas px-3.5 text-sm focus:border-brand focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="prof-wa" className="mb-1 block text-xs font-semibold text-ink">
+                      Nomor WhatsApp
+                    </label>
+                    <input
+                      id="prof-wa"
+                      type="tel"
+                      value={noWhatsapp}
+                      onChange={(e) => setNoWhatsapp(e.target.value)}
+                      placeholder="08xxxxxxxxxx"
+                      className="min-h-11 w-full rounded-xl border border-line-strong bg-canvas px-3.5 text-sm focus:border-brand focus:outline-none"
+                    />
                   </div>
                 </div>
                 <div>
-                  <label htmlFor="prof-avatar" className="mb-0.5 block text-xs font-semibold text-ink">
-                    Pilih foto profil
+                  <label htmlFor="prof-bio" className="mb-0.5 block text-xs font-semibold text-ink">
+                    Bio singkat
                   </label>
-                  <p className="mb-1.5 text-[11px] text-ink-2">Format JPG, PNG, atau WebP · Maksimal 2 MB</p>
-                  <input
-                    id="prof-avatar"
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={(e) => handleSelectAvatar(e.target.files?.[0] || null)}
-                    className="block w-full rounded-xl border border-line-strong bg-canvas p-2 text-xs"
+                  <p className="mb-1.5 text-[11px] text-ink-2">Ditampilkan di halaman profil publik dan etalase penyedia.</p>
+                  <textarea
+                    id="prof-bio"
+                    rows={3}
+                    maxLength={500}
+                    value={bio}
+                    onChange={(e) => setBio(e.target.value)}
+                    placeholder="Contoh: Mahasiswa Desain Komunikasi Visual semester 6, biasa melayani desain poster dan presentasi"
+                    className="w-full rounded-xl border border-line-strong bg-canvas p-3 text-sm focus:border-brand focus:outline-none"
                   />
                 </div>
                 <button
                   type="submit"
-                  disabled={busy || !avatarFile}
-                  className="min-h-11 w-full rounded-xl bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+                  disabled={busy}
+                  className="beresin-glossy-btn min-h-11 rounded-xl px-6 text-sm font-semibold text-white disabled:opacity-50"
                 >
-                  {busy ? 'Mengunggah foto...' : 'Simpan foto profil'}
+                  {busy ? 'Menyimpan...' : 'Simpan profil'}
                 </button>
               </form>
             </div>
@@ -1017,7 +1094,7 @@ export function ProfilePage() {
                 </div>
                 <div>
                   <label htmlFor="ap-alasan" className="mb-1 block text-xs font-semibold text-ink">
-                    Penjelasan dan klarifikasi (min. 20 karakter)
+                    Penjelasan dan klarifikasi · Minimal 20 karakter
                   </label>
                   <textarea
                     id="ap-alasan"
@@ -1040,6 +1117,7 @@ export function ProfilePage() {
               </form>
             </div>
           )}
+          </div>
         </div>
       )}
     </div>
