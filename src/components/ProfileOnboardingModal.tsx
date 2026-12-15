@@ -91,7 +91,7 @@ export function ProfileOnboardingModal() {
     setError(null)
     try {
       await apiRequest('/profile', {
-        method: 'PUT',
+        method: 'PATCH',
         body: {
           nama: namaAsli.trim(),
           no_whatsapp: noWhatsapp.trim(),
