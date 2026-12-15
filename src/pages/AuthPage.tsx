@@ -3,7 +3,15 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { BrandLogo } from '../components/BrandLogo'
 import { CloseIcon, GoogleIcon, ShieldCheckIcon } from '../components/Icons'
 import { PasswordInput } from '../components/PasswordInput'
-import { apiRequest, ApiError, extractTokensFromPayload, getApiUrl, setTokens } from '../lib/api'
+import {
+  apiRequest,
+  ApiError,
+  extractTokensFromPayload,
+  getAccessToken,
+  getApiUrl,
+  getRefreshToken,
+  setTokens,
+} from '../lib/api'
 import { isAdminAccount, useAuth } from '../lib/auth-context'
 import { needsBiodataOnboarding } from './OnboardingBiodataPage'
 import {
@@ -288,25 +296,50 @@ export function AuthPage() {
   }
 
   if (user) {
+    const mainUrl =
+      (import.meta.env.VITE_MAIN_URL as string | undefined)?.replace(/\/+$/, '') || 'https://beresinser.my.id'
+    const authUrl =
+      (import.meta.env.VITE_AUTH_URL as string | undefined)?.replace(/\/+$/, '') || 'https://login.beresinser.my.id'
+    const isAuthHost =
+      typeof window !== 'undefined' && window.location.hostname === new URL(authUrl).hostname
+
+    function goToMainApp(path: string) {
+      if (isAuthHost) {
+        const token = getAccessToken()
+        const refresh = getRefreshToken()
+        const hashParams = new URLSearchParams()
+        if (token) hashParams.set('access_token', token)
+        if (refresh) hashParams.set('refresh_token', refresh)
+        const suffix = hashParams.toString() ? `#${hashParams.toString()}` : ''
+        window.location.href = `${mainUrl}${path}${suffix}`
+        return
+      }
+      navigate(path)
+    }
+
     return (
       <div className="mx-auto max-w-md px-4 py-12 space-y-4">
-        <div className="rounded-lg border border-line bg-surface p-6 space-y-4">
+        <div className="rounded-2xl border border-line bg-surface p-6 shadow-xs space-y-4">
           <BrandLogo size={32} />
-          <h1 className="text-xl font-bold text-ink">Kamu sudah masuk sebagai {user.nama}</h1>
-          <p className="text-sm text-ink-2">Email: {user.email}</p>
-          <div className="flex gap-3">
-            <Link
-              to="/"
-              className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white"
+          <div className="space-y-1">
+            <h1 className="text-xl font-bold text-ink">Kamu sudah masuk sebagai {user.nama}</h1>
+            <p className="text-sm text-ink-2">Email: {user.email}</p>
+          </div>
+          <div className="flex flex-wrap gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => goToMainApp(isAdminAccount(user) ? '/admin' : '/')}
+              className="beresin-glossy-btn inline-flex min-h-11 flex-1 items-center justify-center rounded-xl px-4 text-sm font-bold text-white"
             >
-              Ke katalog jasa
-            </Link>
-            <Link
-              to="/pesanan"
-              className="inline-flex min-h-11 items-center rounded-lg border border-line-strong px-4 text-sm font-semibold text-ink"
+              Ke Menu Utama
+            </button>
+            <button
+              type="button"
+              onClick={() => goToMainApp('/pesanan')}
+              className="inline-flex min-h-11 items-center justify-center rounded-xl border border-line-strong bg-surface px-4 text-sm font-semibold text-ink hover:bg-subtle"
             >
-              Lihat pesanan
-            </Link>
+              Lihat Pesanan
+            </button>
           </div>
         </div>
       </div>
