@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { FileIcon } from '../components/Icons'
 import { orderStatusTone, StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
@@ -119,7 +119,15 @@ const DAY_LABELS: Record<number, string> = {
 
 export function ProviderPage() {
   const { user, switchRole } = useAuth()
+  const [searchParams] = useSearchParams()
   const [tab, setTab] = useState<ProviderTab>('jasa')
+
+  useEffect(() => {
+    const qTab = searchParams.get('tab')
+    if (qTab && ['jasa', 'portofolio', 'penawaran', 'verifikasi', 'saldo'].includes(qTab)) {
+      setTab(qTab as ProviderTab)
+    }
+  }, [searchParams])
   const [services, setServices] = useState<ProviderService[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [portfolio, setPortfolio] = useState<PortfolioItem[]>([])

@@ -93,6 +93,10 @@ export function OrdersPage() {
   const [roleView, setRoleView] = useState<'user' | 'penyedia'>(
     user?.role_aktif === 'jasa' ? 'penyedia' : 'user',
   )
+
+  useEffect(() => {
+    setRoleView(user?.role_aktif === 'jasa' ? 'penyedia' : 'user')
+  }, [user?.role_aktif])
   const [statusFilter, setStatusFilter] = useState<string>('')
   const [orders, setOrders] = useState<OrderRecord[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(orderId || null)

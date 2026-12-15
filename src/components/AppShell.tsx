@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, NavLink, useLocation } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { resolveMediaUrl } from '../lib/api'
 import { isAdminAccount, useAuth } from '../lib/auth-context'
 import { AiAssistantDrawer } from './AiAssistantDrawer'
@@ -32,11 +32,16 @@ const IS_AUTH_HOST =
   typeof window !== 'undefined' &&
   window.location.hostname === new URL(AUTH_URL).hostname
 
-const AUTH_DESKTOP_LINKS = [
+const BUYER_DESKTOP_LINKS = [
   { to: '/', label: 'Katalog' },
   { to: '/permintaan', label: 'Permintaan' },
   { to: '/pesanan', label: 'Pesanan' },
-  { to: '/penyedia', label: 'Penyedia' },
+]
+
+const PROVIDER_DESKTOP_LINKS = [
+  { to: '/penyedia', label: 'Workspace Penyedia' },
+  { to: '/pesanan', label: 'Pesanan Masuk' },
+  { to: '/', label: 'Katalog' },
 ]
 
 const GUEST_DESKTOP_LINKS = [
@@ -67,6 +72,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [roleBusy, setRoleBusy] = useState(false)
   const [theme, setTheme] = useState<'light' | 'dark'>(getInitialTheme)
   const location = useLocation()
+  const navigate = useNavigate()
   const headerActionsRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -127,10 +133,17 @@ export function AppShell({ children }: { children: ReactNode }) {
   async function handleRoleToggle() {
     if (!user || roleBusy) return
     setRoleBusy(true)
+    setSettingsOpen(false)
     try {
       const nextRole = isProviderMode ? 'user' : 'jasa'
       await switchRole(nextRole)
-      toast(nextRole === 'jasa' ? 'Beralih ke Mode Penyedia.' : 'Beralih ke Mode Pencari.', 'success')
+      toast(
+        nextRole === 'jasa'
+          ? 'Mode Penyedia aktif. Kelola etalase & pesanan masuk di sini.'
+          : 'Mode Pencari aktif. Cari jasa mahasiswa di katalog.',
+        'success',
+      )
+      navigate(nextRole === 'jasa' ? '/penyedia' : '/')
     } finally {
       setRoleBusy(false)
     }
@@ -150,7 +163,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     toast('Berhasil keluar dari akun.', 'info')
   }
 
-  const visibleNavLinks = user ? AUTH_DESKTOP_LINKS : GUEST_DESKTOP_LINKS
+  const visibleNavLinks = !user
+    ? GUEST_DESKTOP_LINKS
+    : isProviderMode
+      ? PROVIDER_DESKTOP_LINKS
+      : BUYER_DESKTOP_LINKS
 
   return (
     <div className="min-h-dvh flex flex-col bg-canvas text-ink">
@@ -165,9 +182,17 @@ export function AppShell({ children }: { children: ReactNode }) {
       <header className="sticky top-0 z-30 border-b border-line/70 beresin-glass">
         <div className="flex h-16 w-full items-center justify-between gap-2 sm:gap-4 px-3 sm:px-6 lg:px-10">
           <div className="flex items-center gap-4 lg:gap-6 min-w-0">
-            <Link to="/" aria-label="Beranda Beresin" className="inline-flex min-h-11 items-center shrink-0">
-              <BrandLogo size={30} wordmarkClassName="text-lg sm:text-xl" />
-            </Link>
+            <div className="flex items-center gap-2 shrink-0">
+              <Link to={isProviderMode ? '/penyedia' : '/'} aria-label="Beranda Beresin" className="inline-flex min-h-11 items-center shrink-0">
+                <BrandLogo size={30} wordmarkClassName="text-lg sm:text-xl" />
+              </Link>
+              {user && isProviderMode && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-brand/30 bg-brand-soft px-2.5 py-0.5 text-[10px] font-bold text-brand">
+                  <span className="h-1.5 w-1.5 rounded-full bg-brand" aria-hidden="true" />
+                  Penyedia
+                </span>
+              )}
+            </div>
 
             <nav aria-label="Navigasi utama" className="hidden lg:flex items-center gap-1">
               {visibleNavLinks.map((item) => {
@@ -461,70 +486,120 @@ export function AppShell({ children }: { children: ReactNode }) {
           className="animate-beresin-pop fixed inset-x-4 bottom-24 z-40 mx-auto max-w-sm rounded-2xl border border-line bg-surface p-3 shadow-2xl lg:hidden"
         >
           <p className="px-2 pb-2 text-[11px] font-bold uppercase tracking-wide text-ink-muted">
-            Mau mulai apa hari ini?
+            {isProviderMode ? 'Aksi cepat Mode Penyedia' : 'Mau mulai apa hari ini?'}
           </p>
-          <div className="space-y-2">
-            <Link
-              to="/"
-              onClick={() => {
-                setQuickCreateOpen(false)
-                window.setTimeout(() => {
-                  const el = document.getElementById('catalog-search')
-                  el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-                  el?.focus()
-                }, 120)
-              }}
-              className="flex items-center gap-3 rounded-xl border border-line bg-canvas p-3 hover:border-brand/40 hover:bg-brand-soft/40 transition-colors active:scale-[0.99]"
-            >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand text-white shadow-xs">
-                <BagIcon size={18} />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-sm font-bold text-ink">Buat Pesanan Jasa</span>
-                <span className="block text-[11px] text-ink-2">
-                  Pilih jasa langsung dari katalog mahasiswa
+          {isProviderMode ? (
+            <div className="space-y-2">
+              <Link
+                to="/penyedia?tab=jasa"
+                onClick={() => setQuickCreateOpen(false)}
+                className="flex items-center gap-3 rounded-xl border border-line bg-canvas p-3 hover:border-brand/40 hover:bg-brand-soft/40 transition-colors active:scale-[0.99]"
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand text-white shadow-xs">
+                  <BriefcaseIcon size={18} />
                 </span>
-              </span>
-            </Link>
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold text-ink">Tambah atau Kelola Jasa</span>
+                  <span className="block text-[11px] text-ink-2">
+                    Atur harga, jadwal, foto, dan publikasi etalasemu
+                  </span>
+                </span>
+              </Link>
 
-            <Link
-              to="/permintaan"
-              onClick={() => setQuickCreateOpen(false)}
-              className="flex items-center gap-3 rounded-xl border border-line bg-canvas p-3 hover:border-brand/40 hover:bg-brand-soft/40 transition-colors active:scale-[0.99]"
-            >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand border border-brand/25">
-                <ListIcon size={18} />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-sm font-bold text-ink">Buat Permintaan Jasa</span>
-                <span className="block text-[11px] text-ink-2">
-                  Umumkan kebutuhanmu agar penyedia kirim penawaran
+              <Link
+                to="/penyedia?tab=penawaran"
+                onClick={() => setQuickCreateOpen(false)}
+                className="flex items-center gap-3 rounded-xl border border-line bg-canvas p-3 hover:border-brand/40 hover:bg-brand-soft/40 transition-colors active:scale-[0.99]"
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand border border-brand/25">
+                  <ListIcon size={18} />
                 </span>
-              </span>
-            </Link>
-          </div>
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold text-ink">Cek Permintaan Masuk</span>
+                  <span className="block text-[11px] text-ink-2">
+                    Kirim penawaran langsung ke mahasiswa yang butuh jasamu
+                  </span>
+                </span>
+              </Link>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <Link
+                to="/"
+                onClick={() => {
+                  setQuickCreateOpen(false)
+                  window.setTimeout(() => {
+                    const el = document.getElementById('catalog-search')
+                    el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                    el?.focus()
+                  }, 120)
+                }}
+                className="flex items-center gap-3 rounded-xl border border-line bg-canvas p-3 hover:border-brand/40 hover:bg-brand-soft/40 transition-colors active:scale-[0.99]"
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand text-white shadow-xs">
+                  <BagIcon size={18} />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold text-ink">Buat Pesanan Jasa</span>
+                  <span className="block text-[11px] text-ink-2">
+                    Pilih jasa langsung dari katalog mahasiswa
+                  </span>
+                </span>
+              </Link>
+
+              <Link
+                to="/permintaan"
+                onClick={() => setQuickCreateOpen(false)}
+                className="flex items-center gap-3 rounded-xl border border-line bg-canvas p-3 hover:border-brand/40 hover:bg-brand-soft/40 transition-colors active:scale-[0.99]"
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand border border-brand/25">
+                  <ListIcon size={18} />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold text-ink">Buat Permintaan Jasa</span>
+                  <span className="block text-[11px] text-ink-2">
+                    Umumkan kebutuhanmu agar penyedia kirim penawaran
+                  </span>
+                </span>
+              </Link>
+            </div>
+          )}
         </div>
       )}
 
-      {/* Mobile Bottom Navigation: 3 clean items for Guest, 5 items with Raised Center Affordance FAB for Logged-in User */}
+      {/* Mobile Bottom Navigation: 3 clean items for Guest, 5 adaptive items for Buyer vs Provider Mode */}
       <nav
         aria-label="Navigasi bawah"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         {user ? (
           <div className="grid grid-cols-5 items-end">
-            <NavLink
-              to="/"
-              end
-              className={({ isActive }) =>
-                `flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium ${
-                  isActive ? 'font-bold text-brand' : 'text-ink-2'
-                }`
-              }
-            >
-              <HomeIcon size={18} />
-              <span>Katalog</span>
-            </NavLink>
+            {isProviderMode ? (
+              <NavLink
+                to="/penyedia"
+                className={({ isActive }) =>
+                  `flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium ${
+                    isActive ? 'font-bold text-brand' : 'text-ink-2'
+                  }`
+                }
+              >
+                <BriefcaseIcon size={18} />
+                <span>Etalase</span>
+              </NavLink>
+            ) : (
+              <NavLink
+                to="/"
+                end
+                className={({ isActive }) =>
+                  `flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium ${
+                    isActive ? 'font-bold text-brand' : 'text-ink-2'
+                  }`
+                }
+              >
+                <HomeIcon size={18} />
+                <span>Katalog</span>
+              </NavLink>
+            )}
 
             <NavLink
               to="/pesanan"
@@ -535,7 +610,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               }
             >
               <BagIcon size={18} />
-              <span>Pesanan</span>
+              <span>{isProviderMode ? 'Orderan' : 'Pesanan'}</span>
             </NavLink>
 
             {/* Raised Center Affordance Action Button */}
@@ -544,7 +619,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={() => setQuickCreateOpen((v) => !v)}
                 aria-expanded={quickCreateOpen}
-                aria-label="Buat pesanan atau permintaan jasa"
+                aria-label={isProviderMode ? 'Kelola jasa atau cek permintaan masuk' : 'Buat pesanan atau permintaan jasa'}
                 className="beresin-glossy-btn -mt-6 flex h-13 w-13 items-center justify-center rounded-full text-white ring-4 ring-surface shadow-xl transition-transform duration-200 active:scale-95"
               >
                 <svg
@@ -562,20 +637,37 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <path d="M12 5v14M5 12h14" />
                 </svg>
               </button>
-              <span className="mt-0.5 text-[10px] font-bold text-brand">Buat</span>
+              <span className="mt-0.5 text-[10px] font-bold text-brand">
+                {isProviderMode ? 'Kelola' : 'Buat'}
+              </span>
             </div>
 
-            <NavLink
-              to="/penyedia"
-              className={({ isActive }) =>
-                `flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium ${
-                  isActive ? 'font-bold text-brand' : 'text-ink-2'
-                }`
-              }
-            >
-              <BriefcaseIcon size={18} />
-              <span>Penyedia</span>
-            </NavLink>
+            {isProviderMode ? (
+              <NavLink
+                to="/"
+                end
+                className={({ isActive }) =>
+                  `flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium ${
+                    isActive ? 'font-bold text-brand' : 'text-ink-2'
+                  }`
+                }
+              >
+                <HomeIcon size={18} />
+                <span>Katalog</span>
+              </NavLink>
+            ) : (
+              <NavLink
+                to="/permintaan"
+                className={({ isActive }) =>
+                  `flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium ${
+                    isActive ? 'font-bold text-brand' : 'text-ink-2'
+                  }`
+                }
+              >
+                <ListIcon size={18} />
+                <span>Minta</span>
+              </NavLink>
+            )}
 
             <NavLink
               to="/profil"
