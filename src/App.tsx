@@ -106,18 +106,22 @@ function OAuthCallbackCatcher() {
     const { accessToken, refreshToken } = extractOAuthTokens(location.search, location.hash, location.pathname)
     if (!accessToken) return
 
+    // If callback landed on login.beresinser.my.id, hand off tokens directly via hash to beresinser.my.id
+    // so login works even if cross-subdomain cookies or auth-subdomain CORS are blocked.
+    if (window.location.hostname === AUTH_HOST && AUTH_HOST !== MAIN_HOST) {
+      setTokens(accessToken, refreshToken)
+      const handoff = new URLSearchParams({ access_token: accessToken })
+      if (refreshToken) handoff.set('refresh_token', refreshToken)
+      window.location.replace(`${MAIN_URL}/#${handoff.toString()}`)
+      return
+    }
+
     setTokens(accessToken, refreshToken)
     window.history.replaceState({}, document.title, location.pathname)
 
     void (async () => {
       const signedIn = await refreshUser()
       const target = signedIn?.is_admin || signedIn?.roles?.includes('admin') ? '/admin' : '/'
-
-      if (window.location.hostname === AUTH_HOST) {
-        window.location.replace(`${MAIN_URL}${target}`)
-        return
-      }
-
       navigate(target, { replace: true })
     })()
   }, [location.pathname, location.search, location.hash, navigate, refreshUser])
