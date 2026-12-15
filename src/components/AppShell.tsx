@@ -22,7 +22,7 @@ import {
   UserIcon,
 } from './Icons'
 
-const THEME_STORAGE_KEY = 'beresin_theme_v2'
+const THEME_STORAGE_KEY = 'beresin_theme_v3'
 const RAW_AUTH_URL = (import.meta.env.VITE_AUTH_URL as string | undefined)?.replace(/\/+$/, '') || 'https://login.beresinser.my.id'
 const MAIN_URL = (import.meta.env.VITE_MAIN_URL as string | undefined)?.replace(/\/+$/, '') || 'https://beresinser.my.id'
 const IS_LOCAL_HOST =
