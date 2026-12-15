@@ -51,7 +51,10 @@ export function ProviderPublicPage() {
         setNotFound(true)
       }
     } catch (err) {
-      if (err instanceof ApiError && err.status === 404) {
+      if (
+        err instanceof ApiError &&
+        (err.status === 404 || /tidak ditemukan|not found/i.test(err.message))
+      ) {
         setProvider(null)
         setNotFound(true)
       } else {
