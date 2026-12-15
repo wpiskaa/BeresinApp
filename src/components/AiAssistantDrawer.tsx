@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { apiRequest, ApiError } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
-import { ChatIcon, ChevronLeftIcon, CloseIcon, SendIcon } from './Icons'
+import { ChatIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon, SendIcon } from './Icons'
 
 interface AiCitation {
   id?: string
@@ -55,25 +55,79 @@ export function AiAssistantDrawer({
   const [showEscalateForm, setShowEscalateForm] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [ticketInfo, setTicketInfo] = useState<string | null>(null)
-  const [docked, setDocked] = useState<boolean>(() => {
+  const [dockSide, setDockSide] = useState<'none' | 'left' | 'right'>(() => {
     try {
-      return localStorage.getItem('beresin_ai_docked') === '1'
+      const saved = localStorage.getItem('beresin_ai_dock_side')
+      if (saved === 'left' || saved === 'right') return saved
     } catch {
-      return false
+      // Ignore storage error
+    }
+    return 'none'
+  })
+  const [bubblePos, setBubblePos] = useState<{ x: number; y: number }>(() => {
+    if (typeof window === 'undefined') return { x: 20, y: 420 }
+    try {
+      const raw = localStorage.getItem('beresin_ai_pos')
+      if (raw) {
+        const parsed = JSON.parse(raw) as { x?: number; y?: number }
+        if (typeof parsed.x === 'number' && typeof parsed.y === 'number') {
+          return {
+            x: Math.min(Math.max(12, parsed.x), Math.max(12, window.innerWidth - 76)),
+            y: Math.min(Math.max(76, parsed.y), Math.max(76, window.innerHeight - 132)),
+          }
+        }
+      }
+    } catch {
+      // Ignore storage error
+    }
+    return {
+      x: Math.max(16, window.innerWidth - (window.innerWidth >= 640 ? 156 : 72)),
+      y: Math.max(88, window.innerHeight - (window.innerWidth >= 1024 ? 84 : 136)),
     }
   })
+  const [isDragging, setIsDragging] = useState(false)
+  const [nearEdge, setNearEdge] = useState<'none' | 'left' | 'right'>('none')
   const closeBtnRef = useRef<HTMLButtonElement>(null)
-  const swipeStartXRef = useRef<number | null>(null)
-  const swipedRef = useRef(false)
+  const bubbleRef = useRef<HTMLButtonElement>(null)
+  const dragMetaRef = useRef<{
+    pointerId: number
+    startX: number
+    startY: number
+    originX: number
+    originY: number
+    moved: boolean
+    width: number
+    height: number
+  } | null>(null)
 
-  function setDockedState(next: boolean) {
-    setDocked(next)
+  function updateDockSide(next: 'none' | 'left' | 'right') {
+    setDockSide(next)
     try {
-      localStorage.setItem('beresin_ai_docked', next ? '1' : '0')
+      localStorage.setItem('beresin_ai_dock_side', next)
     } catch {
       // Ignore storage error
     }
   }
+
+  function saveBubblePos(pos: { x: number; y: number }) {
+    try {
+      localStorage.setItem('beresin_ai_pos', JSON.stringify(pos))
+    } catch {
+      // Ignore storage error
+    }
+  }
+
+  // Keep bubble inside viewport on window resize or phone rotation
+  useEffect(() => {
+    const onResize = () => {
+      setBubblePos((prev) => ({
+        x: Math.min(Math.max(12, prev.x), Math.max(12, window.innerWidth - 76)),
+        y: Math.min(Math.max(76, prev.y), Math.max(76, window.innerHeight - 132)),
+      }))
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
 
   useEffect(() => {
     if (!open) return
@@ -86,52 +140,126 @@ export function AiAssistantDrawer({
   }, [open, onClose])
 
   if (!open) {
-    if (docked) {
+    if (dockSide !== 'none') {
+      const clampedY =
+        typeof window !== 'undefined'
+          ? Math.min(Math.max(80, bubblePos.y), Math.max(80, window.innerHeight - 136))
+          : bubblePos.y
+      const isLeft = dockSide === 'left'
       return (
         <button
           type="button"
-          onClick={() => setDockedState(false)}
-          aria-label="Tampilkan kembali Asisten AI Beresin"
-          title="Tampilkan Asisten AI"
-          className="fixed bottom-24 right-0 lg:bottom-8 z-40 inline-flex items-center gap-0.5 rounded-l-full border border-r-0 border-brand/35 bg-surface/95 py-2.5 pl-2 pr-1.5 text-brand shadow-lg backdrop-blur-md hover:bg-brand hover:text-white transition-all active:scale-95"
+          style={{ top: `${clampedY}px` }}
+          onClick={() => {
+            const w = typeof window !== 'undefined' ? window.innerWidth : 390
+            const nextX = isLeft ? 16 : Math.max(16, w - (w >= 640 ? 156 : 72))
+            const nextPos = { x: nextX, y: clampedY }
+            setBubblePos(nextPos)
+            saveBubblePos(nextPos)
+            updateDockSide('none')
+          }}
+          aria-label="Tampilkan kembali bubble Asisten AI"
+          title="Ketuk untuk memunculkan Asisten AI"
+          className={`fixed ${
+            isLeft ? 'left-0 rounded-r-full border-l-0 pl-1.5 pr-2' : 'right-0 rounded-l-full border-r-0 pl-2 pr-1.5'
+          } z-40 inline-flex items-center gap-0.5 border border-brand/35 bg-surface/95 py-2.5 text-brand shadow-lg backdrop-blur-md hover:bg-brand hover:text-white transition-all active:scale-95`}
         >
-          <ChevronLeftIcon size={13} />
-          <ChatIcon size={15} />
+          {isLeft ? (
+            <>
+              <ChatIcon size={15} />
+              <ChevronRightIcon size={13} />
+            </>
+          ) : (
+            <>
+              <ChevronLeftIcon size={13} />
+              <ChatIcon size={15} />
+            </>
+          )}
         </button>
       )
     }
 
     return (
       <button
+        ref={bubbleRef}
         type="button"
+        style={{
+          left: `${bubblePos.x}px`,
+          top: `${bubblePos.y}px`,
+        }}
         onPointerDown={(e) => {
-          swipeStartXRef.current = e.clientX
-          swipedRef.current = false
+          const rect = bubbleRef.current?.getBoundingClientRect()
+          e.currentTarget.setPointerCapture(e.pointerId)
+          dragMetaRef.current = {
+            pointerId: e.pointerId,
+            startX: e.clientX,
+            startY: e.clientY,
+            originX: bubblePos.x,
+            originY: bubblePos.y,
+            moved: false,
+            width: rect?.width || 56,
+            height: rect?.height || 56,
+          }
+          setNearEdge('none')
         }}
         onPointerMove={(e) => {
-          if (swipeStartXRef.current === null) return
-          if (e.clientX - swipeStartXRef.current >= 36) {
-            swipedRef.current = true
-            swipeStartXRef.current = null
-            setDockedState(true)
+          const meta = dragMetaRef.current
+          if (!meta || meta.pointerId !== e.pointerId) return
+          const dx = e.clientX - meta.startX
+          const dy = e.clientY - meta.startY
+          if (!meta.moved && Math.hypot(dx, dy) >= 8) {
+            meta.moved = true
+            setIsDragging(true)
           }
+          if (!meta.moved) return
+
+          const maxX = Math.max(0, window.innerWidth - meta.width)
+          const maxY = Math.max(72, window.innerHeight - meta.height - (window.innerWidth < 1024 ? 68 : 12))
+          const nextX = Math.min(Math.max(0, meta.originX + dx), maxX)
+          const nextY = Math.min(Math.max(72, meta.originY + dy), maxY)
+          setBubblePos({ x: nextX, y: nextY })
+
+          if (nextX <= 16) setNearEdge('left')
+          else if (nextX >= maxX - 16) setNearEdge('right')
+          else setNearEdge('none')
         }}
-        onPointerUp={() => {
-          swipeStartXRef.current = null
-        }}
-        onPointerCancel={() => {
-          swipeStartXRef.current = null
-        }}
-        onClick={() => {
-          if (swipedRef.current) {
-            swipedRef.current = false
+        onPointerUp={(e) => {
+          const meta = dragMetaRef.current
+          if (!meta || meta.pointerId !== e.pointerId) return
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+            e.currentTarget.releasePointerCapture(e.pointerId)
+          }
+          const wasMoved = meta.moved
+          const maxX = Math.max(0, window.innerWidth - meta.width)
+          dragMetaRef.current = null
+          setIsDragging(false)
+          setNearEdge('none')
+
+          if (!wasMoved) {
+            onToggle()
             return
           }
-          onToggle()
+
+          if (bubblePos.x <= 18) {
+            saveBubblePos({ x: 16, y: bubblePos.y })
+            updateDockSide('left')
+          } else if (bubblePos.x >= maxX - 18) {
+            saveBubblePos({ x: Math.max(16, maxX - 16), y: bubblePos.y })
+            updateDockSide('right')
+          } else {
+            saveBubblePos(bubblePos)
+          }
         }}
-        aria-label="Buka Asisten AI Beresin (geser ke kanan untuk sembunyikan)"
-        title="Klik untuk buka · Geser kanan untuk sembunyikan ke tepi"
-        className="beresin-glossy-btn fixed bottom-20 right-3.5 sm:right-4 lg:bottom-6 lg:right-6 z-40 inline-flex h-13 sm:h-14 items-center gap-2.5 rounded-full px-3.5 sm:px-5 text-sm font-bold text-white shadow-xl touch-pan-y"
+        onPointerCancel={() => {
+          dragMetaRef.current = null
+          setIsDragging(false)
+          setNearEdge('none')
+        }}
+        aria-label="Buka Asisten AI Beresin (geser bebas, tempel ke tepi kiri atau kanan untuk sembunyikan)"
+        title="Klik untuk buka · Seret bebas, tempel ke tepi layar untuk sembunyikan"
+        className={`beresin-glossy-btn fixed z-40 inline-flex h-13 sm:h-14 items-center gap-2.5 rounded-full px-3.5 sm:px-5 text-sm font-bold text-white shadow-xl touch-none select-none ${
+          isDragging ? 'cursor-grabbing scale-105' : 'cursor-grab'
+        } ${nearEdge !== 'none' ? 'opacity-75 ring-2 ring-mint' : ''}`}
       >
         <span className="relative flex h-6 w-6 items-center justify-center">
           <ChatIcon size={20} className="text-white" />
@@ -290,7 +418,7 @@ export function AiAssistantDrawer({
             <button
               type="button"
               onClick={() => {
-                setDockedState(true)
+                updateDockSide('right')
                 onClose()
               }}
               aria-label="Sembunyikan bubble Asisten AI ke tepi layar"
