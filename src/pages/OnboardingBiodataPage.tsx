@@ -29,6 +29,14 @@ export function getSavedUsername(userId?: string | null): string {
   }
 }
 
+export function setSavedUsername(userId: string, handle: string): void {
+  try {
+    localStorage.setItem(usernameKey(userId), handle.trim().replace(/^@+/, ''))
+  } catch {
+    // Ignore storage error
+  }
+}
+
 export function needsBiodataOnboarding(user?: AuthUser | null): boolean {
   if (!user) return false
   if (isAdminAccount(user)) return false
@@ -92,7 +100,7 @@ export function OnboardingBiodataPage() {
     }
 
     const cleanHandle = username.trim().replace(/^@+/, '')
-    const formattedBio = bio.trim().startsWith('@') ? bio.trim() : `@${cleanHandle} · ${bio.trim()}`
+    const cleanBio = bio.trim().replace(/^@[a-zA-Z0-9._-]+\s*·\s*/, '')
 
     setBusy(true)
     setError(null)
@@ -102,12 +110,12 @@ export function OnboardingBiodataPage() {
         body: {
           nama: namaAsli.trim(),
           no_whatsapp: noWhatsapp.trim(),
-          bio: formattedBio.slice(0, 500),
+          bio: cleanBio.slice(0, 500),
         },
       })
       try {
         localStorage.setItem(doneKey(user.id), '1')
-        localStorage.setItem(usernameKey(user.id), cleanHandle)
+        setSavedUsername(user.id, cleanHandle)
       } catch {
         // Ignore storage error
       }

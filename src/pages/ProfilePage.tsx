@@ -1,19 +1,23 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useFeedback } from '../components/FeedbackProvider'
 import { AlertIcon, BellIcon, PinIcon, SettingsIcon, ShieldCheckIcon, StarIcon, UserIcon } from '../components/Icons'
 import { PasswordInput } from '../components/PasswordInput'
 import { orderStatusTone, StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
 import { apiRequest, ApiError, formatDateWib, formatRupiah, resolveMediaUrl } from '../lib/api'
-import { useAuth } from '../lib/auth-context'
+import { isAdminAccount, useAuth } from '../lib/auth-context'
 import {
   validateEmail,
   validateImageFile,
   validateMinLength,
   validatePassword,
   validatePasswordMatch,
+  validateRealFullName,
+  validateUsername,
   validateWhatsapp,
 } from '../lib/validation'
+import { getSavedUsername, setSavedUsername } from './OnboardingBiodataPage'
 
 type ProfileTab = 'profil' | 'keamanan' | 'perangkat' | 'notifikasi' | 'favorit' | 'sanksi'
 
@@ -76,13 +80,45 @@ const DEFAULT_NOTIF_PREFS: NotificationPref[] = [
   { kanal: 'in_app', tipe: 'pengumuman', aktif: true },
 ]
 
+const TYPO_GRACE_MS = 3 * 60 * 1000
+const COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000
+
+function profileEditWindowKey(userId: string): string {
+  return `beresin_profile_edit_anchor_${userId}`
+}
+
+function readEditAnchor(userId?: string | null): number | null {
+  if (!userId) return null
+  try {
+    const raw = localStorage.getItem(profileEditWindowKey(userId))
+    if (!raw) return null
+    const ts = Number(raw)
+    return Number.isFinite(ts) && ts > 0 ? ts : null
+  } catch {
+    return null
+  }
+}
+
+function splitLegacyBio(rawBio: string): { extractedHandle: string; cleanBio: string } {
+  const match = rawBio.match(/^@([a-zA-Z0-9._-]+)\s*·\s*([\s\S]*)$/)
+  if (match) {
+    return { extractedHandle: match[1], cleanBio: match[2].trim() }
+  }
+  return { extractedHandle: '', cleanBio: rawBio }
+}
+
 export function ProfilePage() {
   const { user, refreshUser, logout, logoutAll } = useAuth()
+  const { confirm, toast } = useFeedback()
   const [tab, setTab] = useState<ProfileTab>('profil')
 
   const [nama, setNama] = useState('')
+  const [username, setUsername] = useState('')
   const [bio, setBio] = useState('')
   const [noWhatsapp, setNoWhatsapp] = useState('')
+  const [isEditingProfile, setIsEditingProfile] = useState(false)
+  const [editAnchorMs, setEditAnchorMs] = useState<number | null>(() => readEditAnchor(user?.id))
+  const [nowMs, setNowMs] = useState<number>(() => Date.now())
   const [avatarFile, setAvatarFile] = useState<File | null>(null)
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null)
   const [avatarBroken, setAvatarBroken] = useState(false)
@@ -124,6 +160,44 @@ export function ProfilePage() {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
 
+  useEffect(() => {
+    setEditAnchorMs(readEditAnchor(user?.id))
+  }, [user?.id])
+
+  // Live tick while inside the 3-minute typo correction window
+  useEffect(() => {
+    if (!editAnchorMs) return
+    const elapsed = Date.now() - editAnchorMs
+    if (elapsed >= TYPO_GRACE_MS) return
+    const timer = window.setInterval(() => {
+      const cur = Date.now()
+      setNowMs(cur)
+      if (cur - editAnchorMs >= TYPO_GRACE_MS) {
+        setIsEditingProfile(false)
+        window.clearInterval(timer)
+      }
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [editAnchorMs])
+
+  const isAdmin = isAdminAccount(user)
+  const elapsedSinceSave = editAnchorMs ? Math.max(0, nowMs - editAnchorMs) : null
+  const inTypoGraceWindow = Boolean(
+    !isAdmin && editAnchorMs && elapsedSinceSave !== null && elapsedSinceSave < TYPO_GRACE_MS,
+  )
+  const inSevenDayCooldown = Boolean(
+    !isAdmin &&
+      editAnchorMs &&
+      elapsedSinceSave !== null &&
+      elapsedSinceSave >= TYPO_GRACE_MS &&
+      elapsedSinceSave < COOLDOWN_MS,
+  )
+  const canEditProfile = isAdmin || !inSevenDayCooldown
+  const typoSecondsLeft = inTypoGraceWindow && elapsedSinceSave !== null
+    ? Math.max(0, Math.ceil((TYPO_GRACE_MS - elapsedSinceSave) / 1000))
+    : 0
+  const unlockDateIso = editAnchorMs ? new Date(editAnchorMs + COOLDOWN_MS).toISOString() : null
+
   const loadAccountData = useCallback(async () => {
     if (!user) {
       setLoading(false)
@@ -144,13 +218,25 @@ export function ProfilePage() {
 
       if (pRes.status === 'fulfilled' && pRes.value.data) {
         const p = pRes.value.data
+        const { extractedHandle, cleanBio } = splitLegacyBio(String(p.bio || ''))
         setNama(String(p.nama || user.nama || ''))
-        setBio(String(p.bio || ''))
+        setBio(cleanBio)
         setNoWhatsapp(String(p.no_whatsapp || user.no_whatsapp || ''))
+        setUsername(
+          getSavedUsername(user.id) ||
+            extractedHandle ||
+            (user.email ? user.email.split('@')[0].replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 20) : ''),
+        )
       } else {
+        const { extractedHandle, cleanBio } = splitLegacyBio(user.bio || '')
         setNama(user.nama || '')
-        setBio(user.bio || '')
+        setBio(cleanBio)
         setNoWhatsapp(user.no_whatsapp || '')
+        setUsername(
+          getSavedUsername(user.id) ||
+            extractedHandle ||
+            (user.email ? user.email.split('@')[0].replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 20) : ''),
+        )
       }
 
       if (dRes.status === 'fulfilled' && Array.isArray(dRes.value.data)) setDevices(dRes.value.data)
@@ -177,26 +263,68 @@ export function ProfilePage() {
 
   async function saveProfile(e: React.FormEvent) {
     e.preventDefault()
-    const errMsg = validateMinLength(nama, 2, 'Nama lengkap') || validateWhatsapp(noWhatsapp, false)
-    if (errMsg) {
-      setNotice(errMsg)
+    if (!user || !isEditingProfile) return
+    if (!canEditProfile) {
+      setNotice('Profil sedang dalam masa tunggu 7 hari sebelum dapat diubah kembali.')
       return
     }
+    const errMsg =
+      validateRealFullName(nama) ||
+      validateUsername(username) ||
+      validateWhatsapp(noWhatsapp, true) ||
+      validateMinLength(bio, 10, 'Bio singkat')
+    if (errMsg) {
+      setNotice(errMsg)
+      toast(errMsg, 'error')
+      return
+    }
+
+    if (!isAdmin && !inTypoGraceWindow) {
+      const ok = await confirm({
+        title: 'Simpan perubahan profil?',
+        description:
+          'Setelah disimpan, kamu punya waktu 3 menit jika ada typo untuk langsung memperbaiki. Setelah lewat 3 menit, data profil dikunci dan baru bisa diubah lagi 7 hari kemudian.',
+        confirmLabel: 'Ya, Simpan Profil',
+        cancelLabel: 'Periksa Lagi',
+      })
+      if (!ok) return
+    }
+
     setBusy(true)
     setNotice(null)
     try {
+      const cleanBio = bio.trim().replace(/^@[a-zA-Z0-9._-]+\s*·\s*/, '')
       const res = await apiRequest('/profile', {
         method: 'PATCH',
         body: {
           nama: nama.trim(),
-          bio: bio.trim() || null,
+          bio: cleanBio || null,
           no_whatsapp: noWhatsapp.replace(/[\s-]/g, '').trim() || null,
         },
       })
-      setNotice(res.message || 'Profil berhasil diperbarui.')
+      setSavedUsername(user.id, username)
+
+      // Start 3-minute typo grace window + 7-day cooldown anchor if not already inside an active 3-min window
+      if (!isAdmin && !inTypoGraceWindow) {
+        const now = Date.now()
+        try {
+          localStorage.setItem(profileEditWindowKey(user.id), String(now))
+        } catch {
+          // Ignore storage error
+        }
+        setEditAnchorMs(now)
+        setNowMs(now)
+      }
+
+      setIsEditingProfile(false)
+      const msg = res.message || 'Profil berhasil diperbarui.'
+      setNotice(msg)
+      toast(msg, 'success')
       await refreshUser()
     } catch (err) {
-      setNotice(err instanceof ApiError ? err.message : 'Gagal memperbarui profil.')
+      const msg = err instanceof ApiError ? err.message : 'Gagal memperbarui profil.'
+      setNotice(msg)
+      toast(msg, 'error')
     } finally {
       setBusy(false)
     }
@@ -634,9 +762,58 @@ export function ProfilePage() {
                 </div>
               </form>
 
-              {/* 2. Informasi Profil di Bawahnya */}
+              {/* 2. Informasi Profil di Bawahnya (Terkunci default -> klik Edit Profil, grace 3 menit, cooldown 7 hari) */}
               <form onSubmit={saveProfile} className="rounded-2xl border border-line bg-surface p-5 sm:p-6 space-y-4">
-                <h2 className="text-base font-bold text-ink">Informasi profil</h2>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3.5">
+                  <div>
+                    <h2 className="text-base font-bold text-ink">Informasi profil</h2>
+                    <p className="text-xs text-ink-2">
+                      Klik Edit Profil untuk mengubah data. Perubahan dibatasi 1 kali setiap 7 hari.
+                    </p>
+                  </div>
+                  {!isEditingProfile ? (
+                    <button
+                      type="button"
+                      disabled={!canEditProfile}
+                      onClick={() => {
+                        setNotice(null)
+                        setIsEditingProfile(true)
+                      }}
+                      className="min-h-9 rounded-xl border border-brand/40 bg-brand-soft px-4 text-xs font-bold text-brand hover:bg-brand hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {canEditProfile ? 'Edit Profil' : 'Terkunci 7 Hari'}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsEditingProfile(false)
+                        void loadAccountData()
+                      }}
+                      className="min-h-9 rounded-xl border border-line-strong bg-canvas px-3.5 text-xs font-semibold text-ink-2 hover:text-ink"
+                    >
+                      Batal
+                    </button>
+                  )}
+                </div>
+
+                {inTypoGraceWindow && (
+                  <div className="rounded-xl border border-brand/25 bg-brand-soft/60 px-3.5 py-2.5 text-xs font-medium text-brand">
+                    Masa koreksi typo aktif: tersisa{' '}
+                    <strong className="font-mono">
+                      {Math.floor(typoSecondsLeft / 60)}m {String(typoSecondsLeft % 60).padStart(2, '0')}d
+                    </strong>
+                    . Setelah lewat 3 menit, profil baru dapat diubah lagi dalam 7 hari.
+                  </div>
+                )}
+
+                {inSevenDayCooldown && unlockDateIso && (
+                  <div className="rounded-xl border border-wait-text/25 bg-wait-bg px-3.5 py-2.5 text-xs font-medium text-wait-text">
+                    Data profil baru saja diperbarui dan saat ini dikunci untuk keamanan. Dapat diubah kembali pada{' '}
+                    <strong>{formatDateWib(unlockDateIso)}</strong>.
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
                     <label htmlFor="prof-nama" className="mb-1 block text-xs font-semibold text-ink">
@@ -646,48 +823,91 @@ export function ProfilePage() {
                       id="prof-nama"
                       type="text"
                       required
-                      minLength={2}
+                      disabled={!isEditingProfile}
                       value={nama}
                       onChange={(e) => setNama(e.target.value)}
-                      className="min-h-11 w-full rounded-xl border border-line-strong bg-canvas px-3.5 text-sm focus:border-brand focus:outline-none"
+                      className="min-h-11 w-full rounded-xl border border-line-strong bg-canvas px-3.5 text-sm text-ink focus:border-brand focus:outline-none disabled:opacity-75 disabled:bg-subtle/60"
                     />
                   </div>
                   <div>
-                    <label htmlFor="prof-wa" className="mb-1 block text-xs font-semibold text-ink">
-                      Nomor WhatsApp
+                    <label htmlFor="prof-username" className="mb-1 block text-xs font-semibold text-ink">
+                      Username tampilan
                     </label>
-                    <input
-                      id="prof-wa"
-                      type="tel"
-                      value={noWhatsapp}
-                      onChange={(e) => setNoWhatsapp(e.target.value)}
-                      placeholder="08xxxxxxxxxx"
-                      className="min-h-11 w-full rounded-xl border border-line-strong bg-canvas px-3.5 text-sm focus:border-brand focus:outline-none"
-                    />
+                    <div className="relative flex items-center">
+                      <span className="pointer-events-none absolute left-3.5 text-sm font-semibold text-ink-muted">
+                        @
+                      </span>
+                      <input
+                        id="prof-username"
+                        type="text"
+                        required
+                        disabled={!isEditingProfile}
+                        value={username}
+                        onChange={(e) => setUsername(e.target.value.replace(/\s+/g, ''))}
+                        placeholder="username.kamu"
+                        className="min-h-11 w-full rounded-xl border border-line-strong bg-canvas pl-8 pr-3.5 text-sm text-ink focus:border-brand focus:outline-none disabled:opacity-75 disabled:bg-subtle/60"
+                      />
+                    </div>
                   </div>
                 </div>
+
+                <div>
+                  <label htmlFor="prof-wa" className="mb-1 block text-xs font-semibold text-ink">
+                    Nomor WhatsApp aktif
+                  </label>
+                  <input
+                    id="prof-wa"
+                    type="tel"
+                    required
+                    disabled={!isEditingProfile}
+                    value={noWhatsapp}
+                    onChange={(e) => setNoWhatsapp(e.target.value)}
+                    placeholder="08xxxxxxxxxx"
+                    className="min-h-11 w-full rounded-xl border border-line-strong bg-canvas px-3.5 text-sm text-ink focus:border-brand focus:outline-none disabled:opacity-75 disabled:bg-subtle/60"
+                  />
+                </div>
+
                 <div>
                   <label htmlFor="prof-bio" className="mb-0.5 block text-xs font-semibold text-ink">
                     Bio singkat
                   </label>
-                  <p className="mb-1.5 text-[11px] text-ink-2">Ditampilkan di halaman profil publik dan etalase penyedia.</p>
+                  <p className="mb-1.5 text-[11px] text-ink-2">
+                    Ditampilkan di halaman profil publik dan etalase penyedia. Minimal 10 karakter.
+                  </p>
                   <textarea
                     id="prof-bio"
                     rows={3}
+                    required
                     maxLength={500}
+                    disabled={!isEditingProfile}
                     value={bio}
                     onChange={(e) => setBio(e.target.value)}
                     placeholder="Contoh: Mahasiswa Desain Komunikasi Visual semester 6, biasa melayani desain poster dan presentasi"
-                    className="w-full rounded-xl border border-line-strong bg-canvas p-3 text-sm focus:border-brand focus:outline-none"
+                    className="w-full rounded-xl border border-line-strong bg-canvas p-3 text-sm text-ink focus:border-brand focus:outline-none disabled:opacity-75 disabled:bg-subtle/60"
                   />
                 </div>
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="beresin-glossy-btn min-h-11 rounded-xl px-6 text-sm font-semibold text-white disabled:opacity-50"
-                >
-                  {busy ? 'Menyimpan...' : 'Simpan profil'}
-                </button>
+
+                {isEditingProfile && (
+                  <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                    <button
+                      type="submit"
+                      disabled={busy}
+                      className="beresin-glossy-btn min-h-11 rounded-xl px-6 text-sm font-semibold text-white disabled:opacity-50"
+                    >
+                      {busy ? 'Menyimpan...' : 'Simpan perubahan'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsEditingProfile(false)
+                        void loadAccountData()
+                      }}
+                      className="min-h-11 rounded-xl border border-line-strong bg-surface px-4 text-sm font-semibold text-ink-2 hover:text-ink"
+                    >
+                      Batal
+                    </button>
+                  </div>
+                )}
               </form>
             </div>
           )}
