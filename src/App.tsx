@@ -106,7 +106,7 @@ function OAuthCallbackCatcher() {
       const signedIn = await refreshUser()
       const target = signedIn?.is_admin || signedIn?.roles?.includes('admin') ? '/admin' : '/'
 
-      if (window.location.host === AUTH_HOST) {
+      if (window.location.hostname === AUTH_HOST) {
         window.location.replace(`${MAIN_URL}${target}`)
         return
       }
@@ -133,6 +133,17 @@ export default function App() {
         <BrowserRouter>
           <DomainRouteGuard />
           <OAuthCallbackCatcher />
+          {window.location.hostname === AUTH_HOST ? (
+            <Suspense fallback={<PageFallback />}>
+              <Routes>
+                <Route path="/auth" element={<AuthPage />} />
+                <Route path="/auth/callback" element={<AuthPage />} />
+                <Route path="/auth/google/callback" element={<AuthPage />} />
+                <Route path="/reset-password" element={<AuthPage />} />
+                <Route path="*" element={<Navigate to="/auth" replace />} />
+              </Routes>
+            </Suspense>
+          ) : (
           <AppShell>
             <Suspense fallback={<PageFallback />}>
               <Routes>
@@ -157,6 +168,7 @@ export default function App() {
               </Routes>
             </Suspense>
           </AppShell>
+          )}
         </BrowserRouter>
       </FeedbackProvider>
     </AuthProvider>
