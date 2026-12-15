@@ -259,7 +259,7 @@ export function AddressFormModal({
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-ink-muted">
                 <PinIcon size={13} className="text-brand" />
-                Pin Lokasi di Peta (Auto-isi)
+                Pin Lokasi di Peta · Isi Wilayah Otomatis
               </span>
               <button
                 type="button"
@@ -375,8 +375,11 @@ export function AddressFormModal({
             </div>
 
             <div>
-              <label htmlFor="addr-detail" className="mb-1 block text-xs font-semibold text-ink">
-                Detail Lainnya (Opsional)
+              <label htmlFor="addr-detail" className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-ink">
+                <span>Detail Lainnya</span>
+                <span className="rounded bg-subtle px-1.5 py-0.5 text-[10px] font-medium text-ink-muted">
+                  Opsional
+                </span>
               </label>
               <input
                 id="addr-detail"

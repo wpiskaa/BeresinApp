@@ -179,7 +179,7 @@ export function CheckoutPage() {
             </div>
             <div>
               <label htmlFor="ord-time" className="mb-1.5 block text-sm font-semibold text-ink">
-                Jam mulai (WIB)
+                Jam mulai · WIB
               </label>
               <input
                 id="ord-time"
@@ -194,7 +194,7 @@ export function CheckoutPage() {
 
           <GoogleMapsLocationInput
             id="ord-address"
-            label="Lokasi pertemuan (default lokasi kamu saat ini)"
+            label="Lokasi pertemuan"
             value={alamat}
             onChange={setAlamat}
             supportRecipientMode
@@ -249,9 +249,10 @@ export function CheckoutPage() {
           </div>
 
           <div>
-            <label htmlFor="ord-photos" className="mb-1.5 block text-sm font-semibold text-ink">
-              Foto referensi kebutuhan (opsional, maks. 5 foto, 5 MB/foto)
+            <label htmlFor="ord-photos" className="mb-0.5 block text-sm font-semibold text-ink">
+              Foto referensi kebutuhan
             </label>
+            <p className="mb-1.5 text-xs text-ink-2">Opsional · Maksimal 5 foto, ukuran hingga 5 MB per foto.</p>
             <input
               id="ord-photos"
               type="file"

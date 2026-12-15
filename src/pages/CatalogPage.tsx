@@ -96,7 +96,7 @@ export function CatalogPage() {
     } catch {
       // Ignore storage restriction
     }
-    return 'Lokasi saya (otomatis)'
+    return 'Lokasi saya otomatis'
   })
   const [gpsLoading, setGpsLoading] = useState(false)
   const [gpsError, setGpsError] = useState<string | null>(null)
@@ -411,7 +411,12 @@ export function CatalogPage() {
                             : 'text-ink-2 hover:text-ink'
                         }`}
                       >
-                        Alamat Saya ({savedAddresses.length})
+                        <span className="inline-flex items-center gap-1.5">
+                          <span>Alamat Saya</span>
+                          <span className="rounded-full bg-brand-soft px-1.5 py-0.5 text-[10px] font-bold text-brand">
+                            {savedAddresses.length}
+                          </span>
+                        </span>
                       </button>
                     </div>
                   )}
@@ -476,7 +481,7 @@ export function CatalogPage() {
                         <span className="flex items-center gap-2.5">
                           <PinIcon size={16} className="text-brand shrink-0" />
                           <span>
-                            <span className="block text-xs font-bold text-brand">Gunakan Lokasi Saat Ini (GPS)</span>
+                            <span className="block text-xs font-bold text-brand">Gunakan Lokasi Saat Ini</span>
                             <span className="block text-[11px] text-ink-2">Deteksi posisi otomatis dari perangkat</span>
                           </span>
                         </span>
@@ -527,7 +532,7 @@ export function CatalogPage() {
                                 </div>
                                 <p className="text-xs text-ink">
                                   {addr.jalan}
-                                  {addr.detail_lainnya ? ` (${addr.detail_lainnya})` : ''}
+                                  {addr.detail_lainnya ? ` · ${addr.detail_lainnya}` : ''}
                                 </p>
                                 <p className="text-[11px] text-ink-2">{formatRegionLine(addr)}</p>
                               </button>
@@ -743,7 +748,7 @@ export function CatalogPage() {
           <div className="grid grid-cols-1 gap-3 rounded-xl border border-line bg-surface p-4 sm:grid-cols-4 sm:items-end">
             <div>
               <label htmlFor="filter-price-max" className="mb-1 block text-xs font-semibold text-ink-2">
-                Harga maksimal (Rp)
+                Harga maksimal · Rp
               </label>
               <input
                 id="filter-price-max"

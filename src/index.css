@@ -211,6 +211,15 @@
   animation: beresin-shimmer 1.4s ease-in-out infinite;
 }
 
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* Soft glossy translucent surfaces */
 .beresin-glass {
   background: rgba(255, 255, 255, 0.86);

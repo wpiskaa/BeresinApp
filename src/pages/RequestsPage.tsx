@@ -250,7 +250,7 @@ export function RequestsPage() {
             <div className="sm:col-span-2">
               <GoogleMapsLocationInput
                 id="req-lokasi-maps"
-                label="Lokasi pertemuan (default lokasi kamu saat ini)"
+                label="Lokasi pertemuan"
                 value={lokasiMaps}
                 onChange={setLokasiMaps}
                 supportRecipientMode
@@ -306,9 +306,10 @@ export function RequestsPage() {
             </div>
 
             <div className="sm:col-span-2">
-              <label htmlFor="req-photos" className="mb-1.5 block text-sm font-semibold text-ink">
-                Foto pendukung (opsional, maks. 5 foto, 5 MB/foto)
+              <label htmlFor="req-photos" className="mb-0.5 block text-sm font-semibold text-ink">
+                Foto pendukung
               </label>
+              <p className="mb-1.5 text-xs text-ink-2">Opsional · Maksimal 5 foto, ukuran hingga 5 MB per foto.</p>
               <input
                 id="req-photos"
                 type="file"

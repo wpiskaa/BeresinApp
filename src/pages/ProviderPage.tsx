@@ -673,27 +673,36 @@ export function ProviderPage() {
         <ErrorState message={error} onRetry={() => void loadProvider()} />
       ) : (
         <div className="space-y-6">
-          <div className="flex flex-wrap gap-2 border-b border-line pb-3" role="tablist">
+          <div className="flex gap-2 overflow-x-auto no-scrollbar border-b border-line pb-3" role="tablist">
             {(
               [
-                ['jasa', `Etalase Jasa (${services.length})`],
-                ['portofolio', `Portofolio (${portfolio.length}/12)`],
-                ['penawaran', `Permintaan Masuk (${incomingRequests.length})`],
-                ['verifikasi', 'Verifikasi KTM'],
-                ['saldo', 'Saldo & Rekening'],
-              ] as const
-            ).map(([k, lbl]) => (
+                ['jasa', 'Etalase Jasa', String(services.length)],
+                ['portofolio', 'Portofolio', `${portfolio.length}/12`],
+                ['penawaran', 'Permintaan Masuk', String(incomingRequests.length)],
+                ['verifikasi', 'Verifikasi KTM', null],
+                ['saldo', 'Saldo & Rekening', null],
+              ] as Array<[ProviderTab, string, string | null]>
+            ).map(([k, lbl, badge]) => (
               <button
                 key={k}
                 type="button"
                 role="tab"
                 aria-selected={tab === k}
                 onClick={() => setTab(k)}
-                className={`min-h-11 rounded-lg px-4 text-sm font-semibold ${
-                  tab === k ? 'bg-brand text-white' : 'border border-line bg-surface text-ink-2 hover:text-ink'
+                className={`inline-flex shrink-0 whitespace-nowrap min-h-10 items-center gap-1.5 rounded-xl px-3.5 text-xs sm:text-sm font-semibold transition-colors ${
+                  tab === k ? 'bg-brand text-white shadow-xs' : 'border border-line bg-surface text-ink-2 hover:text-ink'
                 }`}
               >
-                {lbl}
+                <span>{lbl}</span>
+                {badge !== null && (
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                      tab === k ? 'bg-white/20 text-white' : 'bg-subtle text-ink-2'
+                    }`}
+                  >
+                    {badge}
+                  </span>
+                )}
               </button>
             ))}
           </div>

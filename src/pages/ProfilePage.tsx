@@ -468,28 +468,37 @@ export function ProfilePage() {
         <ErrorState message={error} onRetry={() => void loadAccountData()} />
       ) : (
         <div className="space-y-6">
-          <div className="flex flex-wrap gap-2 border-b border-line pb-3" role="tablist">
+          <div className="flex gap-2 overflow-x-auto no-scrollbar border-b border-line pb-3" role="tablist">
             {(
               [
-                ['profil', 'Profil & Foto'],
-                ['keamanan', 'Sandi & Email'],
-                ['perangkat', `Perangkat (${devices.length})`],
-                ['notifikasi', `Notifikasi${unreadCount > 0 ? ` (${unreadCount})` : ''}`],
-                ['favorit', `Favorit (${favorites.length})`],
-                ['sanksi', `Sanksi & Banding (${sanctions.length})`],
-              ] as const
-            ).map(([k, lbl]) => (
+                ['profil', 'Profil & Foto', null],
+                ['keamanan', 'Sandi & Email', null],
+                ['perangkat', 'Perangkat', devices.length],
+                ['notifikasi', 'Notifikasi', unreadCount > 0 ? unreadCount : null],
+                ['favorit', 'Favorit', favorites.length],
+                ['sanksi', 'Sanksi & Banding', sanctions.length > 0 ? sanctions.length : null],
+              ] as Array<[ProfileTab, string, number | null]>
+            ).map(([k, lbl, badge]) => (
               <button
                 key={k}
                 type="button"
                 role="tab"
                 aria-selected={tab === k}
                 onClick={() => setTab(k)}
-                className={`min-h-11 rounded-lg px-4 text-sm font-semibold ${
-                  tab === k ? 'bg-brand text-white' : 'border border-line bg-surface text-ink-2 hover:text-ink'
+                className={`inline-flex shrink-0 whitespace-nowrap min-h-10 items-center gap-1.5 rounded-xl px-3.5 text-xs sm:text-sm font-semibold transition-colors ${
+                  tab === k ? 'bg-brand text-white shadow-xs' : 'border border-line bg-surface text-ink-2 hover:text-ink'
                 }`}
               >
-                {lbl}
+                <span>{lbl}</span>
+                {badge !== null && (
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                      tab === k ? 'bg-white/20 text-white' : 'bg-subtle text-ink-2'
+                    }`}
+                  >
+                    {badge}
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -532,9 +541,10 @@ export function ProfilePage() {
                   />
                 </div>
                 <div>
-                  <label htmlFor="prof-bio" className="mb-1 block text-xs font-semibold text-ink">
-                    Bio singkat (tampil di profil penyedia)
+                  <label htmlFor="prof-bio" className="mb-0.5 block text-xs font-semibold text-ink">
+                    Bio singkat
                   </label>
+                  <p className="mb-1.5 text-[11px] text-ink-2">Ditampilkan di halaman profil publik dan etalase penyedia.</p>
                   <textarea
                     id="prof-bio"
                     rows={3}
@@ -581,9 +591,10 @@ export function ProfilePage() {
                   </div>
                 </div>
                 <div>
-                  <label htmlFor="prof-avatar" className="mb-1 block text-xs font-semibold text-ink">
-                    Pilih foto profil (JPG, PNG, WebP, maks. 2 MB)
+                  <label htmlFor="prof-avatar" className="mb-0.5 block text-xs font-semibold text-ink">
+                    Pilih foto profil
                   </label>
+                  <p className="mb-1.5 text-[11px] text-ink-2">Format JPG, PNG, atau WebP · Maksimal 2 MB</p>
                   <input
                     id="prof-avatar"
                     type="file"

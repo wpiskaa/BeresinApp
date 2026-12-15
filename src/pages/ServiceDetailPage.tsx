@@ -242,7 +242,12 @@ export function ServiceDetailPage() {
 
             {/* Verified Gateway Reviews */}
             <section className="space-y-3">
-              <h2 className="text-sm font-bold text-ink">Ulasan pembeli terbayar ({reviews.length})</h2>
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-bold text-ink">Ulasan pembeli terbayar</h2>
+                <span className="rounded-full bg-subtle px-2 py-0.5 text-[11px] font-bold text-ink-2">
+                  {reviews.length}
+                </span>
+              </div>
               {reviews.length === 0 ? (
                 <p className="text-sm text-ink-2">
                   Belum ada ulasan. Ulasan hanya dapat dikirim untuk pesanan yang selesai dan dibayar melalui payment gateway.

@@ -3,7 +3,27 @@
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 const WHATSAPP_RE = /^(\+?62|0)8[1-9][0-9]{6,11}$/
 const BANK_NUMBER_RE = /^[0-9]{6,30}$/
+const REAL_NAME_RE = /^[A-Za-zÀ-ÿ\s'.-]{3,100}$/
+const USERNAME_RE = /^[a-zA-Z0-9._-]{3,24}$/
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
+
+export function validateRealFullName(name: string): string | null {
+  const v = name.trim()
+  if (v.length < 3) return 'Nama lengkap asli minimal 3 karakter.'
+  if (!REAL_NAME_RE.test(v)) {
+    return 'Gunakan nama lengkap asli sesuai KTM/KTP tanpa angka atau simbol acak.'
+  }
+  return null
+}
+
+export function validateUsername(username: string): string | null {
+  const v = username.trim()
+  if (!v) return 'Username tampilan wajib diisi.'
+  if (!USERNAME_RE.test(v)) {
+    return 'Username terdiri dari 3 sampai 24 karakter huruf, angka, titik, atau garis bawah tanpa spasi.'
+  }
+  return null
+}
 
 export function validateEmail(email: string): string | null {
   const v = email.trim()

@@ -544,28 +544,37 @@ export function AdminPage() {
           )}
 
           {/* Tabs */}
-          <div className="flex flex-wrap gap-2 border-b border-line pb-3" role="tablist">
+          <div className="flex gap-2 overflow-x-auto no-scrollbar border-b border-line pb-3" role="tablist">
             {(
               [
-                ['verifikasi', `Verifikasi (${verifications.length + bankQueue.length})`],
-                ['gateway', `Gateway & Pencairan (${payouts.length})`],
-                ['sengketa', `Sengketa (${disputes.length})`],
-                ['moderasi', `Moderasi & Sanksi (${violations.length + appeals.length})`],
-                ['master', 'Master Data & S&K'],
-                ['ai', `Konsol AI CS (${aiEscalations.length})`],
-              ] as const
-            ).map(([k, lbl]) => (
+                ['verifikasi', 'Verifikasi', verifications.length + bankQueue.length],
+                ['gateway', 'Gateway & Pencairan', payouts.length],
+                ['sengketa', 'Sengketa', disputes.length],
+                ['moderasi', 'Moderasi & Sanksi', violations.length + appeals.length],
+                ['master', 'Master Data & S&K', null],
+                ['ai', 'Konsol AI CS', aiEscalations.length],
+              ] as Array<[AdminTab, string, number | null]>
+            ).map(([k, lbl, count]) => (
               <button
                 key={k}
                 type="button"
                 role="tab"
                 aria-selected={tab === k}
                 onClick={() => setTab(k)}
-                className={`min-h-11 rounded-lg px-4 text-xs sm:text-sm font-semibold ${
-                  tab === k ? 'bg-brand text-white' : 'border border-line bg-surface text-ink-2 hover:text-ink'
+                className={`inline-flex shrink-0 whitespace-nowrap min-h-10 items-center gap-1.5 rounded-xl px-3.5 text-xs sm:text-sm font-semibold transition-colors ${
+                  tab === k ? 'bg-brand text-white shadow-xs' : 'border border-line bg-surface text-ink-2 hover:text-ink'
                 }`}
               >
-                {lbl}
+                <span>{lbl}</span>
+                {count !== null && (
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                      tab === k ? 'bg-white/20 text-white' : 'bg-subtle text-ink-2'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                )}
               </button>
             ))}
           </div>

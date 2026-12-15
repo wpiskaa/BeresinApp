@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { BrandLogo } from '../components/BrandLogo'
-import { GoogleIcon } from '../components/Icons'
+import { CloseIcon, GoogleIcon, ShieldCheckIcon } from '../components/Icons'
 import { apiRequest, ApiError, extractTokensFromPayload, getApiUrl, setTokens } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
 import {
   validateEmail,
-  validateMinLength,
   validatePassword,
   validatePasswordMatch,
+  validateRealFullName,
   validateWhatsapp,
 } from '../lib/validation'
 
@@ -26,6 +26,8 @@ export function AuthPage() {
   const [tab, setTab] = useState<AuthTab>(isResetLink ? 'reset_token' : 'login')
   const [termsVersionId, setTermsVersionId] = useState<string>('')
   const [termsVersionNumber, setTermsVersionNumber] = useState<string>('')
+  const [termsMarkdown, setTermsMarkdown] = useState<string>('')
+  const [termsModalOpen, setTermsModalOpen] = useState(false)
 
   const [email, setEmail] = useState(urlEmail)
   const [resetToken, setResetToken] = useState(isResetLink ? urlToken : '')
@@ -63,9 +65,10 @@ export function AuthPage() {
   useEffect(() => {
     void (async () => {
       try {
-        const res = await apiRequest<{ id?: string; nomor_versi?: string }>('/terms/current')
+        const res = await apiRequest<{ id?: string; nomor_versi?: string; isi_markdown?: string }>('/terms/current')
         if (res.data?.id) setTermsVersionId(res.data.id)
         if (res.data?.nomor_versi) setTermsVersionNumber(res.data.nomor_versi)
+        if (res.data?.isi_markdown) setTermsMarkdown(res.data.isi_markdown)
       } catch {
         // Terms may not be seeded yet on backend
       }
@@ -102,7 +105,7 @@ export function AuthPage() {
   async function handleRegister(e: React.FormEvent) {
     e.preventDefault()
     const errMsg =
-      validateMinLength(nama, 2, 'Nama lengkap') ||
+      validateRealFullName(nama) ||
       validateEmail(email) ||
       validateWhatsapp(noWhatsapp, true) ||
       validatePassword(password) ||
@@ -112,7 +115,8 @@ export function AuthPage() {
       return
     }
     if (!setuju) {
-      setError('Kamu wajib mencentang persetujuan Syarat dan Ketentuan.')
+      setError('Silakan baca dan setujui Syarat dan Ketentuan terlebih dahulu.')
+      setTermsModalOpen(true)
       return
     }
     setBusy(true)
@@ -416,23 +420,25 @@ export function AuthPage() {
       {tab === 'register' && (
         <form onSubmit={handleRegister} className="rounded-lg border border-line bg-surface p-6 space-y-4">
           <div>
-            <label htmlFor="reg-nama" className="mb-1.5 block text-sm font-semibold text-ink">
-              Nama lengkap (sesuai KTM)
+            <label htmlFor="reg-nama" className="mb-1 block text-sm font-semibold text-ink">
+              Nama lengkap asli
             </label>
+            <p className="mb-1.5 text-[11px] text-ink-2">Sesuai KTM atau KTP untuk verifikasi keamanan akun.</p>
             <input
               id="reg-nama"
               type="text"
               required
               value={nama}
               onChange={(e) => setNama(e.target.value)}
-              placeholder="Nama lengkap"
-              className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink"
+              placeholder="Contoh: Budi Santoso"
+              className="min-h-11 w-full rounded-xl border border-line-strong bg-canvas px-3.5 text-sm text-ink focus:border-brand focus:outline-none"
             />
           </div>
           <div>
-            <label htmlFor="reg-email" className="mb-1.5 block text-sm font-semibold text-ink">
-              Email aktif (bebas, Gmail atau email kampus)
+            <label htmlFor="reg-email" className="mb-1 block text-sm font-semibold text-ink">
+              Email aktif
             </label>
+            <p className="mb-1.5 text-[11px] text-ink-2">Gunakan Gmail atau email kampus yang aktif untuk kode OTP.</p>
             <input
               id="reg-email"
               type="email"
@@ -440,7 +446,7 @@ export function AuthPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="nama@email.com"
-              className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink"
+              className="min-h-11 w-full rounded-xl border border-line-strong bg-canvas px-3.5 text-sm text-ink focus:border-brand focus:outline-none"
             />
           </div>
           <div>
@@ -454,7 +460,7 @@ export function AuthPage() {
               value={noWhatsapp}
               onChange={(e) => setNoWhatsapp(e.target.value)}
               placeholder="08xxxxxxxxxx"
-              className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink"
+              className="min-h-11 w-full rounded-xl border border-line-strong bg-canvas px-3.5 text-sm text-ink focus:border-brand focus:outline-none"
             />
           </div>
           <div>
@@ -468,8 +474,8 @@ export function AuthPage() {
               minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Minimal 8 karakter"
-              className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink"
+              placeholder="Minimal 8 karakter kombinasi huruf dan angka"
+              className="min-h-11 w-full rounded-xl border border-line-strong bg-canvas px-3.5 text-sm text-ink focus:border-brand focus:outline-none"
             />
           </div>
           <div>
@@ -484,26 +490,48 @@ export function AuthPage() {
               value={passwordConfirm}
               onChange={(e) => setPasswordConfirm(e.target.value)}
               placeholder="Ulangi kata sandi"
-              className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink"
+              className="min-h-11 w-full rounded-xl border border-line-strong bg-canvas px-3.5 text-sm text-ink focus:border-brand focus:outline-none"
             />
           </div>
 
-          <label htmlFor="reg-terms" className="flex items-start gap-2.5 text-xs leading-relaxed text-ink">
-            <input
-              id="reg-terms"
-              type="checkbox"
-              checked={setuju}
-              onChange={(e) => setSetuju(e.target.checked)}
-              className="mt-0.5 h-4 w-4 accent-brand"
-            />
-            <span>
-              Saya menyetujui{' '}
-              <Link to="/ketentuan" className="font-semibold text-brand underline">
-                Syarat dan Ketentuan {termsVersionNumber ? `v${termsVersionNumber}` : 'Beresin'}
-              </Link>{' '}
-              termasuk larangan transaksi di luar platform.
-            </span>
-          </label>
+          <div className="rounded-xl border border-line bg-canvas p-3.5 space-y-2">
+            <div className="flex items-start gap-2.5 text-xs leading-relaxed text-ink">
+              <input
+                id="reg-terms"
+                type="checkbox"
+                checked={setuju}
+                onChange={(e) => {
+                  if (e.target.checked) {
+                    setTermsModalOpen(true)
+                  } else {
+                    setSetuju(false)
+                  }
+                }}
+                className="mt-0.5 h-4 w-4 accent-brand"
+              />
+              <label htmlFor="reg-terms" className="flex-1 cursor-pointer">
+                Saya telah membaca dan menyetujui{' '}
+                <button
+                  type="button"
+                  onClick={() => setTermsModalOpen(true)}
+                  className="font-semibold text-brand underline underline-offset-2"
+                >
+                  Syarat dan Ketentuan {termsVersionNumber ? `v${termsVersionNumber}` : 'Beresin'}
+                </button>{' '}
+                termasuk perlindungan escrow dan larangan transaksi di luar aplikasi.
+              </label>
+            </div>
+            {setuju ? (
+              <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-brand">
+                <ShieldCheckIcon size={13} />
+                Syarat dan Ketentuan sudah dibaca dan disetujui.
+              </p>
+            ) : (
+              <p className="text-[11px] text-ink-2">
+                Klik kotak centang untuk membaca ringkasan Syarat dan Ketentuan sebelum menyetujui.
+              </p>
+            )}
+          </div>
 
           <button
             type="submit"
@@ -551,9 +579,10 @@ export function AuthPage() {
             />
           </div>
           <div>
-            <label htmlFor="otp-code" className="mb-1.5 block text-sm font-semibold text-ink">
-              Kode OTP 6 digit (berlaku 5 menit)
+            <label htmlFor="otp-code" className="mb-1 block text-sm font-semibold text-ink">
+              Kode OTP 6 digit
             </label>
+            <p className="mb-1.5 text-[11px] text-ink-2">Kode berlaku selama 5 menit sejak dikirim.</p>
             <input
               id="otp-code"
               type="text"
@@ -773,6 +802,106 @@ export function AuthPage() {
             {busy ? 'Menyimpan...' : 'Perbarui kata sandi'}
           </button>
         </form>
+      )}
+
+      {/* Mandatory Terms Review Modal before S&K Checkbox can be checked */}
+      {termsModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="terms-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setTermsModalOpen(false)
+          }}
+        >
+          <div className="animate-beresin-pop flex w-full sm:max-w-lg max-h-[88dvh] flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl border border-line bg-surface shadow-2xl">
+            <div className="flex items-center justify-between border-b border-line px-5 py-4">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-soft text-brand">
+                  <ShieldCheckIcon size={18} />
+                </span>
+                <div>
+                  <h2 id="terms-modal-title" className="text-base font-bold text-ink">
+                    Syarat dan Ketentuan Beresin
+                  </h2>
+                  <p className="text-[11px] text-ink-2">
+                    Harap baca poin penting berikut sebelum menyetujui pendaftaran akun.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTermsModalOpen(false)}
+                aria-label="Tutup jendela syarat dan ketentuan"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-line text-ink-2 hover:bg-subtle hover:text-ink"
+              >
+                <CloseIcon size={15} />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3 text-xs leading-relaxed text-ink-2">
+              {termsMarkdown ? (
+                <div className="whitespace-pre-line text-ink">{termsMarkdown}</div>
+              ) : (
+                <>
+                  <div className="rounded-xl border border-line bg-canvas p-3.5 space-y-1">
+                    <p className="font-bold text-ink">1. Identitas Asli & Keamanan Akun</p>
+                    <p>
+                      Pengguna wajib mendaftarkan nama lengkap asli sesuai KTM atau KTP yang berlaku. Akun palsu, bot, atau penyalahgunaan identitas dapat ditangguhkan oleh Admin.
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-line bg-canvas p-3.5 space-y-1">
+                    <p className="font-bold text-ink">2. Proteksi Escrow & Larangan Transaksi Luar</p>
+                    <p>
+                      Seluruh pembayaran dilakukan melalui sistem escrow resmi Beresin. Dana baru dilepas ke penyedia setelah pekerjaan dikonfirmasi selesai. Transaksi di luar aplikasi tidak dilindungi garansi pengembalian dana.
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-line bg-canvas p-3.5 space-y-1">
+                    <p className="font-bold text-ink">3. Layanan yang Dilarang</p>
+                    <p>
+                      Beresin melarang keras joki tugas, joki skripsi, joki ujian, pemalsuan dokumen, serta layanan ilegal atau melanggar etika akademik dan hukum.
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-line bg-canvas p-3.5 space-y-1">
+                    <p className="font-bold text-ink">4. Pembatalan, Sengketa & Privasi Data</p>
+                    <p>
+                      Perselisihan pesanan dimediasi oleh Admin berdasarkan bukti di dalam chat resmi Beresin. Data pribadi dilindungi sesuai ketentuan privasi platform.
+                    </p>
+                  </div>
+                </>
+              )}
+              <p className="pt-1 text-[11px] text-ink-muted">
+                Dokumen lengkap selalu dapat diakses kapan saja melalui halaman{' '}
+                <Link to="/ketentuan" className="font-semibold text-brand underline">
+                  Syarat & Ketentuan
+                </Link>
+                .
+              </p>
+            </div>
+
+            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 border-t border-line bg-canvas px-5 py-3.5">
+              <button
+                type="button"
+                onClick={() => setTermsModalOpen(false)}
+                className="min-h-10 rounded-xl border border-line-strong bg-surface px-4 text-xs font-semibold text-ink hover:bg-subtle"
+              >
+                Belum setuju
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSetuju(true)
+                  setTermsModalOpen(false)
+                  setError(null)
+                }}
+                className="beresin-glossy-btn min-h-10 rounded-xl px-5 text-xs font-bold text-white"
+              >
+                Saya Sudah Membaca & Menyetujui S&K
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )
