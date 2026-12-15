@@ -121,8 +121,8 @@ export function ProfilePage() {
   const [nowMs, setNowMs] = useState<number>(() => Date.now())
   const [avatarFile, setAvatarFile] = useState<File | null>(null)
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null)
+  const [uploadedAvatarUrl, setUploadedAvatarUrl] = useState<string | null>(null)
   const [avatarBroken, setAvatarBroken] = useState(false)
-  const [avatarVersion, setAvatarVersion] = useState(0)
 
   useEffect(() => {
     if (!avatarFile) {
@@ -357,11 +357,15 @@ export function ProfilePage() {
     try {
       const fd = new FormData()
       fd.append('foto', avatarFile)
-      const res = await apiRequest('/profile/avatar', { method: 'POST', body: fd })
+      const res = await apiRequest<{ foto_url?: string | null }>('/profile/avatar', { method: 'POST', body: fd })
       setAvatarFile(null)
       setAvatarBroken(false)
-      setAvatarVersion(Date.now())
-      setNotice(res.message || 'Foto profil berhasil diperbarui.')
+      if (res.data && typeof res.data === 'object' && typeof res.data.foto_url === 'string' && res.data.foto_url) {
+        setUploadedAvatarUrl(res.data.foto_url)
+      }
+      const msg = res.message || 'Foto profil berhasil diperbarui.'
+      setNotice(msg)
+      toast(msg, 'success')
       await refreshUser()
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Gagal mengunggah foto profil.')
@@ -559,6 +563,9 @@ export function ProfilePage() {
   }
 
   const unreadCount = notifications.filter((n) => !n.dibaca_pada).length
+  const activeAvatarSrc =
+    avatarPreviewUrl ||
+    (!avatarBroken ? resolveMediaUrl(uploadedAvatarUrl || user?.foto_url) : null)
 
   return (
     <div className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-10 sm:py-8 space-y-6">
@@ -613,12 +620,9 @@ export function ProfilePage() {
             <div className="hidden lg:block rounded-2xl border border-line bg-surface p-4 space-y-3">
               <div className="flex items-center gap-3">
                 <div className="h-11 w-11 shrink-0 overflow-hidden rounded-full border border-brand/30 bg-subtle flex items-center justify-center text-xs font-bold text-ink-2">
-                  {avatarPreviewUrl || (resolveMediaUrl(user.foto_url) && !avatarBroken) ? (
+                  {activeAvatarSrc ? (
                     <img
-                      src={
-                        avatarPreviewUrl ||
-                        `${resolveMediaUrl(user.foto_url)}${avatarVersion ? `${resolveMediaUrl(user.foto_url)?.includes('?') ? '&' : '?'}v=${avatarVersion}` : ''}`
-                      }
+                      src={activeAvatarSrc}
                       alt={user.nama}
                       onError={() => setAvatarBroken(true)}
                       className="h-full w-full object-cover"
@@ -725,12 +729,9 @@ export function ProfilePage() {
 
                 <div className="flex flex-col sm:flex-row sm:items-center gap-4">
                   <div className="h-20 w-20 shrink-0 overflow-hidden rounded-full border-2 border-brand/30 bg-subtle flex items-center justify-center text-base font-bold text-ink-2">
-                    {avatarPreviewUrl || (resolveMediaUrl(user.foto_url) && !avatarBroken) ? (
+                    {activeAvatarSrc ? (
                       <img
-                        src={
-                          avatarPreviewUrl ||
-                          `${resolveMediaUrl(user.foto_url)}${avatarVersion ? `${resolveMediaUrl(user.foto_url)?.includes('?') ? '&' : '?'}v=${avatarVersion}` : ''}`
-                        }
+                        src={activeAvatarSrc}
                         alt={user.nama}
                         onError={() => setAvatarBroken(true)}
                         className="h-full w-full object-cover"

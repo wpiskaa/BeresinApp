@@ -24,6 +24,60 @@ import {
 
 type AuthTab = 'login' | 'register' | 'otp' | 'forgot' | 'reset_token'
 
+function renderInlineBold(text: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g)
+  return parts.map((part, idx) =>
+    part.startsWith('**') && part.endsWith('**') ? (
+      <strong key={idx} className="font-semibold text-ink">
+        {part.slice(2, -2)}
+      </strong>
+    ) : (
+      <span key={idx}>{part.replace(/\*/g, '')}</span>
+    ),
+  )
+}
+
+function CleanTermsContent({ content }: { content: string }) {
+  const lines = content.split(/\r?\n/)
+  return (
+    <div className="space-y-2 text-xs leading-relaxed text-ink-2">
+      {lines.map((raw, idx) => {
+        const line = raw.trim()
+        if (!line) return <div key={idx} className="h-1" />
+        if (line.startsWith('### ')) {
+          return (
+            <h4 key={idx} className="pt-2 text-xs font-bold text-ink">
+              {renderInlineBold(line.slice(4))}
+            </h4>
+          )
+        }
+        if (line.startsWith('## ')) {
+          return (
+            <h3 key={idx} className="pt-3 text-sm font-bold text-ink">
+              {renderInlineBold(line.slice(3))}
+            </h3>
+          )
+        }
+        if (line.startsWith('# ')) {
+          return (
+            <h2 key={idx} className="text-base font-bold text-ink">
+              {renderInlineBold(line.slice(2))}
+            </h2>
+          )
+        }
+        if (line.startsWith('- ') || line.startsWith('* ')) {
+          return (
+            <p key={idx} className="pl-4 before:mr-2 before:content-['•']">
+              {renderInlineBold(line.slice(2))}
+            </p>
+          )
+        }
+        return <p key={idx}>{renderInlineBold(line)}</p>
+      })}
+    </div>
+  )
+}
+
 export function AuthPage() {
   const { user, login, refreshUser } = useAuth()
   const navigate = useNavigate()
@@ -873,7 +927,7 @@ export function AuthPage() {
 
             <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3 text-xs leading-relaxed text-ink-2">
               {termsMarkdown ? (
-                <div className="whitespace-pre-line text-ink">{termsMarkdown}</div>
+                <CleanTermsContent content={termsMarkdown} />
               ) : (
                 <>
                   <div className="rounded-xl border border-line bg-canvas p-3.5 space-y-1">
