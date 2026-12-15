@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { apiRequest, ApiError } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
-import { ChatIcon, CloseIcon, SendIcon } from './Icons'
+import { ChatIcon, ChevronLeftIcon, CloseIcon, SendIcon } from './Icons'
 
 interface AiCitation {
   id?: string
@@ -55,7 +55,23 @@ export function AiAssistantDrawer({
   const [showEscalateForm, setShowEscalateForm] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [ticketInfo, setTicketInfo] = useState<string | null>(null)
+  const [docked, setDocked] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('beresin_ai_docked') === '1'
+    } catch {
+      return false
+    }
+  })
   const closeBtnRef = useRef<HTMLButtonElement>(null)
+
+  function setDockedState(next: boolean) {
+    setDocked(next)
+    try {
+      localStorage.setItem('beresin_ai_docked', next ? '1' : '0')
+    } catch {
+      // Ignore storage error
+    }
+  }
 
   useEffect(() => {
     if (!open) return
@@ -68,22 +84,48 @@ export function AiAssistantDrawer({
   }, [open, onClose])
 
   if (!open) {
+    if (docked) {
+      return (
+        <button
+          type="button"
+          onClick={() => setDockedState(false)}
+          aria-label="Tampilkan kembali Asisten AI Beresin"
+          title="Tampilkan Asisten AI"
+          className="fixed bottom-24 right-0 lg:bottom-8 z-40 inline-flex items-center gap-1 rounded-l-full border border-r-0 border-brand/30 bg-surface/95 py-2.5 pl-2.5 pr-2 text-brand shadow-lg backdrop-blur-md hover:bg-brand hover:text-white transition-all active:scale-95"
+        >
+          <ChevronLeftIcon size={14} />
+          <ChatIcon size={16} />
+        </button>
+      )
+    }
+
     return (
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-label="Buka Asisten AI Beresin"
-        className="beresin-glossy-btn fixed bottom-20 right-4 lg:bottom-6 lg:right-6 z-40 inline-flex h-14 items-center gap-2.5 rounded-full px-4 sm:px-5 text-sm font-bold text-white shadow-xl"
-      >
-        <span className="relative flex h-6 w-6 items-center justify-center">
-          <ChatIcon size={20} className="text-white" />
-          <span
-            className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-mint ring-2 ring-[#047857]"
-            aria-hidden="true"
-          />
-        </span>
-        <span className="hidden sm:inline">Asisten AI</span>
-      </button>
+      <div className="fixed bottom-20 right-3 sm:right-4 lg:bottom-6 lg:right-6 z-40 flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => setDockedState(true)}
+          aria-label="Sembunyikan tombol Asisten AI ke tepi layar"
+          title="Sembunyikan ke tepi layar"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-line-strong bg-surface/95 text-ink-2 shadow-md backdrop-blur-md hover:border-brand/40 hover:text-ink transition-colors active:scale-95"
+        >
+          <CloseIcon size={13} />
+        </button>
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-label="Buka Asisten AI Beresin"
+          className="beresin-glossy-btn inline-flex h-13 sm:h-14 items-center gap-2.5 rounded-full px-3.5 sm:px-5 text-sm font-bold text-white shadow-xl"
+        >
+          <span className="relative flex h-6 w-6 items-center justify-center">
+            <ChatIcon size={20} className="text-white" />
+            <span
+              className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-mint ring-2 ring-[#047857]"
+              aria-hidden="true"
+            />
+          </span>
+          <span className="hidden sm:inline">Asisten AI</span>
+        </button>
+      </div>
     )
   }
 

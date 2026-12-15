@@ -19,7 +19,7 @@ export function EmptyState({
         <div className="space-y-2">
           <h2 className="text-base font-bold text-ink">{title}</h2>
           <p className="text-sm leading-relaxed text-ink-2">{description}</p>
-          {action && <div className="pt-1.5">{action}</div>}
+          {action && <div className="pt-1.5 flex flex-wrap justify-center sm:justify-start gap-2">{action}</div>}
         </div>
       </div>
     </div>

@@ -818,7 +818,7 @@ export function CatalogPage() {
             title="Belum ada jasa yang cocok"
             description="Coba ubah kata kunci pencarian, atau buat permintaan jasa agar penyedia di sekitarmu dapat mengirim penawaran."
             action={
-              <div className="flex flex-wrap gap-2.5">
+              <div className="flex flex-wrap justify-center sm:justify-start gap-2.5">
                 <Link
                   to="/permintaan"
                   className="beresin-glossy-btn inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold text-white"
