@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { ChevronLeftIcon, ShieldCheckIcon } from '../components/Icons'
 import { StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
-import { apiRequest, ApiError, formatDateWib, formatRupiah } from '../lib/api'
+import { apiRequest, ApiError, formatDateWib, formatRupiah, resolveMediaUrl } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
 
 interface PublicProviderProfile {
@@ -26,6 +26,7 @@ export function ProviderPublicPage() {
   const { userId } = useParams<{ userId: string }>()
   const { user } = useAuth()
   const [provider, setProvider] = useState<PublicProviderProfile | null>(null)
+  const [notFound, setNotFound] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -40,11 +41,22 @@ export function ProviderPublicPage() {
     if (!userId) return
     setLoading(true)
     setError(null)
+    setNotFound(false)
     try {
       const res = await apiRequest<PublicProviderProfile>(`/providers/${userId}`)
-      setProvider(res.data || null)
+      if (res.data) {
+        setProvider(res.data)
+      } else {
+        setProvider(null)
+        setNotFound(true)
+      }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Gagal memuat profil publik penyedia.')
+      if (err instanceof ApiError && err.status === 404) {
+        setProvider(null)
+        setNotFound(true)
+      } else {
+        setError(err instanceof ApiError ? err.message : 'Gagal memuat profil publik penyedia.')
+      }
     } finally {
       setLoading(false)
     }
@@ -94,20 +106,71 @@ export function ProviderPublicPage() {
         <LoadingState label="Memuat profil publik penyedia..." />
       ) : error ? (
         <ErrorState message={error} onRetry={() => void loadProvider()} />
-      ) : !provider ? (
-        <EmptyState
-          title="Profil penyedia tidak ditemukan"
-          description="Akun penyedia ini mungkin sudah tidak aktif atau tidak memiliki etalase publik."
-        />
+      ) : notFound || !provider ? (
+        user && user.id === userId ? (
+          <div className="space-y-5 max-w-3xl">
+            <section className="rounded-2xl border border-line bg-surface p-6 space-y-5">
+              <div className="flex flex-wrap items-center gap-4">
+                <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full border-2 border-brand/30 bg-subtle flex items-center justify-center text-base font-bold text-ink-2">
+                  {resolveMediaUrl(user.foto_url) ? (
+                    <img
+                      src={resolveMediaUrl(user.foto_url) || ''}
+                      alt={user.nama}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span>{(user.nama || 'BR').slice(0, 2).toUpperCase()}</span>
+                  )}
+                </div>
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="text-xl font-bold tracking-tight text-ink">{user.nama}</h1>
+                    <StatusTag label="Pratinjau Profil Publik" tone="neutral" />
+                  </div>
+                  <p className="text-xs text-ink-2">{user.email}</p>
+                </div>
+              </div>
+
+              {user.bio && <p className="text-sm leading-relaxed text-ink-2">{user.bio}</p>}
+
+              <div className="rounded-xl border border-brand/25 bg-brand-soft/60 p-4 text-xs leading-relaxed text-brand space-y-1">
+                <p className="font-bold">Etalase publik penyedia kamu belum aktif</p>
+                <p className="text-ink-2">
+                  Selesaikan verifikasi KTM dan publikasikan jasa pertamamu di Workspace Penyedia agar halaman profil publik ini dapat dilihat mahasiswa lain.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-2.5">
+                <Link
+                  to="/penyedia"
+                  className="beresin-glossy-btn inline-flex min-h-10 items-center rounded-xl px-4 text-xs sm:text-sm font-semibold text-white"
+                >
+                  Buka Workspace Penyedia
+                </Link>
+                <Link
+                  to="/profil"
+                  className="inline-flex min-h-10 items-center rounded-xl border border-line-strong bg-surface px-4 text-xs sm:text-sm font-semibold text-ink hover:bg-subtle"
+                >
+                  Kembali ke Akun & Profil
+                </Link>
+              </div>
+            </section>
+          </div>
+        ) : (
+          <EmptyState
+            title="Profil penyedia belum tersedia"
+            description="Akun penyedia ini belum mengaktifkan etalase publik atau sedang tidak aktif."
+          />
+        )
       ) : (
         <div className="space-y-8">
           <section className="rounded-lg border border-line bg-surface p-6 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="flex items-start gap-4">
                 <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full border border-line bg-subtle flex items-center justify-center text-base font-bold text-ink-2">
-                  {provider.foto_url ? (
+                  {resolveMediaUrl(provider.foto_url) ? (
                     <img
-                      src={provider.foto_url}
+                      src={resolveMediaUrl(provider.foto_url) || ''}
                       alt={provider.nama_tampilan || provider.nama || 'Penyedia'}
                       className="h-full w-full object-cover"
                     />
