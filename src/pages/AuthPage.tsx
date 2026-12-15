@@ -5,6 +5,7 @@ import { CloseIcon, GoogleIcon, ShieldCheckIcon } from '../components/Icons'
 import { PasswordInput } from '../components/PasswordInput'
 import { apiRequest, ApiError, extractTokensFromPayload, getApiUrl, setTokens } from '../lib/api'
 import { isAdminAccount, useAuth } from '../lib/auth-context'
+import { needsBiodataOnboarding } from './OnboardingBiodataPage'
 import {
   validateEmail,
   validatePassword,
@@ -93,6 +94,8 @@ export function AuthPage() {
       const signedIn = await login(email.trim(), password)
       if (isAdminAccount(signedIn)) {
         navigate('/admin')
+      } else if (needsBiodataOnboarding(signedIn)) {
+        navigate('/lengkapi-profil')
       } else {
         navigate('/')
       }
@@ -156,8 +159,14 @@ export function AuthPage() {
       })
       const { accessToken, refreshToken } = extractTokensFromPayload(res.data)
       if (accessToken) setTokens(accessToken, refreshToken)
-      await refreshUser()
-      navigate('/')
+      const signedIn = await refreshUser()
+      if (isAdminAccount(signedIn)) {
+        navigate('/admin')
+      } else if (needsBiodataOnboarding(signedIn)) {
+        navigate('/lengkapi-profil')
+      } else {
+        navigate('/')
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Verifikasi OTP gagal.')
     } finally {

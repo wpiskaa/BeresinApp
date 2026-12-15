@@ -7,6 +7,7 @@ import { setTokens } from './lib/api'
 import { AuthProvider, isAdminAccount, useAuth } from './lib/auth-context'
 import { AuthPage } from './pages/AuthPage'
 import { CatalogPage } from './pages/CatalogPage'
+import { needsBiodataOnboarding, OnboardingBiodataPage } from './pages/OnboardingBiodataPage'
 
 const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })))
 const AddressesPage = lazy(() => import('./pages/AddressesPage').then((m) => ({ default: m.AddressesPage })))
@@ -75,9 +76,13 @@ function DomainRouteGuard() {
     if (accessToken) return
 
     const isAuthHost = host === AUTH_HOST
-    const isAuthPath = ['/auth', '/auth/callback', '/auth/google/callback', '/reset-password'].includes(
-      window.location.pathname,
-    )
+    const isAuthPath = [
+      '/auth',
+      '/auth/callback',
+      '/auth/google/callback',
+      '/reset-password',
+      '/lengkapi-profil',
+    ].includes(window.location.pathname)
 
     if (isAuthHost && window.location.pathname === '/') {
       window.location.replace(`${AUTH_URL}/auth`)
@@ -121,7 +126,11 @@ function OAuthCallbackCatcher() {
 
     void (async () => {
       const signedIn = await refreshUser()
-      const target = isAdminAccount(signedIn) ? '/admin' : '/'
+      const target = isAdminAccount(signedIn)
+        ? '/admin'
+        : needsBiodataOnboarding(signedIn)
+          ? '/lengkapi-profil'
+          : '/'
       navigate(target, { replace: true })
     })()
   }, [location.pathname, location.search, location.hash, navigate, refreshUser])
@@ -134,6 +143,50 @@ function PageFallback() {
     <div className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 lg:px-10">
       <LoadingState label="Menyiapkan halaman..." />
     </div>
+  )
+}
+
+function MainRoutesWithShell() {
+  const { user, loading } = useAuth()
+  const location = useLocation()
+
+  // Keep newly registered non-admin users outside the lobby until biodata is completed
+  if (!loading && user && needsBiodataOnboarding(user)) {
+    const allowedOutside = ['/lengkapi-profil', '/auth', '/ketentuan']
+    if (!allowedOutside.includes(location.pathname)) {
+      return <Navigate to="/lengkapi-profil" replace />
+    }
+  }
+
+  if (location.pathname === '/lengkapi-profil') {
+    return <OnboardingBiodataPage />
+  }
+
+  return (
+    <AppShell>
+      <Suspense fallback={<PageFallback />}>
+        <Routes>
+          <Route path="/" element={<CatalogPage />} />
+          <Route path="/jasa/:id" element={<ServiceDetailPage />} />
+          <Route path="/pesan/:serviceId" element={<CheckoutPage />} />
+          <Route path="/pembayaran/:orderId" element={<PaymentPage />} />
+          <Route path="/pesanan" element={<OrdersPage />} />
+          <Route path="/pesanan/:orderId" element={<OrdersPage />} />
+          <Route path="/permintaan" element={<RequestsPage />} />
+          <Route path="/penyedia" element={<ProviderPage />} />
+          <Route path="/penyedia/:userId" element={<ProviderPublicPage />} />
+          <Route path="/profil" element={<ProfilePage />} />
+          <Route path="/alamat" element={<AddressesPage />} />
+          <Route path="/ketentuan" element={<TermsStatusPage />} />
+          <Route path="/admin" element={<AdminPage />} />
+          <Route path="/auth" element={<AuthPage />} />
+          <Route path="/auth/callback" element={<AuthPage />} />
+          <Route path="/auth/google/callback" element={<AuthPage />} />
+          <Route path="/reset-password" element={<AuthPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
+    </AppShell>
   )
 }
 
@@ -151,34 +204,12 @@ export default function App() {
                 <Route path="/auth/callback" element={<AuthPage />} />
                 <Route path="/auth/google/callback" element={<AuthPage />} />
                 <Route path="/reset-password" element={<AuthPage />} />
+                <Route path="/lengkapi-profil" element={<OnboardingBiodataPage />} />
                 <Route path="*" element={<Navigate to="/auth" replace />} />
               </Routes>
             </Suspense>
           ) : (
-          <AppShell>
-            <Suspense fallback={<PageFallback />}>
-              <Routes>
-                <Route path="/" element={<CatalogPage />} />
-                <Route path="/jasa/:id" element={<ServiceDetailPage />} />
-                <Route path="/pesan/:serviceId" element={<CheckoutPage />} />
-                <Route path="/pembayaran/:orderId" element={<PaymentPage />} />
-                <Route path="/pesanan" element={<OrdersPage />} />
-                <Route path="/pesanan/:orderId" element={<OrdersPage />} />
-                <Route path="/permintaan" element={<RequestsPage />} />
-                <Route path="/penyedia" element={<ProviderPage />} />
-                <Route path="/penyedia/:userId" element={<ProviderPublicPage />} />
-                <Route path="/profil" element={<ProfilePage />} />
-                <Route path="/alamat" element={<AddressesPage />} />
-                <Route path="/ketentuan" element={<TermsStatusPage />} />
-                <Route path="/admin" element={<AdminPage />} />
-                <Route path="/auth" element={<AuthPage />} />
-                <Route path="/auth/callback" element={<AuthPage />} />
-                <Route path="/auth/google/callback" element={<AuthPage />} />
-                <Route path="/reset-password" element={<AuthPage />} />
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
-            </Suspense>
-          </AppShell>
+            <MainRoutesWithShell />
           )}
         </BrowserRouter>
       </FeedbackProvider>

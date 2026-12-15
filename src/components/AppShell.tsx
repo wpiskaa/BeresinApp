@@ -6,7 +6,6 @@ import { AiAssistantDrawer } from './AiAssistantDrawer'
 import { BrandLogo } from './BrandLogo'
 import { useFeedback } from './FeedbackProvider'
 import { LiveNotificationBell } from './LiveNotificationBell'
-import { ProfileOnboardingModal } from './ProfileOnboardingModal'
 import { QuickChatPopover } from './QuickChatPopover'
 import {
   BagIcon,
@@ -625,9 +624,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         )}
       </nav>
-
-      {/* Mandatory Real Biodata Onboarding for New Non-Admin Accounts */}
-      <ProfileOnboardingModal />
 
       {/* Bottom-Right Floating AI Assistant Chat Bubble & Popup (authenticated users only) */}
       {user && (
