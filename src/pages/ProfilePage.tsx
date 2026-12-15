@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { PasswordInput } from '../components/PasswordInput'
 import { orderStatusTone, StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
 import { apiRequest, ApiError, formatDateWib, formatRupiah, resolveMediaUrl } from '../lib/api'
@@ -625,41 +626,38 @@ export function ProfilePage() {
                   <label htmlFor="pw-cur" className="mb-1 block text-xs font-semibold text-ink">
                     Kata sandi saat ini
                   </label>
-                  <input
+                  <PasswordInput
                     id="pw-cur"
-                    type="password"
                     required
                     value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
+                    onChange={setCurrentPassword}
+                    placeholder="Kata sandi saat ini"
                   />
                 </div>
                 <div>
                   <label htmlFor="pw-new" className="mb-1 block text-xs font-semibold text-ink">
-                    Kata sandi baru (min. 8 karakter)
+                    Kata sandi baru · Minimal 8 karakter
                   </label>
-                  <input
+                  <PasswordInput
                     id="pw-new"
-                    type="password"
                     required
                     minLength={8}
                     value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
+                    onChange={setNewPassword}
+                    placeholder="Kombinasi huruf dan angka"
                   />
                 </div>
                 <div>
                   <label htmlFor="pw-conf" className="mb-1 block text-xs font-semibold text-ink">
                     Konfirmasi kata sandi baru
                   </label>
-                  <input
+                  <PasswordInput
                     id="pw-conf"
-                    type="password"
                     required
                     minLength={8}
                     value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
+                    onChange={setConfirmPassword}
+                    placeholder="Ulangi kata sandi baru"
                   />
                 </div>
                 <button

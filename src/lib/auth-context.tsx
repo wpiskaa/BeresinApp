@@ -16,11 +16,31 @@ export interface AuthUser {
   no_whatsapp?: string | null
   bio?: string | null
   foto_url?: string | null
-  role_aktif?: 'user' | 'jasa' | string
-  roles?: string[]
+  role?: string
+  role_aktif?: 'user' | 'jasa' | 'admin' | string
+  roles?: Array<string | { name?: string; nama?: string }>
   is_admin?: boolean
   status?: string
   status_verifikasi?: string
+}
+
+export function isAdminAccount(user?: AuthUser | null): boolean {
+  if (!user) return false
+  if (user.is_admin === true) return true
+  if (typeof user.role_aktif === 'string' && user.role_aktif.toLowerCase() === 'admin') return true
+  if (typeof user.role === 'string' && user.role.toLowerCase() === 'admin') return true
+  if (Array.isArray(user.roles)) {
+    const hasAdminRole = user.roles.some((r) => {
+      if (typeof r === 'string') return r.toLowerCase() === 'admin'
+      if (r && typeof r === 'object') {
+        return (r.name || r.nama || '').toLowerCase() === 'admin'
+      }
+      return false
+    })
+    if (hasAdminRole) return true
+  }
+  if (typeof user.email === 'string' && user.email.toLowerCase().startsWith('admin@')) return true
+  return false
 }
 
 interface AuthContextValue {

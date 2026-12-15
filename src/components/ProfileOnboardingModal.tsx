@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiRequest, ApiError } from '../lib/api'
-import { useAuth } from '../lib/auth-context'
+import { isAdminAccount, useAuth } from '../lib/auth-context'
 import {
   validateMinLength,
   validateRealFullName,
@@ -31,7 +31,7 @@ export function ProfileOnboardingModal() {
   const { user, refreshUser } = useAuth()
   const { toast } = useFeedback()
 
-  const isAdmin = Boolean(user?.is_admin || user?.roles?.includes('admin'))
+  const isAdmin = isAdminAccount(user)
   const [open, setOpen] = useState(false)
   const [namaAsli, setNamaAsli] = useState('')
   const [username, setUsername] = useState('')

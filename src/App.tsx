@@ -4,7 +4,7 @@ import { AppShell } from './components/AppShell'
 import { FeedbackProvider } from './components/FeedbackProvider'
 import { LoadingState } from './components/UiStates'
 import { setTokens } from './lib/api'
-import { AuthProvider, useAuth } from './lib/auth-context'
+import { AuthProvider, isAdminAccount, useAuth } from './lib/auth-context'
 import { AuthPage } from './pages/AuthPage'
 import { CatalogPage } from './pages/CatalogPage'
 
@@ -121,7 +121,7 @@ function OAuthCallbackCatcher() {
 
     void (async () => {
       const signedIn = await refreshUser()
-      const target = signedIn?.is_admin || signedIn?.roles?.includes('admin') ? '/admin' : '/'
+      const target = isAdminAccount(signedIn) ? '/admin' : '/'
       navigate(target, { replace: true })
     })()
   }, [location.pathname, location.search, location.hash, navigate, refreshUser])

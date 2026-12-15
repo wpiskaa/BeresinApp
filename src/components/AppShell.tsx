@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { resolveMediaUrl } from '../lib/api'
-import { useAuth } from '../lib/auth-context'
+import { isAdminAccount, useAuth } from '../lib/auth-context'
 import { AiAssistantDrawer } from './AiAssistantDrawer'
 import { BrandLogo } from './BrandLogo'
 import { useFeedback } from './FeedbackProvider'
@@ -11,10 +11,8 @@ import { QuickChatPopover } from './QuickChatPopover'
 import {
   BagIcon,
   BriefcaseIcon,
-  CloseIcon,
   HomeIcon,
   ListIcon,
-  MenuIcon,
   MoonIcon,
   PinIcon,
   SettingsIcon,
@@ -61,7 +59,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { user, sessionNotice, clearSessionNotice, switchRole, logout } = useAuth()
   const { confirm, toast } = useFeedback()
   const [aiOpen, setAiOpen] = useState(false)
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [notifOpen, setNotifOpen] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
@@ -89,7 +86,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     setSettingsOpen(false)
     setNotifOpen(false)
     setChatOpen(false)
-    setMobileMenuOpen(false)
   }, [location.pathname])
 
   useEffect(() => {
@@ -105,7 +101,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         setSettingsOpen(false)
         setNotifOpen(false)
         setChatOpen(false)
-        setMobileMenuOpen(false)
       }
     }
     document.addEventListener('mousedown', onPointerDown)
@@ -125,7 +120,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const activeOrderMatch = location.pathname.match(/^\/pesanan\/([^/]+)/)
   const activeOrderId = activeOrderMatch ? activeOrderMatch[1] : undefined
   const isProviderMode = user?.role_aktif === 'jasa'
-  const isAdminUser = Boolean(user?.is_admin || user?.roles?.includes('admin'))
+  const isAdminUser = isAdminAccount(user)
 
   async function handleRoleToggle() {
     if (!user || roleBusy) return
@@ -407,84 +402,8 @@ export function AppShell({ children }: { children: ReactNode }) {
               </>
             )}
 
-            {/* Mobile Menu Trigger */}
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen((v) => !v)}
-              aria-expanded={mobileMenuOpen}
-              aria-controls="mobile-nav-sheet"
-              className="inline-flex lg:hidden min-h-10 items-center gap-1 rounded-full border border-line-strong bg-surface px-2.5 text-xs font-semibold text-ink hover:bg-subtle"
-            >
-              {mobileMenuOpen ? <CloseIcon size={16} /> : <MenuIcon size={16} />}
-              <span>Menu</span>
-            </button>
           </div>
         </div>
-
-        {/* Collapsible Mobile Menu Sheet */}
-        {mobileMenuOpen && (
-          <div id="mobile-nav-sheet" className="border-t border-line bg-surface px-4 py-3 lg:hidden">
-            <nav aria-label="Menu tambahan" className="grid grid-cols-2 gap-2">
-              {visibleNavLinks.map((item) => {
-                const target = IS_AUTH_HOST ? `${MAIN_URL}${item.to}` : item.to
-
-                return IS_AUTH_HOST ? (
-                  <a
-                    key={item.to}
-                    href={target}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium text-ink-2 hover:bg-subtle"
-                  >
-                    {item.label}
-                  </a>
-                ) : (
-                  <NavLink
-                    key={item.to}
-                    to={target}
-                    end={item.to === '/'}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className={({ isActive }) =>
-                      `inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium ${
-                        isActive ? 'bg-brand-soft font-semibold text-brand' : 'text-ink-2 hover:bg-subtle'
-                      }`
-                    }
-                  >
-                    {item.label}
-                  </NavLink>
-                )
-              })}
-              <NavLink
-                to="/ketentuan"
-                onClick={() => setMobileMenuOpen(false)}
-                className={({ isActive }) =>
-                  `inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium ${
-                    isActive ? 'bg-brand-soft font-semibold text-brand' : 'text-ink-2 hover:bg-subtle'
-                  }`
-                }
-              >
-                S&K & Status
-              </NavLink>
-              {!user &&
-                (IS_EXTERNAL_AUTH_URL ? (
-<a
-                     href={AUTH_URL}
-                     onClick={() => setMobileMenuOpen(false)}
-                    className="col-span-2 inline-flex min-h-11 items-center justify-center rounded-xl bg-brand px-4 text-sm font-semibold text-white"
-                  >
-                    Masuk atau Daftar Akun
-                  </a>
-                ) : (
-                  <Link
-                    to={AUTH_URL}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="col-span-2 inline-flex min-h-11 items-center justify-center rounded-xl bg-brand px-4 text-sm font-semibold text-white"
-                  >
-                    Masuk atau Daftar Akun
-                  </Link>
-                ))}
-            </nav>
-          </div>
-        )}
       </header>
 
       {/* Main Content */}

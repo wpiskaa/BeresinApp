@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { BrandLogo } from '../components/BrandLogo'
 import { CloseIcon, GoogleIcon, ShieldCheckIcon } from '../components/Icons'
+import { PasswordInput } from '../components/PasswordInput'
 import { apiRequest, ApiError, extractTokensFromPayload, getApiUrl, setTokens } from '../lib/api'
-import { useAuth } from '../lib/auth-context'
+import { isAdminAccount, useAuth } from '../lib/auth-context'
 import {
   validateEmail,
   validatePassword,
@@ -90,10 +91,10 @@ export function AuthPage() {
     setError(null)
     try {
       const signedIn = await login(email.trim(), password)
-      if (signedIn?.is_admin || signedIn?.roles?.includes('admin')) {
+      if (isAdminAccount(signedIn)) {
         navigate('/admin')
       } else {
-        navigate('/profil')
+        navigate('/')
       }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Gagal masuk ke akun.')
@@ -372,15 +373,13 @@ export function AuthPage() {
             <label htmlFor="login-password" className="mb-1.5 block text-sm font-semibold text-ink">
               Kata sandi
             </label>
-            <input
+            <PasswordInput
               id="login-password"
-              type="password"
               required
               autoComplete="current-password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={setPassword}
               placeholder="Masukkan kata sandi"
-              className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink"
             />
           </div>
           <button
@@ -467,30 +466,28 @@ export function AuthPage() {
             <label htmlFor="reg-pass" className="mb-1.5 block text-sm font-semibold text-ink">
               Kata sandi
             </label>
-            <input
+            <PasswordInput
               id="reg-pass"
-              type="password"
               required
               minLength={8}
+              autoComplete="new-password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={setPassword}
               placeholder="Minimal 8 karakter kombinasi huruf dan angka"
-              className="min-h-11 w-full rounded-xl border border-line-strong bg-canvas px-3.5 text-sm text-ink focus:border-brand focus:outline-none"
             />
           </div>
           <div>
             <label htmlFor="reg-pass-conf" className="mb-1.5 block text-sm font-semibold text-ink">
               Konfirmasi kata sandi
             </label>
-            <input
+            <PasswordInput
               id="reg-pass-conf"
-              type="password"
               required
               minLength={8}
+              autoComplete="new-password"
               value={passwordConfirm}
-              onChange={(e) => setPasswordConfirm(e.target.value)}
+              onChange={setPasswordConfirm}
               placeholder="Ulangi kata sandi"
-              className="min-h-11 w-full rounded-xl border border-line-strong bg-canvas px-3.5 text-sm text-ink focus:border-brand focus:outline-none"
             />
           </div>
 
@@ -694,30 +691,26 @@ export function AuthPage() {
                 <label htmlFor="fg-newpass" className="mb-1.5 block text-sm font-semibold text-ink">
                   Kata sandi baru
                 </label>
-                <input
+                <PasswordInput
                   id="fg-newpass"
-                  type="password"
                   required
                   minLength={8}
                   value={resetNewPass}
-                  onChange={(e) => setResetNewPass(e.target.value)}
+                  onChange={setResetNewPass}
                   placeholder="Minimal 8 karakter"
-                  className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink"
                 />
               </div>
               <div>
                 <label htmlFor="fg-newpass-conf" className="mb-1.5 block text-sm font-semibold text-ink">
                   Konfirmasi kata sandi baru
                 </label>
-                <input
+                <PasswordInput
                   id="fg-newpass-conf"
-                  type="password"
                   required
                   minLength={8}
                   value={resetNewPassConfirm}
-                  onChange={(e) => setResetNewPassConfirm(e.target.value)}
+                  onChange={setResetNewPassConfirm}
                   placeholder="Ulangi kata sandi baru"
-                  className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink"
                 />
               </div>
               <button
@@ -768,30 +761,26 @@ export function AuthPage() {
             <label htmlFor="rt-pass" className="mb-1.5 block text-sm font-semibold text-ink">
               Kata sandi baru
             </label>
-            <input
+            <PasswordInput
               id="rt-pass"
-              type="password"
               required
               minLength={8}
               value={resetNewPass}
-              onChange={(e) => setResetNewPass(e.target.value)}
+              onChange={setResetNewPass}
               placeholder="Minimal 8 karakter"
-              className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink"
             />
           </div>
           <div>
             <label htmlFor="rt-pass-conf" className="mb-1.5 block text-sm font-semibold text-ink">
               Konfirmasi kata sandi baru
             </label>
-            <input
+            <PasswordInput
               id="rt-pass-conf"
-              type="password"
               required
               minLength={8}
               value={resetNewPassConfirm}
-              onChange={(e) => setResetNewPassConfirm(e.target.value)}
+              onChange={setResetNewPassConfirm}
               placeholder="Ulangi kata sandi baru"
-              className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink"
             />
           </div>
           <button
