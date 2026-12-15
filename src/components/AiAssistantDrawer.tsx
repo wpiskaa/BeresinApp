@@ -63,6 +63,8 @@ export function AiAssistantDrawer({
     }
   })
   const closeBtnRef = useRef<HTMLButtonElement>(null)
+  const swipeStartXRef = useRef<number | null>(null)
+  const swipedRef = useRef(false)
 
   function setDockedState(next: boolean) {
     setDocked(next)
@@ -91,41 +93,55 @@ export function AiAssistantDrawer({
           onClick={() => setDockedState(false)}
           aria-label="Tampilkan kembali Asisten AI Beresin"
           title="Tampilkan Asisten AI"
-          className="fixed bottom-24 right-0 lg:bottom-8 z-40 inline-flex items-center gap-1 rounded-l-full border border-r-0 border-brand/30 bg-surface/95 py-2.5 pl-2.5 pr-2 text-brand shadow-lg backdrop-blur-md hover:bg-brand hover:text-white transition-all active:scale-95"
+          className="fixed bottom-24 right-0 lg:bottom-8 z-40 inline-flex items-center gap-0.5 rounded-l-full border border-r-0 border-brand/35 bg-surface/95 py-2.5 pl-2 pr-1.5 text-brand shadow-lg backdrop-blur-md hover:bg-brand hover:text-white transition-all active:scale-95"
         >
-          <ChevronLeftIcon size={14} />
-          <ChatIcon size={16} />
+          <ChevronLeftIcon size={13} />
+          <ChatIcon size={15} />
         </button>
       )
     }
 
     return (
-      <div className="fixed bottom-20 right-3 sm:right-4 lg:bottom-6 lg:right-6 z-40 flex items-center gap-1.5">
-        <button
-          type="button"
-          onClick={() => setDockedState(true)}
-          aria-label="Sembunyikan tombol Asisten AI ke tepi layar"
-          title="Sembunyikan ke tepi layar"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-line-strong bg-surface/95 text-ink-2 shadow-md backdrop-blur-md hover:border-brand/40 hover:text-ink transition-colors active:scale-95"
-        >
-          <CloseIcon size={13} />
-        </button>
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-label="Buka Asisten AI Beresin"
-          className="beresin-glossy-btn inline-flex h-13 sm:h-14 items-center gap-2.5 rounded-full px-3.5 sm:px-5 text-sm font-bold text-white shadow-xl"
-        >
-          <span className="relative flex h-6 w-6 items-center justify-center">
-            <ChatIcon size={20} className="text-white" />
-            <span
-              className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-mint ring-2 ring-[#047857]"
-              aria-hidden="true"
-            />
-          </span>
-          <span className="hidden sm:inline">Asisten AI</span>
-        </button>
-      </div>
+      <button
+        type="button"
+        onPointerDown={(e) => {
+          swipeStartXRef.current = e.clientX
+          swipedRef.current = false
+        }}
+        onPointerMove={(e) => {
+          if (swipeStartXRef.current === null) return
+          if (e.clientX - swipeStartXRef.current >= 36) {
+            swipedRef.current = true
+            swipeStartXRef.current = null
+            setDockedState(true)
+          }
+        }}
+        onPointerUp={() => {
+          swipeStartXRef.current = null
+        }}
+        onPointerCancel={() => {
+          swipeStartXRef.current = null
+        }}
+        onClick={() => {
+          if (swipedRef.current) {
+            swipedRef.current = false
+            return
+          }
+          onToggle()
+        }}
+        aria-label="Buka Asisten AI Beresin (geser ke kanan untuk sembunyikan)"
+        title="Klik untuk buka · Geser kanan untuk sembunyikan ke tepi"
+        className="beresin-glossy-btn fixed bottom-20 right-3.5 sm:right-4 lg:bottom-6 lg:right-6 z-40 inline-flex h-13 sm:h-14 items-center gap-2.5 rounded-full px-3.5 sm:px-5 text-sm font-bold text-white shadow-xl touch-pan-y"
+      >
+        <span className="relative flex h-6 w-6 items-center justify-center">
+          <ChatIcon size={20} className="text-white" />
+          <span
+            className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-mint ring-2 ring-[#047857]"
+            aria-hidden="true"
+          />
+        </span>
+        <span className="hidden sm:inline">Asisten AI</span>
+      </button>
     )
   }
 
@@ -263,20 +279,34 @@ export function AiAssistantDrawer({
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => setShowEscalateForm((s) => !s)}
-              className="min-h-9 rounded-md bg-white px-3 text-xs font-semibold text-[#1C1917] hover:bg-[#F5F5F4]"
+              className="min-h-8 rounded-md bg-white px-2.5 text-[11px] font-semibold text-[#1C1917] hover:bg-[#F5F5F4]"
             >
               Hubungi Admin
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDockedState(true)
+                onClose()
+              }}
+              aria-label="Sembunyikan bubble Asisten AI ke tepi layar"
+              title="Sembunyikan ke tepi"
+              className="flex h-8 w-8 items-center justify-center rounded-md text-[#D6D3D1] hover:bg-white/10 hover:text-white"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M5 12h14" />
+              </svg>
             </button>
             <button
               ref={closeBtnRef}
               type="button"
               onClick={onClose}
               aria-label="Tutup panel Asisten AI"
-              className="flex h-9 w-9 items-center justify-center rounded-md text-[#D6D3D1] hover:bg-white/10 hover:text-white"
+              className="flex h-8 w-8 items-center justify-center rounded-md text-[#D6D3D1] hover:bg-white/10 hover:text-white"
             >
               <CloseIcon size={18} />
             </button>
