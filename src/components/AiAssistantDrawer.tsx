@@ -214,13 +214,13 @@ export function AiAssistantDrawer({
           if (!meta.moved) return
 
           const maxX = Math.max(0, window.innerWidth - meta.width)
-          const maxY = Math.max(72, window.innerHeight - meta.height - (window.innerWidth < 1024 ? 68 : 12))
-          const nextX = Math.min(Math.max(0, meta.originX + dx), maxX)
-          const nextY = Math.min(Math.max(72, meta.originY + dy), maxY)
+          const maxY = Math.max(76, window.innerHeight - meta.height - (window.innerWidth < 1024 ? 76 : 20))
+          const nextX = Math.min(Math.max(-12, meta.originX + dx), maxX + 12)
+          const nextY = Math.min(Math.max(76, meta.originY + dy), maxY)
           setBubblePos({ x: nextX, y: nextY })
 
-          if (nextX <= 16) setNearEdge('left')
-          else if (nextX >= maxX - 16) setNearEdge('right')
+          if (nextX <= 4) setNearEdge('left')
+          else if (nextX >= maxX - 4) setNearEdge('right')
           else setNearEdge('none')
         }}
         onPointerUp={(e) => {
@@ -231,6 +231,7 @@ export function AiAssistantDrawer({
           }
           const wasMoved = meta.moved
           const maxX = Math.max(0, window.innerWidth - meta.width)
+          const maxY = Math.max(76, window.innerHeight - meta.height - (window.innerWidth < 1024 ? 76 : 20))
           dragMetaRef.current = null
           setIsDragging(false)
           setNearEdge('none')
@@ -240,15 +241,30 @@ export function AiAssistantDrawer({
             return
           }
 
-          if (bubblePos.x <= 18) {
-            saveBubblePos({ x: 16, y: bubblePos.y })
+          const clampedY = Math.min(Math.max(76, bubblePos.y), maxY)
+
+          // If pushed right up against left or right edge -> hide/dock softly into edge tab
+          if (bubblePos.x <= 4) {
+            const parked = { x: 12, y: clampedY }
+            setBubblePos(parked)
+            saveBubblePos(parked)
             updateDockSide('left')
-          } else if (bubblePos.x >= maxX - 18) {
-            saveBubblePos({ x: Math.max(16, maxX - 16), y: bubblePos.y })
-            updateDockSide('right')
-          } else {
-            saveBubblePos(bubblePos)
+            return
           }
+          if (bubblePos.x >= maxX - 4) {
+            const parked = { x: Math.max(12, maxX - 12), y: clampedY }
+            setBubblePos(parked)
+            saveBubblePos(parked)
+            updateDockSide('right')
+            return
+          }
+
+          // Otherwise magnetically snap softly to the nearest side edge (left or right only, never stuck in middle)
+          const centerX = bubblePos.x + meta.width / 2
+          const snappedX = centerX < window.innerWidth / 2 ? 12 : Math.max(12, maxX - 12)
+          const snapped = { x: snappedX, y: clampedY }
+          setBubblePos(snapped)
+          saveBubblePos(snapped)
         }}
         onPointerCancel={() => {
           dragMetaRef.current = null
@@ -258,7 +274,9 @@ export function AiAssistantDrawer({
         aria-label="Buka Asisten AI Beresin (geser bebas, tempel ke tepi kiri atau kanan untuk sembunyikan)"
         title="Klik untuk buka · Seret bebas, tempel ke tepi layar untuk sembunyikan"
         className={`beresin-glossy-btn fixed z-40 inline-flex h-13 sm:h-14 items-center gap-2.5 rounded-full px-3.5 sm:px-5 text-sm font-bold text-white shadow-xl touch-none select-none ${
-          isDragging ? 'cursor-grabbing scale-105' : 'cursor-grab'
+          isDragging
+            ? 'cursor-grabbing scale-105 transition-none'
+            : 'cursor-grab transition-[left,top,transform,opacity] duration-300 ease-out'
         } ${nearEdge !== 'none' ? 'opacity-75 ring-2 ring-mint' : ''}`}
       >
         <span className="relative flex h-6 w-6 items-center justify-center">
