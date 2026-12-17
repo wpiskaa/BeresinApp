@@ -1006,7 +1006,7 @@ export function AdminPage() {
           {tab === 'master' && (
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               <form onSubmit={createCategory} className="rounded-lg border border-line bg-surface p-5 space-y-3">
-                <h2 className="text-base font-bold text-ink">Kategori jasa ({categories.length})</h2>
+                <h2 className="text-base font-bold text-ink">Kategori keahlian ({categories.length})</h2>
                 <div className="flex gap-2">
                   <label htmlFor="m-cat" className="sr-only">
                     Nama kategori baru
@@ -1357,8 +1357,8 @@ export function AdminPage() {
                     className="min-h-10 rounded-lg border border-line-strong bg-canvas px-3 text-xs"
                   >
                     <option value="semua">Semua pengguna</option>
-                    <option value="penyedia">Hanya penyedia jasa</option>
-                    <option value="pemesan">Hanya pencari jasa</option>
+                    <option value="penyedia">Hanya penyedia keahlian</option>
+                    <option value="pemesan">Hanya pencari keahlian</option>
                     <option value="pesanan_aktif">Pengguna dengan pesanan aktif</option>
                   </select>
                 </div>

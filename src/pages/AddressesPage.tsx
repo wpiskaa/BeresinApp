@@ -90,7 +90,7 @@ export function AddressesPage() {
           </Link>
           <h1 className="text-2xl font-bold tracking-tight text-ink">Alamat Saya</h1>
           <p className="text-xs sm:text-sm text-ink-2">
-            Simpan alamat kos, kampus, rumah, atau alamat teman agar pemesanan jasa lebih cepat.
+            Simpan alamat kos, kampus, rumah, atau alamat teman agar pemesanan keahlian lebih cepat.
           </p>
         </div>
 
@@ -133,7 +133,7 @@ export function AddressesPage() {
       ) : addresses.length === 0 ? (
         <EmptyState
           title="Belum ada alamat tersimpan"
-          description="Tambahkan alamat kos, kampus, atau rumah lengkap dengan titik peta supaya tinggal klik saat mencari atau memesan jasa."
+          description="Tambahkan alamat kos, kampus, atau rumah lengkap dengan titik peta supaya tinggal klik saat mencari atau memesan keahlian."
           action={
             <button
               type="button"

@@ -219,7 +219,7 @@ export function QuickChatPopover({
 
   function getCounterpartyName(o: ChatOrderSummary): string {
     if (user && o.pembeli?.id === user.id) {
-      return o.penyedia?.nama_tampilan || o.penyedia?.nama || 'Penyedia Jasa'
+      return o.penyedia?.nama_tampilan || o.penyedia?.nama || 'Penyedia Keahlian'
     }
     if (user && o.penyedia?.id === user.id) {
       return o.pembeli?.nama || 'Pembeli'
@@ -305,7 +305,7 @@ export function QuickChatPopover({
           {!user ? (
             <div className="p-5 space-y-3 text-xs text-ink-2">
               <p className="leading-relaxed">
-                Masuk ke akunmu untuk membuka chat real-time dengan penyedia jasa atau pembeli pada pesanan aktifmu.
+                Masuk ke akunmu untuk membuka chat real-time dengan penyedia keahlian atau pembeli pada pesanan aktifmu.
               </p>
               <Link
                 to="/auth"
@@ -323,7 +323,7 @@ export function QuickChatPopover({
                 <div className="p-5 space-y-3 text-xs text-ink-2">
                   <p className="font-semibold text-ink">Belum ada percakapan pesanan</p>
                   <p className="leading-relaxed">
-                    Chat langsung aktif otomatis begitu kamu memesan jasa dari katalog atau menerima penawaran penyedia.
+                    Chat langsung aktif otomatis begitu kamu memesan keahlian dari katalog atau menerima penawaran penyedia.
                   </p>
                   <div className="flex flex-wrap gap-2">
                     <Link
@@ -331,7 +331,7 @@ export function QuickChatPopover({
                       onClick={onClose}
                       className="inline-flex min-h-8 items-center rounded-full bg-brand px-3.5 font-semibold text-white"
                     >
-                      Cari Jasa
+                      Cari Keahlian
                     </Link>
                     <Link
                       to="/permintaan"

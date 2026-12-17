@@ -63,7 +63,7 @@ export function ServiceDetailPage() {
       setService(svcRes.data)
       setReviews(Array.isArray(revRes.data) ? revRes.data : [])
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Gagal memuat detail jasa.')
+      setError(err instanceof ApiError ? err.message : 'Gagal memuat detail keahlian.')
     } finally {
       setLoading(false)
     }
@@ -79,7 +79,7 @@ export function ServiceDetailPage() {
     try {
       await apiRequest(`/favorites/${id}`, { method: 'POST' })
       setFavMessage('Disimpan ke daftar favorit.')
-      toast('Jasa disimpan ke daftar favorit.', 'success')
+      toast('Keahlian disimpan ke daftar favorit.', 'success')
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : 'Gagal menyimpan favorit.'
       setFavMessage(msg)
@@ -104,13 +104,13 @@ export function ServiceDetailPage() {
       ) : !service ? (
         <EmptyState
           title="Layanan tidak ditemukan"
-          description="Jasa ini mungkin sudah diarsipkan oleh penyedia atau tidak tersedia lagi."
+          description="Keahlian ini mungkin sudah diarsipkan oleh penyedia atau tidak tersedia lagi."
           action={
             <Link
               to="/"
               className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white"
             >
-              Lihat jasa lainnya
+              Lihat keahlian lainnya
             </Link>
           }
         />
@@ -131,7 +131,7 @@ export function ServiceDetailPage() {
                   />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center text-sm text-ink-muted">
-                    Penyedia belum mengunggah foto untuk jasa ini
+                    Penyedia belum mengunggah foto untuk keahlian ini
                   </div>
                 )}
               </div>

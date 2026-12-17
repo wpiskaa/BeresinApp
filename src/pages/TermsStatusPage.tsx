@@ -231,7 +231,7 @@ export function TermsStatusPage() {
                     <div>
                       <h3 className="font-semibold text-ink">1. Layanan terlarang</h3>
                       <p>
-                        Joki tugas, skripsi, tesis, ujian, presensi, konten ilegal, jasa keuangan/pinjaman, jual beli data pribadi, serta manipulasi ulasan diblokir otomatis dan dikenai sanksi bertingkat.
+                        Joki tugas, skripsi, tesis, ujian, presensi, konten ilegal, keahlian keuangan/pinjaman, jual beli data pribadi, serta manipulasi ulasan diblokir otomatis dan dikenai sanksi bertingkat.
                       </p>
                     </div>
                     <div>

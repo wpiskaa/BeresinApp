@@ -21,7 +21,7 @@ interface AiChatMessage {
 }
 
 const QUICK_TOPICS = [
-  { label: 'Cara pesan', prompt: 'Bagaimana cara memesan jasa di Beresin?' },
+  { label: 'Cara pesan', prompt: 'Bagaimana cara memesan keahlian di Beresin?' },
   { label: 'Pembayaran', prompt: 'Metode pembayaran apa saja yang tersedia dan bagaimana sistem escrow bekerja?' },
   { label: 'Pesanan saya', prompt: 'Bagaimana cara melihat status pesanan saya?' },
   { label: 'Pengembalian dana', prompt: 'Bagaimana ketentuan pembatalan dan pengembalian dana?' },

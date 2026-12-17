@@ -71,7 +71,7 @@ export function RequestsPage() {
         setRequests(Array.isArray(reqRes.data) ? reqRes.data : [])
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Gagal memuat permintaan jasa.')
+      setError(err instanceof ApiError ? err.message : 'Gagal memuat permintaan keahlian.')
     } finally {
       setLoading(false)
     }
@@ -121,10 +121,10 @@ export function RequestsPage() {
       setRecipientName('')
       setFotoFiles([])
       setShowCreate(false)
-      setFormMsg('Permintaan jasa berhasil dipublikasikan ke penyedia terverifikasi.')
+      setFormMsg('Permintaan keahlian berhasil dipublikasikan ke penyedia terverifikasi.')
       await loadData()
     } catch (err) {
-      setFormMsg(err instanceof ApiError ? err.message : 'Gagal membuat permintaan jasa.')
+      setFormMsg(err instanceof ApiError ? err.message : 'Gagal membuat permintaan keahlian.')
     } finally {
       setSubmitting(false)
     }
@@ -156,8 +156,8 @@ export function RequestsPage() {
 
   async function closeRequest(reqId: string) {
     const ok = await confirm({
-      title: 'Tutup permintaan jasa ini?',
-      description: 'Setelah ditutup, penyedia jasa tidak lagi dapat mengirimkan penawaran baru untuk permintaan ini.',
+      title: 'Tutup permintaan keahlian ini?',
+      description: 'Setelah ditutup, penyedia keahlian tidak lagi dapat mengirimkan penawaran baru untuk permintaan ini.',
       confirmLabel: 'Ya, Tutup Permintaan',
       cancelLabel: 'Batal',
       danger: true,
@@ -169,7 +169,7 @@ export function RequestsPage() {
         method: 'POST',
         body: { alasan: 'Permintaan ditutup oleh pembuat.' },
       })
-      const msg = res.message || 'Permintaan jasa ditutup.'
+      const msg = res.message || 'Permintaan keahlian ditutup.'
       setFormMsg(msg)
       toast(msg, 'info')
       await loadData()
@@ -182,9 +182,9 @@ export function RequestsPage() {
     <div className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-10 sm:py-8 space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6">
         <div className="space-y-1">
-          <h1 className="text-2xl font-bold tracking-tight text-ink">Permintaan jasa dan penawaran</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-ink">Permintaan keahlian dan penawaran</h1>
           <p className="text-sm text-ink-2">
-            Umumkan kebutuhan bila jasa belum tersedia di katalog. Maksimal 10 penawaran dari penyedia terverifikasi per permintaan.
+            Umumkan kebutuhan bila keahlian belum tersedia di katalog. Maksimal 10 penawaran dari penyedia terverifikasi per permintaan.
           </p>
         </div>
         {user && (
@@ -193,7 +193,7 @@ export function RequestsPage() {
             onClick={() => setShowCreate((v) => !v)}
             className="min-h-11 rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
           >
-            {showCreate ? 'Tutup formulir' : 'Buat permintaan jasa'}
+            {showCreate ? 'Tutup formulir' : 'Buat permintaan keahlian'}
           </button>
         )}
       </div>
@@ -206,7 +206,7 @@ export function RequestsPage() {
 
       {showCreate && user && (
         <form onSubmit={handleCreate} className="rounded-lg border border-line bg-surface p-6 space-y-4">
-          <h2 className="text-base font-bold text-ink">Buat permintaan jasa baru</h2>
+          <h2 className="text-base font-bold text-ink">Buat permintaan keahlian baru</h2>
           <p className="text-xs text-ink-2">
             Isi permintaan divalidasi otomatis terhadap daftar layanan terlarang (joki tugas, skripsi, ujian, atau konten ilegal akan ditolak).
           </p>
@@ -333,8 +333,8 @@ export function RequestsPage() {
 
       {!user ? (
         <EmptyState
-          title="Masuk untuk membuat atau melihat permintaan jasa"
-          description="Permintaan jasa yang kamu buat hanya ditampilkan kepada penyedia terverifikasi pada kategori dan zona kampus terkait."
+          title="Masuk untuk membuat atau melihat permintaan keahlian"
+          description="Permintaan keahlian yang kamu buat hanya ditampilkan kepada penyedia terverifikasi pada kategori dan zona kampus terkait."
           action={
             <Link
               to="https://login.beresinser.my.id"
@@ -345,12 +345,12 @@ export function RequestsPage() {
           }
         />
       ) : loading ? (
-        <LoadingState label="Memuat permintaan jasa..." />
+        <LoadingState label="Memuat permintaan keahlian..." />
       ) : error ? (
         <ErrorState message={error} onRetry={() => void loadData()} />
       ) : requests.length === 0 ? (
         <EmptyState
-          title="Belum ada permintaan jasa aktif"
+          title="Belum ada permintaan keahlian aktif"
           description="Jika layanan yang kamu cari belum tersedia di katalog, buat permintaan agar penyedia di sekitar kampus dapat mengajukan penawaran."
           action={
             <button

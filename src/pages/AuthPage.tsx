@@ -406,7 +406,7 @@ export function AuthPage() {
         <BrandLogo size={34} />
         <h1 className="text-2xl font-bold tracking-tight text-ink">Akses akun mahasiswa</h1>
         <p className="text-sm text-ink-2">
-          Satu akun dapat dipakai sebagai pencari jasa sekaligus penyedia jasa terverifikasi KTM.
+          Satu akun dapat dipakai sebagai pencari keahlian sekaligus penyedia keahlian terverifikasi KTM.
         </p>
       </div>
 

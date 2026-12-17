@@ -139,7 +139,7 @@ export function ProviderPublicPage() {
               <div className="rounded-xl border border-brand/25 bg-brand-soft/60 p-4 text-xs leading-relaxed text-brand space-y-1">
                 <p className="font-bold">Etalase publik penyedia kamu belum aktif</p>
                 <p className="text-ink-2">
-                  Selesaikan verifikasi KTM dan publikasikan jasa pertamamu di Workspace Penyedia agar halaman profil publik ini dapat dilihat mahasiswa lain.
+                  Selesaikan verifikasi KTM dan publikasikan keahlian pertamamu di Workspace Penyedia agar halaman profil publik ini dapat dilihat mahasiswa lain.
                 </p>
               </div>
 

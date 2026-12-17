@@ -585,15 +585,15 @@ export function OrdersPage() {
           title={roleView === 'penyedia' ? 'Belum ada pesanan masuk' : 'Belum ada pesanan'}
           description={
             roleView === 'penyedia'
-              ? 'Pesanan dari mahasiswa yang memilih jasamu akan muncul di sini dan diperbarui otomatis.'
-              : 'Cari jasa di katalog kampus atau buat permintaan jasa untuk memulai transaksi escrow pertama.'
+              ? 'Pesanan dari mahasiswa yang memilih keahlianmu akan muncul di sini dan diperbarui otomatis.'
+              : 'Cari keahlian di katalog kampus atau buat permintaan keahlian untuk memulai transaksi escrow pertama.'
           }
           action={
             <Link
               to={roleView === 'penyedia' ? '/penyedia' : '/'}
               className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
             >
-              {roleView === 'penyedia' ? 'Kelola etalase jasa' : 'Jelajahi katalog jasa'}
+              {roleView === 'penyedia' ? 'Kelola etalase keahlian' : 'Jelajahi katalog keahlian'}
             </Link>
           }
         />
@@ -618,7 +618,7 @@ export function OrdersPage() {
                       <StatusTag label={ord.status || 'MENUNGGU'} tone={orderStatusTone(ord.status)} />
                     </div>
                     <p className="mt-1.5 text-sm font-bold text-ink line-clamp-1">
-                      {ord.jasa?.judul || 'Pesanan jasa'}
+                      {ord.jasa?.judul || 'Pesanan keahlian'}
                     </p>
                     <p className="mt-1 text-xs text-ink-2">
                       {formatRupiah(ord.total_bayar ?? ord.harga_jasa)} · {formatDateWib(ord.jadwal_mulai)}
@@ -664,7 +664,7 @@ export function OrdersPage() {
                         />
                       </div>
                       <h2 className="text-lg font-bold text-ink">
-                        {activeOrder.jasa?.judul || 'Detail pesanan jasa'}
+                        {activeOrder.jasa?.judul || 'Detail pesanan keahlian'}
                       </h2>
                     </div>
                     <div className="flex items-center gap-2">
@@ -715,7 +715,7 @@ export function OrdersPage() {
                     </div>
                     <div>
                       <dt className="text-xs text-ink-2">
-                        {isProviderOnOrder ? 'Pembeli' : 'Penyedia jasa'}
+                        {isProviderOnOrder ? 'Pembeli' : 'Penyedia keahlian'}
                       </dt>
                       <dd className="font-medium text-ink">
                         {isProviderOnOrder

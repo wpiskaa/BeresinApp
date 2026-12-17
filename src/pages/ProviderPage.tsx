@@ -74,7 +74,7 @@ interface PortfolioItem {
   judul: string
   deskripsi?: string
   foto_url?: string
-  jasa_id?: string | null
+  keahlian_id?: string | null
 }
 
 interface IncomingRequest {
@@ -254,7 +254,7 @@ export function ProviderPage() {
         body: { mode_libur: next },
       })
       setModeLibur(next)
-      setNotice(next ? 'Mode libur diaktifkan. Jasa disembunyikan sementara dari pencarian.' : 'Etalase dibuka kembali.')
+      setNotice(next ? 'Mode libur diaktifkan. Keahlian disembunyikan sementara dari pencarian.' : 'Etalase dibuka kembali.')
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Gagal memperbarui status ketersediaan.')
     } finally {
@@ -265,23 +265,23 @@ export function ProviderPage() {
   async function createService(e: React.FormEvent) {
     e.preventDefault()
     const errMsg =
-      validateMinLength(judul, 5, 'Judul jasa') ||
+      validateMinLength(judul, 5, 'Judul keahlian') ||
       validateMinLength(deskripsi, 20, 'Deskripsi layanan') ||
-      validatePositiveNumber(harga, 1000, 100000000, 'Harga jasa') ||
+      validatePositiveNumber(harga, 1000, 100000000, 'Harga keahlian') ||
       validatePositiveNumber(durasiMenit, 15, 1440, 'Estimasi durasi (menit)')
     if (errMsg) {
       setNotice(errMsg)
       return
     }
     for (const file of servicePhotos) {
-      const imgErr = validateImageFile(file, 5, 'Foto jasa')
+      const imgErr = validateImageFile(file, 5, 'Foto keahlian')
       if (imgErr) {
         setNotice(imgErr)
         return
       }
     }
     if (!declBukanTerlarang || !declKeahlian || !declDiverifikasi) {
-      setNotice('Centang seluruh 3 pernyataan wajib penyedia sebelum menyimpan jasa.')
+      setNotice('Centang seluruh 3 pernyataan wajib penyedia sebelum menyimpan keahlian.')
       return
     }
     setBusy(true)
@@ -318,10 +318,10 @@ export function ProviderPage() {
       setHarga('')
       setServicePhotos([])
       setOpsiList([])
-      setNotice('Jasa berhasil disimpan sebagai draf. Klik tombol Publikasikan pada daftar jasa agar tayang di katalog.')
+      setNotice('Jasa berhasil disimpan sebagai draf. Klik tombol Publikasikan pada daftar keahlian agar tayang di katalog.')
       await loadProvider()
     } catch (err) {
-      setNotice(err instanceof ApiError ? err.message : 'Gagal menyimpan jasa.')
+      setNotice(err instanceof ApiError ? err.message : 'Gagal menyimpan keahlian.')
     } finally {
       setBusy(false)
     }
@@ -339,10 +339,10 @@ export function ProviderPage() {
           pernyataan_bersedia_diverifikasi: true,
         },
       })
-      setNotice(res.message || 'Jasa berhasil ditayangkan ke katalog publik.')
+      setNotice(res.message || 'Keahlian berhasil ditayangkan ke katalog publik.')
       await loadProvider()
     } catch (err) {
-      setNotice(err instanceof ApiError ? err.message : 'Gagal menayangkan jasa. Pastikan akun sudah terverifikasi KTM.')
+      setNotice(err instanceof ApiError ? err.message : 'Gagal menayangkan keahlian. Pastikan akun sudah terverifikasi KTM.')
     } finally {
       setBusy(false)
     }
@@ -353,10 +353,10 @@ export function ProviderPage() {
     setNotice(null)
     try {
       const res = await apiRequest(`/provider/services/${serviceId}`, { method: 'DELETE' })
-      setNotice(res.message || 'Jasa diarsipkan. Riwayat pesanan tetap tersimpan.')
+      setNotice(res.message || 'Keahlian diarsipkan. Riwayat pesanan tetap tersimpan.')
       await loadProvider()
     } catch (err) {
-      setNotice(err instanceof ApiError ? err.message : 'Gagal mengarsipkan jasa.')
+      setNotice(err instanceof ApiError ? err.message : 'Gagal mengarsipkan keahlian.')
     } finally {
       setBusy(false)
     }
@@ -372,10 +372,10 @@ export function ProviderPage() {
         .slice(0, 5)
         .forEach((f) => fd.append('foto[]', f))
       const res = await apiRequest(`/provider/services/${serviceId}/photos`, { method: 'POST', body: fd })
-      setNotice(res.message || 'Foto jasa berhasil diunggah.')
+      setNotice(res.message || 'Foto keahlian berhasil diunggah.')
       await loadProvider()
     } catch (err) {
-      setNotice(err instanceof ApiError ? err.message : 'Gagal mengunggah foto jasa.')
+      setNotice(err instanceof ApiError ? err.message : 'Gagal mengunggah foto keahlian.')
     } finally {
       setBusy(false)
     }
@@ -406,10 +406,10 @@ export function ProviderPage() {
       fd.append('harga_termasuk_biaya', editTermasukBiaya ? '1' : '0')
       const res = await apiRequest(`/provider/services/${serviceId}`, { method: 'PATCH', body: fd })
       setEditingServiceId(null)
-      setNotice(res.message || 'Perubahan jasa berhasil disimpan.')
+      setNotice(res.message || 'Perubahan keahlian berhasil disimpan.')
       await loadProvider()
     } catch (err) {
-      setNotice(err instanceof ApiError ? err.message : 'Gagal memperbarui jasa.')
+      setNotice(err instanceof ApiError ? err.message : 'Gagal memperbarui keahlian.')
     } finally {
       setBusy(false)
     }
@@ -420,10 +420,10 @@ export function ProviderPage() {
     setNotice(null)
     try {
       const res = await apiRequest(`/provider/services/${serviceId}/photos/${fotoId}`, { method: 'DELETE' })
-      setNotice(res.message || 'Foto jasa berhasil dihapus.')
+      setNotice(res.message || 'Foto keahlian berhasil dihapus.')
       await loadProvider()
     } catch (err) {
-      setNotice(err instanceof ApiError ? err.message : 'Gagal menghapus foto jasa.')
+      setNotice(err instanceof ApiError ? err.message : 'Gagal menghapus foto keahlian.')
     } finally {
       setBusy(false)
     }
@@ -438,7 +438,7 @@ export function ProviderPage() {
         setStatsByService((prev) => ({ ...prev, [serviceId]: res.data }))
       }
     } catch (err) {
-      setNotice(err instanceof ApiError ? err.message : 'Gagal memuat statistik jasa.')
+      setNotice(err instanceof ApiError ? err.message : 'Gagal memuat statistik keahlian.')
     } finally {
       setBusy(false)
     }
@@ -627,9 +627,9 @@ export function ProviderPage() {
     <div className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-10 sm:py-8 space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6">
         <div className="space-y-1">
-          <h1 className="text-2xl font-bold tracking-tight text-ink">Workspace penyedia jasa</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-ink">Workspace penyedia keahlian</h1>
           <p className="text-sm text-ink-2">
-            Kelola etalase jasa, jadwal dan kuota, portofolio karya, penawaran permintaan masuk, verifikasi KTM, serta rekening dan pencairan saldo escrow.
+            Kelola etalase keahlian, jadwal dan kuota, portofolio karya, penawaran permintaan masuk, verifikasi KTM, serta rekening dan pencairan saldo escrow.
           </p>
         </div>
 
@@ -684,7 +684,7 @@ export function ProviderPage() {
           <div className="flex gap-2 overflow-x-auto no-scrollbar border-b border-line pb-3" role="tablist">
             {(
               [
-                ['jasa', 'Etalase Jasa', String(services.length)],
+                ['jasa', 'Etalase Keahlian', String(services.length)],
                 ['portofolio', 'Portofolio', `${portfolio.length}/12`],
                 ['penawaran', 'Permintaan Masuk', String(incomingRequests.length)],
                 ['verifikasi', 'Verifikasi KTM', null],
@@ -725,11 +725,11 @@ export function ProviderPage() {
           {tab === 'jasa' && (
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_460px]">
               <section className="space-y-4">
-                <h2 className="text-base font-bold text-ink">Jasa saya ({services.length})</h2>
+                <h2 className="text-base font-bold text-ink">Keahlian saya ({services.length})</h2>
                 {services.length === 0 ? (
                   <EmptyState
-                    title="Belum ada jasa terdaftar"
-                    description="Tambahkan jasa melalui formulir di samping. Setelah disimpan sebagai draf, klik Publikasikan setelah akun terverifikasi KTM."
+                    title="Belum ada keahlian terdaftar"
+                    description="Tambahkan keahlian melalui formulir di samping. Setelah disimpan sebagai draf, klik Publikasikan setelah akun terverifikasi KTM."
                   />
                 ) : (
                   <div className="divide-y divide-line rounded-lg border border-line bg-surface">
@@ -822,7 +822,7 @@ export function ProviderPage() {
                               onClick={() => (isEditing ? setEditingServiceId(null) : startEditService(s))}
                               className="min-h-9 rounded-lg border border-line-strong bg-surface px-3 text-xs font-semibold text-ink hover:bg-subtle"
                             >
-                              {isEditing ? 'Batal edit' : 'Edit jasa'}
+                              {isEditing ? 'Batal edit' : 'Edit keahlian'}
                             </button>
                             <button
                               type="button"
@@ -859,10 +859,10 @@ export function ProviderPage() {
                               onSubmit={(e) => void saveEditService(e, s.id)}
                               className="rounded-lg border border-line bg-canvas p-4 space-y-3"
                             >
-                              <p className="text-xs font-bold text-ink">Perbarui informasi jasa</p>
+                              <p className="text-xs font-bold text-ink">Perbarui informasi keahlian</p>
                               <div>
                                 <label htmlFor={`ed-title-${s.id}`} className="mb-1 block text-xs font-semibold text-ink">
-                                  Judul jasa
+                                  Judul keahlian
                                 </label>
                                 <input
                                   id={`ed-title-${s.id}`}
@@ -961,11 +961,11 @@ export function ProviderPage() {
               </section>
 
               <form onSubmit={createService} className="rounded-lg border border-line bg-surface p-5 space-y-4">
-                <h2 className="text-base font-bold text-ink">Tambah jasa baru</h2>
+                <h2 className="text-base font-bold text-ink">Tambah keahlian baru</h2>
 
                 <div>
                   <label htmlFor="ps-title" className="mb-1 block text-xs font-semibold text-ink">
-                    Judul jasa (min. 5 karakter)
+                    Judul keahlian (min. 5 karakter)
                   </label>
                   <input
                     id="ps-title"
@@ -1078,7 +1078,7 @@ export function ProviderPage() {
 
                 <div>
                   <label htmlFor="ps-photos" className="mb-1 block text-xs font-semibold text-ink">
-                    Foto jasa (1 sampai 5 foto, maks. 5 MB/foto)
+                    Foto keahlian (1 sampai 5 foto, maks. 5 MB/foto)
                   </label>
                   <input
                     id="ps-photos"
@@ -1270,7 +1270,7 @@ export function ProviderPage() {
                   disabled={busy}
                   className="min-h-11 w-full rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
                 >
-                  {busy ? 'Menyimpan...' : 'Simpan draf jasa'}
+                  {busy ? 'Menyimpan...' : 'Simpan draf keahlian'}
                 </button>
               </form>
             </div>
@@ -1284,7 +1284,7 @@ export function ProviderPage() {
                 {portfolio.length === 0 ? (
                   <EmptyState
                     title="Portofolio masih kosong"
-                    description="Tambahkan maksimal 12 contoh hasil karyamu agar mahasiswa lebih yakin saat memilih jasamu."
+                    description="Tambahkan maksimal 12 contoh hasil karyamu agar mahasiswa lebih yakin saat memilih keahlianmu."
                   />
                 ) : (
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -1344,7 +1344,7 @@ export function ProviderPage() {
                 </div>
                 <div>
                   <label htmlFor="pf-svc" className="mb-1 block text-xs font-semibold text-ink">
-                    Kaitkan ke jasa (opsional)
+                    Kaitkan ke keahlian (opsional)
                   </label>
                   <select
                     id="pf-svc"
@@ -1400,11 +1400,11 @@ export function ProviderPage() {
           {tab === 'penawaran' && (
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_360px]">
               <section className="space-y-4">
-                <h2 className="text-base font-bold text-ink">Permintaan jasa kampus ({incomingRequests.length})</h2>
+                <h2 className="text-base font-bold text-ink">Permintaan keahlian kampus ({incomingRequests.length})</h2>
                 {incomingRequests.length === 0 ? (
                   <EmptyState
                     title="Belum ada permintaan yang cocok"
-                    description="Permintaan jasa mahasiswa sesuai kategori layanan aktifmu akan tampil di sini agar kamu bisa mengirim penawaran harga."
+                    description="Permintaan keahlian mahasiswa sesuai kategori layanan aktifmu akan tampil di sini agar kamu bisa mengirim penawaran harga."
                   />
                 ) : (
                   <div className="space-y-4">
@@ -1493,7 +1493,7 @@ export function ProviderPage() {
                           <StatusTag label={of.status || 'MENUNGGU'} tone={orderStatusTone(of.status)} />
                         </div>
                         <p className="text-xs text-ink-2">
-                          {of.permintaan?.judul || 'Permintaan jasa'} · {of.durasi_menit ?? '-'} menit
+                          {of.permintaan?.judul || 'Permintaan keahlian'} · {of.durasi_menit ?? '-'} menit
                         </p>
                       </div>
                     ))}
@@ -1514,7 +1514,7 @@ export function ProviderPage() {
                 />
               </div>
               <p className="text-sm text-ink-2">
-                Foto KTM hanya dapat dilihat oleh Admin verifikator dan disamarkan pada tampilan publik sesuai UU PDP. Tanpa verifikasi, jasa tidak tayang di katalog.
+                Foto KTM hanya dapat dilihat oleh Admin verifikator dan disamarkan pada tampilan publik sesuai UU PDP. Tanpa verifikasi, keahlian tidak tayang di katalog.
               </p>
               {verification?.catatan_admin && (
                 <p className="rounded-lg bg-subtle p-3 text-xs text-ink">

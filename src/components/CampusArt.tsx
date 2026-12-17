@@ -29,7 +29,7 @@ const SLIDES: PromoSlide[] = [
     badge: 'Lokasi Fleksibel Google Maps',
     title: 'Pesan untuk dirimu atau teman di titik mana saja',
     subtitle: 'Otomatis deteksi lokasimu saat ini, atau ketik alamat Google Maps temanmu di dalam maupun luar kampus.',
-    ctaLabel: 'Buat permintaan jasa',
+    ctaLabel: 'Buat permintaan keahlian',
     ctaTo: '/permintaan',
     bgClass: 'from-[#1C1917] via-[#292524] to-[#064E3B]',
     motif: 'maps',

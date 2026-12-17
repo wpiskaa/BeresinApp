@@ -140,7 +140,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       toast(
         nextRole === 'jasa'
           ? 'Mode Penyedia aktif. Kelola etalase & pesanan masuk di sini.'
-          : 'Mode Pencari aktif. Cari jasa mahasiswa di katalog.',
+          : 'Mode Pencari aktif. Cari keahlian mahasiswa di katalog.',
         'success',
       )
       navigate(nextRole === 'jasa' ? '/penyedia' : '/')
@@ -457,7 +457,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="flex w-full flex-wrap items-center justify-between gap-4 px-6 lg:px-10 lg:pr-44 py-5 text-xs text-ink-2">
           <div className="flex items-center gap-3">
             <BrandLogo size={22} wordmarkClassName="text-sm" />
-            <span>Marketplace jasa mahasiswa dengan lokasi fleksibel Google Maps dan proteksi escrow.</span>
+            <span>Marketplace keahlian mahasiswa dengan lokasi fleksibel Google Maps dan proteksi escrow.</span>
           </div>
           <div className="flex flex-wrap items-center gap-5">
             <Link to="/ketentuan" className="hover:text-ink underline-offset-4 hover:underline">
@@ -499,7 +499,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <BriefcaseIcon size={18} />
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-sm font-bold text-ink">Tambah atau Kelola Jasa</span>
+                  <span className="block text-sm font-bold text-ink">Tambah atau Kelola Keahlian</span>
                   <span className="block text-[11px] text-ink-2">
                     Atur harga, jadwal, foto, dan publikasi etalasemu
                   </span>
@@ -517,7 +517,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <span className="min-w-0">
                   <span className="block text-sm font-bold text-ink">Cek Permintaan Masuk</span>
                   <span className="block text-[11px] text-ink-2">
-                    Kirim penawaran langsung ke mahasiswa yang butuh jasamu
+                    Kirim penawaran langsung ke mahasiswa yang butuh keahlianmu
                   </span>
                 </span>
               </Link>
@@ -540,9 +540,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <BagIcon size={18} />
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-sm font-bold text-ink">Buat Pesanan Jasa</span>
+                  <span className="block text-sm font-bold text-ink">Buat Pesanan Keahlian</span>
                   <span className="block text-[11px] text-ink-2">
-                    Pilih jasa langsung dari katalog mahasiswa
+                    Pilih keahlian langsung dari katalog mahasiswa
                   </span>
                 </span>
               </Link>
@@ -556,7 +556,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <ListIcon size={18} />
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-sm font-bold text-ink">Buat Permintaan Jasa</span>
+                  <span className="block text-sm font-bold text-ink">Buat Permintaan Keahlian</span>
                   <span className="block text-[11px] text-ink-2">
                     Umumkan kebutuhanmu agar penyedia kirim penawaran
                   </span>
@@ -619,7 +619,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={() => setQuickCreateOpen((v) => !v)}
                 aria-expanded={quickCreateOpen}
-                aria-label={isProviderMode ? 'Kelola jasa atau cek permintaan masuk' : 'Buat pesanan atau permintaan jasa'}
+                aria-label={isProviderMode ? 'Kelola keahlian atau cek permintaan masuk' : 'Buat pesanan atau permintaan keahlian'}
                 className="beresin-glossy-btn -mt-6 flex h-13 w-13 items-center justify-center rounded-full text-white ring-4 ring-surface shadow-xl transition-transform duration-200 active:scale-95"
               >
                 <svg

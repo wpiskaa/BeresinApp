@@ -131,7 +131,7 @@ export function CheckoutPage() {
           className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-ink-2 hover:text-ink"
         >
           <ChevronLeftIcon size={18} />
-          Kembali ke detail jasa
+          Kembali ke detail keahlian
         </Link>
         <span className="text-xs font-semibold text-ink-2">Langkah 3 dari 4</span>
       </div>
@@ -280,7 +280,7 @@ export function CheckoutPage() {
           {/* Cost Breakdown */}
           <div className="space-y-2 border-t border-line pt-4 text-sm">
             <div className="flex justify-between text-ink-2">
-              <span>Harga jasa</span>
+              <span>Harga keahlian</span>
               <span>{formatRupiah(service.harga)}</span>
             </div>
             {extraCost > 0 && (

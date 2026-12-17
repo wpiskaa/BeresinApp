@@ -530,7 +530,7 @@ export function ProfilePage() {
     setNotice(null)
     try {
       const res = await apiRequest(`/favorites/${serviceId}`, { method: 'DELETE' })
-      setNotice(res.message || 'Jasa dihapus dari daftar favorit.')
+      setNotice(res.message || 'Keahlian dihapus dari daftar favorit.')
       await loadAccountData()
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Gagal menghapus favorit.')
@@ -573,7 +573,7 @@ export function ProfilePage() {
         <div className="space-y-1">
           <h1 className="text-2xl font-bold tracking-tight text-ink">Akun dan preferensi</h1>
           <p className="text-sm text-ink-2">
-            Kelola profil mahasiswa, kata sandi, perangkat aktif, notifikasi, jasa favorit, serta riwayat sanksi dan banding.
+            Kelola profil mahasiswa, kata sandi, perangkat aktif, notifikasi, keahlian favorit, serta riwayat sanksi dan banding.
           </p>
         </div>
         {user && (
@@ -1202,8 +1202,8 @@ export function ProfilePage() {
           {tab === 'favorit' && (
             favorites.length === 0 ? (
               <EmptyState
-                title="Belum ada jasa favorit"
-                description="Simpan jasa yang ingin kamu bandingkan atau pesan lagi di lain waktu dari halaman detail jasa."
+                title="Belum ada keahlian favorit"
+                description="Simpan keahlian yang ingin kamu bandingkan atau pesan lagi di lain waktu dari halaman detail keahlian."
                 action={
                   <Link
                     to="/"
@@ -1217,7 +1217,7 @@ export function ProfilePage() {
               <div className="divide-y divide-line rounded-lg border border-line bg-surface">
                 {favorites.map((fav) => {
                   const svcId = fav.jasa?.id || fav.jasa_id || fav.id
-                  const title = fav.jasa?.judul || fav.judul || 'Jasa tersimpan'
+                  const title = fav.jasa?.judul || fav.judul || 'Keahlian tersimpan'
                   const price = fav.jasa?.harga ?? fav.harga
                   return (
                     <div key={fav.id} className="flex flex-wrap items-center justify-between gap-3 p-4">

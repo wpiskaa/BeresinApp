@@ -59,7 +59,7 @@ export function OrderLifecycleStepper({ status }: { status?: string }) {
 }
 
 export function BookingStepper({ currentStep }: { currentStep: 1 | 2 | 3 | 4 }) {
-  const steps = ['Pilih Jasa', 'Detail & Jadwal', 'Bayar Escrow', 'Selesai']
+  const steps = ['Pilih Keahlian', 'Detail & Jadwal', 'Bayar Escrow', 'Selesai']
   return (
     <ol aria-label="Langkah pemesanan" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
       {steps.map((label, idx) => {

@@ -155,9 +155,9 @@ export function GoogleRegisterPage() {
                         <BagIcon size={18} />
                       </span>
                       <div>
-                        <p className="text-sm font-bold text-ink">Pencari Jasa</p>
+                        <p className="text-sm font-bold text-ink">Pencari Keahlian</p>
                         <p className="mt-0.5 text-[11px] leading-relaxed text-ink-2">
-                          Cari dan pesan jasa mahasiswa di sekitarmu dengan proteksi escrow.
+                          Cari dan pesan keahlian mahasiswa di sekitarmu dengan proteksi escrow.
                         </p>
                       </div>
                     </button>
@@ -180,7 +180,7 @@ export function GoogleRegisterPage() {
                         <BriefcaseIcon size={18} />
                       </span>
                       <div>
-                        <p className="text-sm font-bold text-ink">Penyedia Jasa</p>
+                        <p className="text-sm font-bold text-ink">Penyedia Keahlian</p>
                         <p className="mt-0.5 text-[11px] leading-relaxed text-ink-2">
                           Buka etalase keahlianmu, terima orderan, dan cairkan saldo dengan aman.
                         </p>

@@ -23,7 +23,7 @@ interface Category {
   id: string
   nama: string
   slug?: string
-  jasa_aktif_count?: number
+  keahlian_aktif_count?: number
 }
 
 interface ServiceItem {
@@ -178,7 +178,7 @@ export function CatalogPage() {
       setServices(rows)
       setTotal(res.meta?.total ?? rows.length)
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Gagal memuat daftar jasa.')
+      setError(err instanceof ApiError ? err.message : 'Gagal memuat daftar keahlian.')
     } finally {
       setLoading(false)
     }
@@ -302,7 +302,7 @@ export function CatalogPage() {
         >
           <div className="relative flex-1">
             <label htmlFor="catalog-search" className="sr-only">
-              Cari jasa di Beresin
+              Cari keahlian di Beresin
             </label>
             <SearchIcon
               size={18}
@@ -348,7 +348,7 @@ export function CatalogPage() {
                 to="/permintaan"
                 className="inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-brand hover:underline"
               >
-                Belum ketemu jasanya? Buat permintaan jasa
+                Belum ketemu keahliannya? Buat permintaan keahlian
               </Link>
             )}
           </div>
@@ -654,7 +654,7 @@ export function CatalogPage() {
           <div
             className="flex items-center gap-2 overflow-x-auto pb-1.5"
             role="tablist"
-            aria-label="Pilih kategori jasa"
+            aria-label="Pilih kategori keahlian"
           >
             <button
               type="button"
@@ -693,7 +693,7 @@ export function CatalogPage() {
       <section aria-label="Filter dan urutan" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
           <div className="flex items-center gap-2">
-            <h2 className="text-sm sm:text-base font-bold text-ink">Rekomendasi Jasa</h2>
+            <h2 className="text-sm sm:text-base font-bold text-ink">Rekomendasi Keahlian</h2>
             <span className="rounded-full bg-subtle px-2.5 py-0.5 text-xs font-semibold text-ink-2">
               {loading ? '...' : `${total}`}
             </span>
@@ -808,28 +808,28 @@ export function CatalogPage() {
       </section>
 
       {/* Tokopedia-style Dense Product Card Grid (2 cols mobile, 3 cols tablet, 4 cols desktop) */}
-      <section aria-label="Daftar jasa">
+      <section aria-label="Daftar keahlian">
         {loading ? (
           <CatalogSkeleton count={10} />
         ) : error ? (
           <ErrorState message={error} onRetry={() => void fetchServices()} />
         ) : services.length === 0 ? (
           <EmptyState
-            title="Belum ada jasa yang cocok"
-            description="Coba ubah kata kunci pencarian, atau buat permintaan jasa agar penyedia di sekitarmu dapat mengirim penawaran."
+            title="Belum ada keahlian yang cocok"
+            description="Coba ubah kata kunci pencarian, atau buat permintaan keahlian agar penyedia di sekitarmu dapat mengirim penawaran."
             action={
               <div className="flex flex-wrap justify-center sm:justify-start gap-2.5">
                 <Link
                   to="/permintaan"
                   className="beresin-glossy-btn inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold text-white"
                 >
-                  Buat permintaan jasa
+                  Buat permintaan keahlian
                 </Link>
                 <Link
                   to="/penyedia"
                   className="inline-flex min-h-11 items-center rounded-xl border border-line-strong bg-surface px-4 text-sm font-semibold text-ink hover:bg-subtle"
                 >
-                  Buka jasa sebagai penyedia
+                  Buka keahlian sebagai penyedia
                 </Link>
               </div>
             }
