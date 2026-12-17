@@ -26,59 +26,6 @@ interface StatusPayload {
   waktu?: string
 }
 
-function renderInlineBold(text: string) {
-  const parts = text.split(/(\*\*[^*]+\*\*)/g)
-  return parts.map((part, idx) =>
-    part.startsWith('**') && part.endsWith('**') ? (
-      <strong key={idx} className="font-semibold text-ink">
-        {part.slice(2, -2)}
-      </strong>
-    ) : (
-      <span key={idx}>{part}</span>
-    ),
-  )
-}
-
-function SimpleMarkdown({ content }: { content: string }) {
-  const lines = content.split(/\r?\n/)
-  return (
-    <div className="space-y-2.5 text-sm leading-relaxed text-ink-2">
-      {lines.map((raw, idx) => {
-        const line = raw.trim()
-        if (!line) return <div key={idx} className="h-1" />
-        if (line.startsWith('### ')) {
-          return (
-            <h4 key={idx} className="pt-2 text-sm font-bold text-ink">
-              {renderInlineBold(line.slice(4))}
-            </h4>
-          )
-        }
-        if (line.startsWith('## ')) {
-          return (
-            <h3 key={idx} className="pt-3 text-base font-bold text-ink">
-              {renderInlineBold(line.slice(3))}
-            </h3>
-          )
-        }
-        if (line.startsWith('# ')) {
-          return (
-            <h2 key={idx} className="pt-2 text-lg font-bold text-ink">
-              {renderInlineBold(line.slice(2))}
-            </h2>
-          )
-        }
-        if (line.startsWith('- ') || line.startsWith('* ')) {
-          return (
-            <p key={idx} className="pl-4 before:mr-2 before:content-['•']">
-              {renderInlineBold(line.slice(2))}
-            </p>
-          )
-        }
-        return <p key={idx}>{renderInlineBold(line)}</p>
-      })}
-    </div>
-  )
-}
 
 export function TermsStatusPage() {
   const { user } = useAuth()
@@ -195,35 +142,31 @@ export function TermsStatusPage() {
                 />
               </div>
 
-              {terms ? (
-                <div className="space-y-3 text-sm text-ink-2">
-                  {terms.ringkasan_perubahan && (
-                    <div className="rounded-lg bg-brand-soft p-3.5 text-brand">
-                      <p className="font-semibold">Ringkasan perubahan:</p>
-                      <p>{terms.ringkasan_perubahan}</p>
-                    </div>
-                  )}
-                  {terms.isi_markdown && <SimpleMarkdown content={terms.isi_markdown} />}
-                  {user && (
-                    <div className="border-t border-line pt-4 space-y-2">
-                      <button
-                        type="button"
-                        disabled={sending}
-                        onClick={() => void handleAcceptTerms()}
-                        className="min-h-11 rounded-lg bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
-                      >
-                        Saya menyetujui S&K versi {terms.nomor_versi}
-                      </button>
-                      {acceptMsg && (
-                        <p role="status" className="text-xs font-medium text-brand">
-                          {acceptMsg}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <article className="space-y-5 text-sm leading-relaxed text-ink-2">
+              <div className="space-y-5 text-sm leading-relaxed text-ink-2">
+                <header className="space-y-1 border-b border-line pb-4">
+                  <h3 className="text-xl font-bold text-ink">Syarat dan Ketentuan Beresin</h3>
+                  <p>Versi {terms?.nomor_versi || '1.0'}</p>
+                </header>
+                <p>Ringkasan perubahan:</p>
+                <p>Versi awal Syarat dan Ketentuan Beresin.</p>
+                <section><h3 className="font-bold text-ink">1. Peran platform</h3><p>Beresin adalah penyelenggara transaksi, bukan pemberi kerja. Pekerjaan dikerjakan oleh Penyedia Jasa dan menjadi tanggung jawab Penyedia Jasa.</p></section>
+                <section><h3 className="font-bold text-ink">2. Pembayaran</h3><p>Seluruh pembayaran dilakukan melalui payment gateway resmi. Pembayaran tunai atau transfer langsung ke rekening Penyedia Jasa tidak dilindungi escrow dan tidak dapat disengketakan melalui platform.</p></section>
+                <section><h3 className="font-bold text-ink">3. Escrow dan pengembalian dana</h3><p>Dana ditahan sampai pesanan selesai. Pengembalian dana mengikuti matriks pembatalan dan keputusan admin atas sengketa.</p></section>
+                <section><h3 className="font-bold text-ink">4. Kewajiban pengguna</h3><p>Pengguna wajib memberikan data yang benar, menjaga kerahasiaan kata sandi, tidak memalsukan identitas, dan tidak melakukan transaksi di luar platform.</p></section>
+                <section><h3 className="font-bold text-ink">5. Layanan terlarang</h3><p>Jasa akademik tidak sah, konten ilegal, jasa keuangan, jual beli data pribadi, kekerasan, penipuan, dan manipulasi reputasi dilarang.</p></section>
+                <section><h3 className="font-bold text-ink">6. Sanksi</h3><p>Pelanggaran dikenai tangga sanksi: peringatan, pembatasan fitur, penangguhan, hingga blokir permanen.</p></section>
+                <section><h3 className="font-bold text-ink">7. Asisten AI</h3><p>Asisten Beresin adalah asisten AI, bukan admin. Jawabannya bersifat informatif dan tidak mengikat platform. Keputusan refund, sanksi, dan penutupan akun hanya dibuat admin.</p></section>
+                <section><h3 className="font-bold text-ink">8. Data pribadi</h3><p>Data pribadi diproses sesuai UU PDP. Foto KTM hanya diakses admin verifikator. Transkrip percakapan AI disimpan maksimal 90 hari.</p></section>
+                <a href="https://terms.beresinser.my.id" target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-dark">Baca Syarat dan Ketentuan Lengkap</a>
+                {user && (
+                  <div className="border-t border-line pt-4 space-y-2">
+                    <button type="button" disabled={sending || !terms} onClick={() => void handleAcceptTerms()} className="min-h-11 rounded-lg bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-dark disabled:opacity-50">Saya menyetujui S&K versi {terms?.nomor_versi || '1.0'}</button>
+                    {acceptMsg && <p role="status" className="text-xs font-medium text-brand">{acceptMsg}</p>}
+                  </div>
+                )}
+              </div>
+              {false && (
+                <article className="hidden">
                   <header className="space-y-1 border-b border-line pb-4">
                     <h3 className="text-xl font-bold text-ink">Syarat dan Ketentuan Penggunaan KampusJasa</h3>
                     <p>Versi 1.0 | Berlaku sejak: [tanggal]</p>
