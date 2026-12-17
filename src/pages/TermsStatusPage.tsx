@@ -149,7 +149,7 @@ export function TermsStatusPage() {
                 </header>
                 <p>Ringkasan perubahan:</p>
                 <p>Versi awal Syarat dan Ketentuan Beresin.</p>
-                <section><h3 className="font-bold text-ink">1. Peran platform</h3><p>Beresin adalah penyelenggara transaksi, bukan pemberi kerja. Pekerjaan dikerjakan oleh Penyedia Jasa dan menjadi tanggung jawab Penyedia Jasa.</p></section>
+                <section><h3 className="font-bold text-ink">1. Peran platform</h3><p>Beresin bertindak sebagai perantara yang mempertemukan pihak yang memiliki keahlian dengan pihak yang membutuhkannya. Beresin menyediakan sarana komunikasi, pemesanan, pembayaran, dan penanganan sengketa, tetapi bukan pihak yang mengerjakan jasa dan bukan pemberi kerja. Pelaksanaan serta kualitas jasa menjadi tanggung jawab Penyedia Jasa.</p></section>
                 <section><h3 className="font-bold text-ink">2. Pembayaran</h3><p>Seluruh pembayaran dilakukan melalui payment gateway resmi. Pembayaran tunai atau transfer langsung ke rekening Penyedia Jasa tidak dilindungi escrow dan tidak dapat disengketakan melalui platform.</p></section>
                 <section><h3 className="font-bold text-ink">3. Escrow dan pengembalian dana</h3><p>Dana ditahan sampai pesanan selesai. Pengembalian dana mengikuti matriks pembatalan dan keputusan admin atas sengketa.</p></section>
                 <section><h3 className="font-bold text-ink">4. Kewajiban pengguna</h3><p>Pengguna wajib memberikan data yang benar, menjaga kerahasiaan kata sandi, tidak memalsukan identitas, dan tidak melakukan transaksi di luar platform.</p></section>
