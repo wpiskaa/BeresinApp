@@ -652,6 +652,21 @@ export function ProviderPage() {
           <p className="text-sm text-ink-2">
             Kelola etalase keahlian, jadwal dan kuota, portofolio karya, penawaran permintaan masuk, verifikasi KTM, serta rekening dan pencairan saldo escrow.
           </p>
+          <div className="mt-3 flex items-center gap-2 text-xs font-semibold">
+            <span className="text-ink-2">Status verifikasi KTM:</span>
+            <StatusTag
+              label={
+                verification?.status === 'DISETUJUI'
+                  ? 'Terverifikasi'
+                  : verification?.status === 'DITOLAK'
+                    ? 'Ditolak'
+                    : verification?.status
+                      ? 'Menunggu pemeriksaan'
+                      : 'Belum diajukan'
+              }
+              tone={verification?.status === 'DISETUJUI' ? 'ok' : verification?.status === 'DITOLAK' ? 'err' : 'wait'}
+            />
+          </div>
         </div>
 
          {user && (
@@ -678,7 +693,7 @@ export function ProviderPage() {
       {!user ? (
         <EmptyState
           title="Masuk untuk mengakses workspace penyedia"
-          description="Kamu dapat mengaktifkan peran penyedia dari akun yang sama tanpa membuat akun baru."
+          description="Workspace ini hanya tersedia untuk akun yang terdaftar sebagai Penyedia."
           action={
             <Link
               to="https://login.beresinser.my.id"
