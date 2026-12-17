@@ -118,7 +118,7 @@ const DAY_LABELS: Record<number, string> = {
 }
 
 export function ProviderPage() {
-  const { user, switchRole } = useAuth()
+  const { user } = useAuth()
   const [searchParams] = useSearchParams()
   const [tab, setTab] = useState<ProviderTab>('jasa')
 
@@ -199,7 +199,7 @@ export function ProviderPage() {
   const [nominalTarik, setNominalTarik] = useState('')
 
   const loadProvider = useCallback(async () => {
-    if (!user) {
+    if (!user || user.role_aktif !== 'jasa') {
       setLoading(false)
       return
     }
@@ -264,6 +264,10 @@ export function ProviderPage() {
 
   async function createService(e: React.FormEvent) {
     e.preventDefault()
+    if (user?.role_aktif !== 'jasa') {
+      setNotice('Mode Penyedia diperlukan untuk membuat keahlian.')
+      return
+    }
     const errMsg =
       validateMinLength(judul, 5, 'Judul keahlian') ||
       validateMinLength(deskripsi, 20, 'Deskripsi layanan') ||
@@ -633,18 +637,10 @@ export function ProviderPage() {
           </p>
         </div>
 
-        {user && (
-          <div className="flex flex-wrap items-center gap-2">
-            {user.role_aktif !== 'jasa' && (
-              <button
-                type="button"
-                onClick={() => void switchRole('jasa')}
-                className="min-h-11 rounded-lg bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-dark"
-              >
-                Aktifkan peran penyedia
-              </button>
-            )}
-            <button
+         {user && (
+           <div className="flex flex-wrap items-center gap-2">
+             <button
+
               type="button"
               disabled={busy}
               onClick={() => void toggleHoliday()}

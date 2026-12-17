@@ -25,6 +25,14 @@ export interface AuthUser {
   status_verifikasi?: string
 }
 
+export function isProviderAccount(user?: AuthUser | null): boolean {
+  return user?.role_aktif === 'jasa'
+}
+
+export function isBuyerAccount(user?: AuthUser | null): boolean {
+  return user?.role_aktif === 'user'
+}
+
 export function isAdminAccount(user?: AuthUser | null): boolean {
   if (!user) return false
   if (user.is_admin === true) return true

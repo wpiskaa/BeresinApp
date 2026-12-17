@@ -1,10 +1,10 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, type ReactElement } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { AppShell } from './components/AppShell'
 import { FeedbackProvider } from './components/FeedbackProvider'
 import { LoadingState } from './components/UiStates'
 import { setTokens } from './lib/api'
-import { AuthProvider, isAdminAccount, useAuth } from './lib/auth-context'
+import { AuthProvider, isAdminAccount, isBuyerAccount, isProviderAccount, useAuth } from './lib/auth-context'
 import { AuthPage } from './pages/AuthPage'
 import { CatalogPage } from './pages/CatalogPage'
 import { GoogleRegisterPage } from './pages/GoogleRegisterPage'
@@ -147,6 +147,17 @@ function PageFallback() {
   )
 }
 
+function RoleRoute({ role, children }: { role: 'user' | 'jasa' | 'admin'; children: ReactElement }) {
+  const { user, loading } = useAuth()
+
+  if (loading) return <PageFallback />
+  if (!user) return <Navigate to="/auth" replace />
+
+  const allowed = role === 'admin' ? isAdminAccount(user) : role === 'jasa' ? isProviderAccount(user) : isBuyerAccount(user)
+  if (!allowed) return <Navigate to={role === 'jasa' ? '/' : '/penyedia'} replace />
+  return children
+}
+
 function MainRoutesWithShell() {
   const { user, loading } = useAuth()
   const location = useLocation()
@@ -173,17 +184,17 @@ function MainRoutesWithShell() {
         <Routes>
           <Route path="/" element={<CatalogPage />} />
           <Route path="/jasa/:id" element={<ServiceDetailPage />} />
-          <Route path="/pesan/:serviceId" element={<CheckoutPage />} />
-          <Route path="/pembayaran/:orderId" element={<PaymentPage />} />
+          <Route path="/pesan/:serviceId" element={<RoleRoute role="user"><CheckoutPage /></RoleRoute>} />
+          <Route path="/pembayaran/:orderId" element={<RoleRoute role="user"><PaymentPage /></RoleRoute>} />
           <Route path="/pesanan" element={<OrdersPage />} />
           <Route path="/pesanan/:orderId" element={<OrdersPage />} />
-          <Route path="/permintaan" element={<RequestsPage />} />
-          <Route path="/penyedia" element={<ProviderPage />} />
+          <Route path="/permintaan" element={<RoleRoute role="user"><RequestsPage /></RoleRoute>} />
+          <Route path="/penyedia" element={<RoleRoute role="jasa"><ProviderPage /></RoleRoute>} />
           <Route path="/penyedia/:userId" element={<ProviderPublicPage />} />
           <Route path="/profil" element={<ProfilePage />} />
           <Route path="/alamat" element={<AddressesPage />} />
           <Route path="/ketentuan" element={<TermsStatusPage />} />
-          <Route path="/admin" element={<AdminPage />} />
+          <Route path="/admin" element={<RoleRoute role="admin"><AdminPage /></RoleRoute>} />
           <Route path="/auth" element={<AuthPage />} />
           <Route path="/auth/callback" element={<AuthPage />} />
           <Route path="/auth/google/callback" element={<AuthPage />} />
