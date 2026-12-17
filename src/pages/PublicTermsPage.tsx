@@ -1,3 +1,5 @@
+import { useState } from 'react'
+
 const paragraphs = [
   'Syarat dan Ketentuan Penggunaan Beresin',
   'Versi 1.0 | Berlaku sejak: 17 Desember 2026',
@@ -32,5 +34,51 @@ const tableRows = [
 ]
 
 export function PublicTermsPage() {
-  return <main className="min-h-screen px-4 py-8 sm:px-6 lg:px-8"><article className="mx-auto max-w-4xl rounded-2xl border border-line bg-surface p-6 shadow-sm sm:p-10"><div className="space-y-5 text-sm leading-7 text-ink-2">{paragraphs.map((text, i) => /^\d+\.|^Lampiran A:|^A\.\d+\./.test(text) ? <h2 key={i} className="pt-4 text-lg font-bold text-ink">{text}</h2> : <p key={i}>{text}</p>)}{tableRows.map((rows, i) => <div key={i} className="overflow-x-auto"><table className="w-full min-w-[680px] border-collapse text-left text-xs">{rows.map((row, j) => <tr key={j}>{row.split(' | ').map((cell, k) => <td key={k} className="border border-line p-2">{cell}</td>)}</tr>)}</table></div>)}</div></article></main>
+  const [open, setOpen] = useState<string | null>('1')
+  void tableRows
+  const sectionGroups = (() => {
+    const result: Array<{ id: string; title: string; content: string[] }> = []
+    let current: { id: string; title: string; content: string[] } | null = null
+    for (const text of paragraphs.slice(4)) {
+      const match = text.match(/^(\\d+|Lampiran A|A\\.\\d+)\\./)
+      if (match) {
+        current = { id: match[1].replace(/\\./g, '-'), title: text, content: [] }
+        result.push(current)
+      } else if (current) current.content.push(text)
+    }
+    return result
+  })()
+
+  return (
+    <main className="min-h-screen bg-canvas px-4 py-6 text-ink sm:px-6 lg:px-8">
+      <article className="mx-auto max-w-5xl overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
+        <header className="border-b border-line bg-surface px-6 py-8 sm:px-10">
+          <p className="mb-3 text-sm font-bold uppercase tracking-[0.2em] text-brand">Beresin</p>
+          <h1 className="max-w-3xl text-3xl font-bold tracking-tight sm:text-4xl">{paragraphs[0]}</h1>
+          <p className="mt-3 text-sm text-ink-2">{paragraphs[1]}</p>
+          <p className="mt-6 max-w-3xl text-sm leading-7 text-ink-2">{paragraphs[2]}</p>
+          <a href="mailto:admin@beresinser.my.id" className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-brand px-4 text-sm font-bold text-white hover:bg-brand-dark">Hubungi Admin</a>
+        </header>
+        <div className="border-b border-line bg-brand-soft px-6 py-4 text-sm text-ink-2 sm:px-10">Gunakan daftar bagian di bawah untuk membaca ketentuan yang relevan.</div>
+        <div className="divide-y divide-line">
+          {sectionGroups.map((section) => {
+            const isOpen = open === section.id
+            return (
+              <section key={section.id} id={section.id}>
+                <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : section.id)} className="flex w-full items-center justify-between gap-4 px-6 py-5 text-left hover:bg-canvas sm:px-10">
+                  <span className="text-base font-bold text-ink">{section.title}</span>
+                  <span className="text-xl font-semibold text-brand" aria-hidden="true">{isOpen ? '−' : '+'}</span>
+                </button>
+                {isOpen && <div className="space-y-3 px-6 pb-6 text-sm leading-7 text-ink-2 sm:px-10">{section.content.map((text, index) => <p key={index}>{text}</p>)}</div>}
+              </section>
+            )
+          })}
+        </div>
+        <footer className="border-t border-line px-6 py-6 text-sm text-ink-2 sm:px-10">
+          <p>Butuh bantuan terkait ketentuan atau transaksi?</p>
+          <a href="mailto:admin@beresinser.my.id" className="mt-2 inline-block font-bold text-brand hover:underline">admin@beresinser.my.id</a>
+        </footer>
+      </article>
+    </main>
+  )
 }
