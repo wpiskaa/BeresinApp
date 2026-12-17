@@ -40,9 +40,10 @@ export function PublicTermsPage() {
     const result: Array<{ id: string; title: string; content: string[] }> = []
     let current: { id: string; title: string; content: string[] } | null = null
     for (const text of paragraphs.slice(4)) {
-      const match = text.match(/^(\\d+|Lampiran A|A\\.\\d+)\\./)
+      const match = text.match(/^(\d+\.|Lampiran A:|A\.\d+\.)/)
       if (match) {
-        current = { id: match[1].replace(/\\./g, '-'), title: text, content: [] }
+        const id = match[1].replace(/[^a-zA-Z0-9]+/g, '-').toLowerCase()
+        current = { id, title: text, content: [] }
         result.push(current)
       } else if (current) current.content.push(text)
     }
@@ -69,7 +70,18 @@ export function PublicTermsPage() {
                   <span className="text-base font-bold text-ink">{section.title}</span>
                   <span className="text-xl font-semibold text-brand" aria-hidden="true">{isOpen ? '−' : '+'}</span>
                 </button>
-                {isOpen && <div className="space-y-3 px-6 pb-6 text-sm leading-7 text-ink-2 sm:px-10">{section.content.map((text, index) => <p key={index}>{text}</p>)}</div>}
+                {isOpen && (
+                  <div className="space-y-3 px-6 pb-6 text-sm leading-7 text-ink-2 sm:px-10">
+                    {section.content.map((text, index) => <p key={index}>{text}</p>)}
+                    {section.title.startsWith('Lampiran A') && tableRows.map((rows, tableIndex) => (
+                      <div key={tableIndex} className="overflow-x-auto pt-2">
+                        <table className="w-full min-w-[680px] border-collapse text-left text-xs">
+                          <tbody>{rows.map((row, rowIndex) => <tr key={rowIndex}>{row.split(' | ').map((cell, cellIndex) => <td key={cellIndex} className="border border-line p-2 align-top">{cell}</td>)}</tr>)}</tbody>
+                        </table>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </section>
             )
           })}
