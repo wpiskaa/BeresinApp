@@ -318,7 +318,7 @@ export function ProviderPage() {
       setHarga('')
       setServicePhotos([])
       setOpsiList([])
-      setNotice('Jasa berhasil disimpan sebagai draf. Klik tombol Publikasikan pada daftar keahlian agar tayang di katalog.')
+      setNotice('Keahlian berhasil disimpan sebagai draf. Klik tombol Publikasikan pada daftar keahlian agar tayang di katalog.')
       await loadProvider()
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Gagal menyimpan keahlian.')

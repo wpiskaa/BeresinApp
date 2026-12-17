@@ -58,6 +58,6 @@ export const DEFAULT_CATEGORIES: DefaultCategory[] = [
     id: 'lainnya',
     nama: 'Lainnya',
     slug: 'lainnya',
-    deskripsi: 'Kebutuhan jasa mahasiswa lainnya yang aman, legal, dan tidak melanggar aturan akademik.',
+    deskripsi: 'Kebutuhan keahlian mahasiswa lainnya yang aman, legal, dan tidak melanggar aturan akademik.',
   },
 ]
