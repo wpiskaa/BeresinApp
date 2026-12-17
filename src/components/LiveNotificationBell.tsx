@@ -206,7 +206,7 @@ export function LiveNotificationBell({
     seenIdsRef.current.clear()
     initializedRef.current = false
     void syncLive(true)
-    const timer = window.setInterval(() => void syncLive(true), 10000)
+    const timer = window.setInterval(() => void syncLive(true), 60000)
     return () => window.clearInterval(timer)
   }, [syncLive])
 
