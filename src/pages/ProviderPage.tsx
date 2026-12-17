@@ -27,6 +27,15 @@ interface ProviderService {
   fotos?: Array<{ id?: number | string; url?: string }>
 }
 
+function normalizeProviderServices(value: unknown): ProviderService[] | null {
+  if (Array.isArray(value)) return value as ProviderService[]
+  if (!value || typeof value !== 'object') return null
+  const payload = value as { data?: unknown; services?: unknown }
+  if (Array.isArray(payload.data)) return payload.data as ProviderService[]
+  if (Array.isArray(payload.services)) return payload.services as ProviderService[]
+  return null
+}
+
 interface ServiceStats {
   dilihat: number
   jumlah_dipesan: number
@@ -216,7 +225,11 @@ export function ProviderPage() {
         apiRequest<IncomingRequest[]>('/provider/requests'),
         apiRequest<MyOfferItem[]>('/provider/offers'),
       ])
-      if (sRes.status === 'fulfilled' && Array.isArray(sRes.value.data)) setServices(sRes.value.data)
+      if (sRes.status === 'fulfilled') {
+        const serviceList = normalizeProviderServices(sRes.value.data)
+        if (serviceList) setServices(serviceList)
+        else setError('Daftar keahlian dari server tidak dapat dibaca. Hubungi Admin.')
+      }
       if (bRes.status === 'fulfilled' && bRes.value.data) setBalance(bRes.value.data)
       if (bkRes.status === 'fulfilled' && Array.isArray(bkRes.value.data)) {
         setBanks(bkRes.value.data)
