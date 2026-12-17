@@ -56,6 +56,11 @@ interface SanctionItem {
   created_at?: string
 }
 
+interface VerificationInfo {
+  status?: string
+  catatan_admin?: string | null
+}
+
 interface AppealItem {
   id: string
   sanksi_id?: string
@@ -148,6 +153,7 @@ export function ProfilePage() {
   const [favorites, setFavorites] = useState<FavoriteItem[]>([])
   const [sanctions, setSanctions] = useState<SanctionItem[]>([])
   const [appeals, setAppeals] = useState<AppealItem[]>([])
+  const [verification, setVerification] = useState<VerificationInfo | null>(null)
 
   const [deletePassword, setDeletePassword] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -206,7 +212,7 @@ export function ProfilePage() {
     setLoading(true)
     setError(null)
     try {
-      const [pRes, dRes, nRes, npRes, fRes, sRes, aRes] = await Promise.allSettled([
+      const [pRes, dRes, nRes, npRes, fRes, sRes, aRes, vRes] = await Promise.allSettled([
         apiRequest<Record<string, unknown>>('/profile'),
         apiRequest<DeviceItem[]>('/devices'),
         apiRequest<NotificationItem[]>('/notifications', { query: { per_page: 30 } }),
@@ -214,6 +220,7 @@ export function ProfilePage() {
         apiRequest<FavoriteItem[]>('/favorites'),
         apiRequest<SanctionItem[]>('/sanctions/mine'),
         apiRequest<AppealItem[]>('/appeals/mine'),
+        apiRequest<VerificationInfo>('/verification/mine'),
       ])
 
       if (pRes.status === 'fulfilled' && pRes.value.data) {
@@ -250,6 +257,7 @@ export function ProfilePage() {
         if (sRes.value.data[0]?.id) setAppealSanctionId((prev) => prev || sRes.value.data[0].id)
       }
       if (aRes.status === 'fulfilled' && Array.isArray(aRes.value.data)) setAppeals(aRes.value.data)
+      if (vRes.status === 'fulfilled' && vRes.value.data) setVerification(vRes.value.data)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Gagal memuat data akun.')
     } finally {
@@ -713,6 +721,19 @@ export function ProfilePage() {
 
           {tab === 'profil' && (
             <div className="space-y-5 max-w-3xl">
+              {user.role_aktif === 'jasa' && (
+                <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-base font-bold text-ink">Status pengajuan verifikasi KTM</h2>
+                      <p className="mt-1 text-xs leading-5 text-ink-2">Verifikasi diperlukan sebelum keahlian dapat dipublikasikan di katalog.</p>
+                    </div>
+                    <StatusTag label={verification?.status === 'DISETUJUI' ? 'Terverifikasi' : verification?.status === 'DITOLAK' ? 'Ditolak' : verification?.status ? 'Menunggu pemeriksaan' : 'Belum diajukan'} tone={verification?.status === 'DISETUJUI' ? 'ok' : verification?.status === 'DITOLAK' ? 'err' : 'wait'} />
+                  </div>
+                  {verification?.catatan_admin && <p className="mt-3 rounded-lg bg-subtle px-3 py-2 text-xs text-ink-2">Catatan Admin: {verification.catatan_admin}</p>}
+                  <Link to="/penyedia?tab=verifikasi" className="mt-4 inline-flex min-h-10 items-center rounded-lg bg-brand px-3.5 text-xs font-semibold text-white hover:bg-brand-dark">{verification?.status ? 'Lihat pengajuan' : 'Ajukan verifikasi'}</Link>
+                </section>
+              )}
               {/* 1. Foto Profil di Atas */}
               <form onSubmit={uploadAvatar} className="rounded-2xl border border-line bg-surface p-5 sm:p-6 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
