@@ -48,7 +48,6 @@ export function isAdminAccount(user?: AuthUser | null): boolean {
     })
     if (hasAdminRole) return true
   }
-  if (typeof user.email === 'string' && user.email.toLowerCase().startsWith('admin@')) return true
   return false
 }
 
