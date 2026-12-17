@@ -9,6 +9,7 @@ import { AuthPage } from './pages/AuthPage'
 import { CatalogPage } from './pages/CatalogPage'
 import { GoogleRegisterPage } from './pages/GoogleRegisterPage'
 import { needsBiodataOnboarding, OnboardingBiodataPage } from './pages/OnboardingBiodataPage'
+import { PublicTermsPage } from './pages/PublicTermsPage'
 
 const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })))
 const AddressesPage = lazy(() => import('./pages/AddressesPage').then((m) => ({ default: m.AddressesPage })))
@@ -34,6 +35,7 @@ const MAIN_URL =
   (import.meta.env.VITE_MAIN_URL as string | undefined)?.replace(/\/+$/, '') || 'https://beresinser.my.id'
 const AUTH_HOST = new URL(AUTH_URL).hostname
 const MAIN_HOST = new URL(MAIN_URL).hostname
+const TERMS_HOST = (import.meta.env.VITE_TERMS_HOST as string | undefined)?.trim().toLowerCase() || 'terms.beresinser.my.id'
 
 function extractOAuthTokens(search: string, hash: string, pathname: string) {
   const queryParams = new URLSearchParams(search)
@@ -207,6 +209,8 @@ function MainRoutesWithShell() {
 }
 
 export default function App() {
+  if (window.location.hostname === TERMS_HOST) return <PublicTermsPage />
+
   return (
     <AuthProvider>
       <FeedbackProvider>
