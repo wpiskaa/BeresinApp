@@ -99,6 +99,7 @@ export function AuthPage() {
   const [passwordConfirm, setPasswordConfirm] = useState('')
   const [nama, setNama] = useState('')
   const [noWhatsapp, setNoWhatsapp] = useState('')
+  const [role, setRole] = useState<'pencari' | 'penyedia'>('pencari')
   const [setuju, setSetuju] = useState(false)
   const [otpKode, setOtpKode] = useState('')
   const [resetIdentifier, setResetIdentifier] = useState('')
@@ -194,8 +195,10 @@ export function AuthPage() {
         body: {
           nama: nama.trim(),
           email: email.trim(),
-          no_whatsapp: noWhatsapp.replace(/[\s-]/g, '').trim(),
-          password,
+           no_whatsapp: noWhatsapp.replace(/[\s-]/g, '').trim(),
+           role,
+           password,
+
           password_confirmation: passwordConfirm,
           terms_version_id: termsVersionId || '1',
           setuju: true,
@@ -558,6 +561,22 @@ export function AuthPage() {
               className="min-h-11 w-full rounded-xl border border-line-strong bg-canvas px-3.5 text-sm text-ink focus:border-brand focus:outline-none"
             />
           </div>
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-semibold text-ink">Mode akun</legend>
+            <p className="text-[11px] text-ink-2">Mode ini ditetapkan saat registrasi dan tidak dapat diubah.</p>
+            <div className="grid grid-cols-2 gap-2">
+              {(['pencari', 'penyedia'] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setRole(value)}
+                  className={`rounded-xl border px-3 py-2 text-sm font-semibold ${role === value ? 'border-brand bg-brand-soft text-brand' : 'border-line-strong text-ink-2'}`}
+                >
+                  {value === 'pencari' ? 'Pencari' : 'Penyedia'}
+                </button>
+              ))}
+            </div>
+          </fieldset>
           <div>
             <label htmlFor="reg-pass" className="mb-1.5 block text-sm font-semibold text-ink">
               Kata sandi

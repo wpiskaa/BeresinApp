@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import { resolveMediaUrl } from '../lib/api'
 import { isAdminAccount, useAuth } from '../lib/auth-context'
 import { AiAssistantDrawer } from './AiAssistantDrawer'
@@ -60,7 +60,7 @@ function getInitialTheme(): 'light' | 'dark' {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { user, sessionNotice, clearSessionNotice, switchRole, logout } = useAuth()
+  const { user, sessionNotice, clearSessionNotice, logout } = useAuth()
   const { confirm, toast } = useFeedback()
   const [aiOpen, setAiOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -69,10 +69,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [quickCreateOpen, setQuickCreateOpen] = useState(false)
   const [avatarFailed, setAvatarFailed] = useState(false)
   const avatarSrc = !avatarFailed ? resolveMediaUrl(user?.foto_url) : null
-  const [roleBusy, setRoleBusy] = useState(false)
   const [theme, setTheme] = useState<'light' | 'dark'>(getInitialTheme)
   const location = useLocation()
-  const navigate = useNavigate()
   const headerActionsRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -129,25 +127,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const activeOrderId = activeOrderMatch ? activeOrderMatch[1] : undefined
   const isProviderMode = user?.role_aktif === 'jasa'
   const isAdminUser = isAdminAccount(user)
-
-  async function handleRoleToggle() {
-    if (!user || roleBusy) return
-    setRoleBusy(true)
-    setSettingsOpen(false)
-    try {
-      const nextRole = isProviderMode ? 'user' : 'jasa'
-      await switchRole(nextRole)
-      toast(
-        nextRole === 'jasa'
-          ? 'Mode Penyedia aktif. Kelola etalase & pesanan masuk di sini.'
-          : 'Mode Pencari aktif. Cari keahlian mahasiswa di katalog.',
-        'success',
-      )
-      navigate(nextRole === 'jasa' ? '/penyedia' : '/')
-    } finally {
-      setRoleBusy(false)
-    }
-  }
 
   async function handleConfirmLogout() {
     setSettingsOpen(false)
@@ -338,18 +317,13 @@ export function AppShell({ children }: { children: ReactNode }) {
                           <span>Alamat Saya</span>
                         </Link>
 
-                        <button
-                          type="button"
-                          disabled={roleBusy}
-                          onClick={() => void handleRoleToggle()}
-                          className="flex min-h-10 w-full items-center justify-between rounded-xl px-3 font-semibold text-ink hover:bg-subtle disabled:opacity-50"
-                        >
+                        <div className="flex min-h-10 w-full items-center justify-between rounded-xl px-3 font-semibold text-ink">
                           <span className="flex items-center gap-2.5">
                             <span className="h-2 w-2 rounded-full bg-mint" aria-hidden="true" />
                             <span>{isProviderMode ? 'Mode Penyedia' : 'Mode Pencari'}</span>
                           </span>
-                          <span className="text-[11px] text-brand">Ganti</span>
-                        </button>
+                          <span className="text-[11px] text-ink-2">Tetap</span>
+                        </div>
 
                         <button
                           type="button"

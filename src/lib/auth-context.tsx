@@ -18,6 +18,7 @@ export interface AuthUser {
   foto_url?: string | null
   role?: string
   role_aktif?: 'user' | 'jasa' | 'admin' | string
+  role_registrasi?: 'pencari' | 'penyedia' | string
   roles?: Array<string | { name?: string; nama?: string }>
   is_admin?: boolean
   status?: string
