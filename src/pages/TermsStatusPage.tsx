@@ -224,94 +224,23 @@ export function TermsStatusPage() {
                 </div>
               ) : (
                 <div className="space-y-4 text-sm leading-relaxed text-ink-2">
-                  <p>
-                    Naskah lengkap Syarat dan Ketentuan belum diterbitkan oleh Admin. Ringkasan ini membantu menjelaskan aturan utama penggunaan Beresin dan bukan pengganti naskah yang mengikat.
-                  </p>
+                  <p>Naskah lengkap belum diterbitkan Admin. Ringkasan ini berlaku sebagai panduan sementara dan tidak menggantikan versi resmi yang dipublikasikan kemudian.</p>
                   <div className="space-y-3 border-t border-line pt-4">
-                    <div>
-                      <h3 className="font-semibold text-ink">1. Identitas dan ruang lingkup</h3>
-                      <p>
-                        Beresin adalah platform digital yang mempertemukan pengguna dengan penyedia keahlian mahasiswa. Beresin bukan pihak yang mengerjakan keahlian, bukan pemberi kerja, dan bukan penjamin hasil setiap transaksi. Hubungan utama mengenai ruang lingkup, harga, jadwal, dan hasil pekerjaan terjadi antara pemesan dan penyedia.
-                      </p>
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-ink">2. Akun dan verifikasi</h3>
-                      <p>
-                        Pengguna wajib memberikan data yang benar dan memperbaruinya bila berubah. Satu akun tidak boleh dipindahtangankan. Pengguna bertanggung jawab atas kata sandi, kode verifikasi, aktivitas akun, dan perangkat yang digunakan. Verifikasi KTM atau identitas hanya menunjukkan bahwa data telah diperiksa sesuai prosedur internal; verifikasi bukan jaminan kualitas, keamanan, atau keberhasilan transaksi.
-                      </p>
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-ink">3. Penawaran dan pelaksanaan pesanan</h3>
-                      <p>
-                        Penyedia wajib menjelaskan keahlian, harga, satuan, jadwal, durasi, batasan, dan hasil yang dapat diberikan secara jujur. Pemesan wajib memberikan instruksi, alamat, jadwal, dan informasi penerima secara lengkap. Perubahan pesanan harus disepakati melalui kanal resmi Beresin. Pengguna dilarang meminta atau menawarkan pekerjaan di luar ruang lingkup yang disepakati tanpa persetujuan tertulis di dalam platform.
-                      </p>
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-ink">4. Pembayaran dan dana escrow</h3>
-                      <p>
-                        Pembayaran wajib dilakukan melalui metode resmi yang tersedia di Beresin. Dana dapat ditahan sementara sebagai escrow dan bukan merupakan saldo bebas yang dapat digunakan pengguna. Pelepasan dana kepada penyedia dilakukan setelah pesanan dinyatakan selesai, masa keberatan berakhir, atau sengketa diputus berdasarkan bukti yang tersedia. Biaya layanan, biaya payment gateway, dan potongan lain ditampilkan sebelum pembayaran dan dapat mengurangi jumlah yang diterima penyedia.
-                      </p>
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-ink">5. Pembatalan oleh pemesan</h3>
-                      <p>
-                        Pemesan dapat mengajukan pembatalan melalui fitur atau kanal resmi sebelum pesanan selesai. Untuk pesanan terjadwal, pembatalan lebih dari 24 jam sebelum jadwal pada kebijakan yang berlaku dapat memperoleh pengembalian 100%; pembatalan kurang dari 24 jam dapat memperoleh pengembalian 50%. Ketentuan tersebut dapat dikecualikan jika penyedia menyetujui pembatalan penuh, penyedia tidak dapat memenuhi pesanan, terjadi pelanggaran, atau Admin menetapkan lain berdasarkan bukti. Biaya payment gateway yang tidak dapat dikembalikan dapat dikecualikan dari refund.
-                      </p>
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-ink">6. Pembatalan oleh penyedia dan kegagalan layanan</h3>
-                      <p>
-                        Penyedia wajib memberi tahu pemesan secepatnya jika tidak dapat memenuhi pesanan. Pembatalan tanpa alasan yang patut, keterlambatan, ketidaksesuaian hasil, atau tidak hadir dapat memengaruhi penilaian, saldo, visibilitas, dan status akun. Pemesan dapat menerima pengembalian dana penuh atau sebagian setelah pemeriksaan bukti dan komunikasi para pihak.
-                      </p>
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-ink">7. Pengajuan refund</h3>
-                      <p>
-                        Permintaan pengembalian dana diajukan melalui kanal resmi dengan mencantumkan ID pesanan, alasan, kronologi, dan bukti pendukung. Pengajuan diperiksa berdasarkan status pembayaran, waktu pembatalan, isi pesanan, bukti komunikasi, dan kebijakan yang ditampilkan saat transaksi. Refund hanya dikirim ke metode pembayaran atau rekening yang sah dan dapat memerlukan waktu pemrosesan payment gateway. Pengguna tidak boleh melakukan chargeback tanpa terlebih dahulu memberi kesempatan kepada Beresin untuk memeriksa keluhan, kecuali diwajibkan oleh hukum atau aturan penyedia pembayaran.
-                      </p>
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-ink">8. Sengketa</h3>
-                      <p>
-                        Sengketa disampaikan melalui kanal bantuan Beresin sebelum dana dilepaskan bila memungkinkan. Admin dapat meminta bukti dari kedua pihak, menahan pelepasan dana, menawarkan penyelesaian, memberikan refund penuh atau sebagian, atau menolak klaim. Keputusan administratif didasarkan pada bukti yang tersedia dan tidak menghapus hak pengguna untuk menempuh upaya hukum sesuai peraturan Indonesia.
-                      </p>
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-ink">9. Larangan penggunaan</h3>
-                      <p>
-                        Dilarang menggunakan Beresin untuk joki tugas, skripsi, tesis, ujian, pemalsuan dokumen, penipuan, perjudian, pinjaman ilegal, perdagangan data pribadi, pelanggaran hak kekayaan intelektual, pelecehan, diskriminasi, kegiatan melawan hukum, atau transaksi yang membahayakan keselamatan. Beresin dapat menolak, menghapus, membatasi, menangguhkan, atau menutup akun dan menahan dana sejauh diperlukan untuk pemeriksaan, refund, atau pemenuhan kewajiban hukum.
-                      </p>
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-ink">10. Data pribadi dan komunikasi</h3>
-                      <p>
-                        Data diproses untuk pembuatan akun, verifikasi, pemesanan, pembayaran, keamanan, dukungan, analitik, dan pemenuhan kewajiban hukum. Pemrosesan mengacu pada Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi dan kebijakan privasi Beresin. Pengguna wajib menjaga kerahasiaan data pihak lain dan tidak boleh menyalin, menyebarkan, atau menggunakan data transaksi di luar keperluan pesanan tanpa dasar yang sah.
-                      </p>
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-ink">11. Konten dan hak kekayaan intelektual</h3>
-                      <p>
-                        Pengguna tetap bertanggung jawab atas konten, foto, deskripsi, dan materi yang diunggah. Pengguna menjamin memiliki hak untuk menggunakannya dan memberikan izin terbatas kepada Beresin untuk menampilkan, menyimpan, dan memprosesnya guna menjalankan platform. Penggunaan merek, karya, foto, atau materi milik pihak lain tanpa izin dilarang.
-                      </p>
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-ink">12. Asisten AI dan batas tanggung jawab</h3>
-                      <p>
-                        Asisten AI hanya membantu menjelaskan prosedur dan menyusun informasi. Asisten tidak berwenang menyetujui refund, mengubah status pesanan, menetapkan kesalahan, atau menggantikan Admin. Beresin berupaya menjaga ketersediaan dan keamanan platform, tetapi tidak menjamin layanan selalu bebas gangguan, bebas kesalahan, atau sesuai seluruh harapan pengguna.
-                      </p>
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-ink">13. Penutupan akun dan perubahan ketentuan</h3>
-                      <p>
-                        Pengguna dapat meminta penonaktifan akun setelah pesanan, sengketa, dan kewajiban pembayaran selesai. Beresin dapat menangguhkan atau menutup akun berdasarkan pelanggaran, risiko keamanan, kewajiban hukum, atau penyalahgunaan platform. Syarat dan Ketentuan dapat diperbarui; versi dan tanggal berlaku ditampilkan pada platform, dan penggunaan setelah tanggal berlaku berarti persetujuan atas perubahan sepanjang diperbolehkan hukum.
-                      </p>
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-ink">14. Hukum yang berlaku</h3>
-                      <p>
-                        Syarat dan Ketentuan ini ditafsirkan berdasarkan hukum Republik Indonesia. Para pihak sepakat menyelesaikan perselisihan secara musyawarah terlebih dahulu melalui kanal resmi Beresin, tanpa mengurangi hak untuk menggunakan lembaga atau pengadilan yang berwenang.
-                      </p>
-                    </div>
+                    <div><h3 className="font-semibold text-ink">1. Definisi dan ruang lingkup</h3><p>Beresin adalah marketplace yang mempertemukan Pembeli dan Penyedia untuk jasa atau barang yang ditawarkan melalui platform. Pengguna berarti setiap pemakai Beresin; Pembeli adalah pihak yang memesan; Penyedia adalah pihak yang menawarkan dan memenuhi pesanan; Pesanan adalah kesepakatan yang tercatat di platform. Beresin bukan pihak dalam hubungan kerja, bukan pelaksana jasa, dan tidak menjamin hasil setiap Pesanan.</p></div>
+                    <div><h3 className="font-semibold text-ink">2. Kelayakan dan akun</h3><p>Pengguna harus cakap membuat perjanjian dan memenuhi batas usia serta ketentuan hukum yang berlaku. Data pendaftaran harus benar, lengkap, dan diperbarui. Akun bersifat pribadi, tidak boleh dijual atau dipinjamkan, dan pemilik bertanggung jawab atas sandi, kode verifikasi, perangkat, serta semua aktivitasnya.</p></div>
+                    <div><h3 className="font-semibold text-ink">3. Pendaftaran dan peran akun</h3><p>Pengguna memilih peran Pembeli atau Penyedia saat pendaftaran. Peran dikunci sesuai kebijakan platform dan tidak boleh digunakan untuk menghindari pembatasan, menyamarkan identitas, atau memanipulasi transaksi. Perubahan peran hanya dapat dilakukan melalui prosedur resmi Beresin.</p></div>
+                    <div><h3 className="font-semibold text-ink">4. Verifikasi Penyedia</h3><p>Penyedia wajib menyerahkan data dan dokumen yang diminta secara sah. Lencana terverifikasi hanya berarti pemeriksaan administratif telah dilakukan; bukan jaminan kompetensi, keamanan, kejujuran, atau hasil. Pemalsuan atau penggunaan dokumen orang lain dilarang.</p></div>
+                    <div><h3 className="font-semibold text-ink">5. Listing dan Pesanan</h3><p>Listing harus akurat mengenai layanan, barang, spesifikasi, harga, satuan, jadwal, lokasi, batasan, dan hasil. Penyedia wajib memenuhi Pesanan sesuai kesepakatan. Pembeli wajib memberi instruksi, bahan, akses, alamat, dan informasi penerima yang benar. Perubahan hanya mengikat jika tercatat di kanal resmi.</p></div>
+                    <div><h3 className="font-semibold text-ink">6. Harga, pajak, dan biaya</h3><p>Harga, biaya layanan, biaya payment gateway, pajak, dan potongan Penyedia ditampilkan sebelum pembayaran sepanjang datanya tersedia. Setiap pihak menanggung pajak atau kewajiban pelaporan yang menjadi tanggung jawabnya menurut hukum. Biaya dapat berubah untuk Pesanan berikutnya, bukan untuk Pesanan yang telah disepakati kecuali disetujui.</p></div>
+                    <div><h3 className="font-semibold text-ink">7. Escrow dan pembayaran</h3><p>Pembayaran wajib memakai metode resmi. Dana dapat ditahan sementara oleh penyedia pembayaran atau mekanisme escrow Beresin, bukan saldo bebas pengguna. Dana dilepas setelah Pesanan selesai, masa keberatan berakhir, atau sengketa diputus. Beresin dapat menahan dana untuk verifikasi, refund, chargeback, keamanan, atau kewajiban hukum.</p></div>
+                    <div><h3 className="font-semibold text-ink">8. Pembatalan dan matriks refund</h3><p>Pembatalan diajukan melalui platform. Sebelum Penyedia mulai bekerja: refund 100%, dikurangi biaya yang secara jelas tidak dapat dikembalikan. Setelah pekerjaan dimulai tetapi sebelum selesai: refund penuh atau sebagian sesuai bagian yang belum diterima. Setelah selesai: refund hanya untuk cacat material, ketidaksesuaian, atau kegagalan yang terbukti. Penyedia membatalkan tanpa alasan patut: Pembeli umumnya berhak refund 100%; force majeure, kesepakatan para pihak, atau pelanggaran dapat mengubah hasil. Untuk Pesanan terjadwal, pembatalan kurang dari 24 jam dapat dikenai refund 50% jika kebijakan listing menyatakannya. Refund diproses ke metode pembayaran yang sah setelah pemeriksaan dan dapat mengikuti waktu payment gateway.</p></div>
+                    <div><h3 className="font-semibold text-ink">9. Kewajiban para pihak</h3><p>Pembeli wajib membayar tepat waktu, memberi informasi yang diperlukan, menghormati jadwal, memeriksa hasil, dan menyampaikan keberatan secara jujur. Penyedia wajib berkomunikasi, hadir atau mengirim sesuai jadwal, menjaga mutu yang dijanjikan, merahasiakan data, dan memberi tahu hambatan secepatnya. Kedua pihak wajib menyimpan bukti dan tidak mengalihkan transaksi ke luar platform untuk menghindari biaya atau perlindungan.</p></div>
+                    <div><h3 className="font-semibold text-ink">10. Larangan</h3><p>Dilarang: (a) penipuan, identitas palsu, pemalsuan dokumen, manipulasi ulasan, atau pencucian uang; (b) joki tugas, ujian, skripsi, tesis, atau pekerjaan akademik yang seharusnya dikerjakan sendiri; (c) barang, jasa, obat, senjata, narkotika, perjudian, pinjaman, atau kegiatan ilegal; (d) meminta, menjual, menyebarkan, atau menyalahgunakan data pribadi; (e) ancaman, pelecehan, ujaran kebencian, diskriminasi, atau eksploitasi; (f) pelanggaran hak cipta, merek, paten, rahasia dagang, atau karya pihak lain; (g) spam, scraping, malware, akses tanpa izin, bot, dan gangguan platform; (h) pembayaran palsu, chargeback curang, penghindaran biaya, atau transaksi di luar kanal untuk menipu; (i) tindakan yang membahayakan keselamatan, termasuk pertemuan tidak aman atau pekerjaan tanpa izin.</p></div>
+                    <div><h3 className="font-semibold text-ink">11. Bukti, moderasi, dan sanksi</h3><p>Beresin dapat meminta chat, dokumen, bukti pembayaran, foto, atau kronologi, lalu meninjau akun, listing, dan Pesanan secara wajar. Konten dapat diturunkan dan akses dapat dibatasi. Sanksi bertingkat meliputi peringatan, penghapusan listing, pembatasan fitur, penahanan dana untuk pemeriksaan, pembatalan Pesanan, penangguhan sementara, hingga penutupan akun. Pelanggaran berat, berulang, risiko keselamatan, atau kewajiban hukum dapat langsung dikenai sanksi lebih tinggi. Keputusan mempertimbangkan bukti, dampak, riwayat, dan hak pihak yang terdampak.</p></div>
+                    <div><h3 className="font-semibold text-ink">12. Laporan dan sengketa</h3><p>Laporan pelanggaran, refund, dan sengketa disampaikan melalui bantuan resmi dengan ID Pesanan, kronologi, dan bukti. Admin dapat meminta tanggapan kedua pihak, menahan escrow, menawarkan penyelesaian, atau menetapkan refund penuh atau sebagian berdasarkan bukti. Pengguna tetap dapat menempuh hak hukum yang tersedia.</p></div>
+                    <div><h3 className="font-semibold text-ink">13. Data pribadi dan IP</h3><p>Beresin memproses data untuk akun, verifikasi, Pesanan, pembayaran, keamanan, dukungan, dan kewajiban hukum sesuai UU Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi serta kebijakan privasi. Pengguna wajib memiliki dasar yang sah untuk data atau materi yang diunggah. Pengguna tetap memiliki hak atas kontennya dan memberi lisensi terbatas kepada Beresin untuk menyimpan, menampilkan, dan memprosesnya guna menjalankan platform.</p></div>
+                    <div><h3 className="font-semibold text-ink">14. Asisten AI, ketersediaan, dan tanggung jawab</h3><p>Asisten AI hanya memberi informasi umum dan tidak menggantikan Admin, penasihat hukum, atau keputusan pengguna. AI tidak dapat menyetujui refund, menetapkan kesalahan, atau mengubah Pesanan. Platform dapat mengalami gangguan, pemeliharaan, keterlambatan pihak ketiga, atau kesalahan informasi. Beresin tidak bertanggung jawab atas kerugian yang timbul dari hubungan para pihak sejauh diizinkan hukum, tanpa mengurangi tanggung jawab yang wajib menurut hukum.</p></div>
+                    <div><h3 className="font-semibold text-ink">15. Penutupan, perubahan, dan hukum</h3><p>Pengguna dapat menutup akun setelah Pesanan, sengketa, dan kewajiban selesai. Beresin dapat menangguhkan atau menutup akun karena pelanggaran, keamanan, atau perintah hukum; kewajiban yang telah timbul tetap berlaku. Perubahan ditampilkan bersama versi dan tanggal berlaku. Penggunaan setelah tanggal tersebut berarti menerima perubahan sepanjang diperbolehkan hukum. Ketentuan ini tunduk pada hukum Republik Indonesia; sengketa diupayakan melalui musyawarah lebih dahulu, tanpa menghilangkan hak mengajukan perkara ke lembaga atau pengadilan yang berwenang.</p></div>
                   </div>
                 </div>
               )}
