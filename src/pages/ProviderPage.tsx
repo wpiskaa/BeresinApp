@@ -4,7 +4,6 @@ import { FileIcon } from '../components/Icons'
 import { orderStatusTone, StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
 import { apiRequest, ApiError, formatDateWib, formatRupiah, getApiUrl } from '../lib/api'
-import { DEFAULT_CATEGORIES } from '../lib/categories'
 import { useAuth } from '../lib/auth-context'
 import {
   validateBankNumber,
@@ -225,10 +224,11 @@ export function ProviderPage() {
       }
       if (poRes.status === 'fulfilled' && Array.isArray(poRes.value.data)) setPayouts(poRes.value.data)
       if (vRes.status === 'fulfilled' && vRes.value.data) setVerification(vRes.value.data)
-      if (cRes.status === 'fulfilled' && Array.isArray(cRes.value.data) && cRes.value.data.length > 0) {
+      if (cRes.status === 'fulfilled' && Array.isArray(cRes.value.data)) {
         setCategories(cRes.value.data)
       } else {
-        setCategories(DEFAULT_CATEGORIES)
+        setCategories([])
+        setError('Kategori belum dapat dimuat dari server. Hubungi Admin.')
       }
       if (pfRes.status === 'fulfilled' && Array.isArray(pfRes.value.data)) setPortfolio(pfRes.value.data)
       if (rqRes.status === 'fulfilled' && Array.isArray(rqRes.value.data)) setIncomingRequests(rqRes.value.data)
@@ -266,6 +266,10 @@ export function ProviderPage() {
     e.preventDefault()
     if (user?.role_aktif !== 'jasa') {
       setNotice('Mode Penyedia diperlukan untuk membuat keahlian.')
+      return
+    }
+    if (!kategoriId || !categories.some((category) => category.id === kategoriId)) {
+      setNotice('Kategori belum tersedia dari server. Muat ulang halaman atau hubungi Admin.')
       return
     }
     const errMsg =
