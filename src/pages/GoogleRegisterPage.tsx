@@ -198,9 +198,9 @@ export function GoogleRegisterPage() {
                   />
                   <span>
                     Saya menyetujui{' '}
-                    <Link to="/ketentuan" target="_blank" className="font-semibold text-brand underline">
+                    <a href="https://terms.beresinser.my.id" target="_blank" rel="noreferrer" className="font-semibold text-brand underline">
                       Syarat dan Ketentuan Beresin
-                    </Link>{' '}
+                    </a>{' '}
                     termasuk perlindungan escrow dan larangan transaksi di luar aplikasi.
                   </span>
                 </label>

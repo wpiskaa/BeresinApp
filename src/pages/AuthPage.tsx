@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { BrandLogo } from '../components/BrandLogo'
 import { CloseIcon, GoogleIcon, ShieldCheckIcon } from '../components/Icons'
 import { PasswordInput } from '../components/PasswordInput'
@@ -976,10 +976,10 @@ export function AuthPage() {
                 </>
               )}
               <p className="pt-1 text-[11px] text-ink-muted">
-                Dokumen lengkap selalu dapat diakses kapan saja melalui halaman{' '}
-                <Link to="/ketentuan" className="font-semibold text-brand underline">
-                  Syarat & Ketentuan
-                </Link>
+                Ringkasan ini mencakup akun, verifikasi identitas, pembayaran escrow, pembatalan, sengketa, layanan terlarang, sanksi, Asisten AI, dan pelindungan data pribadi. Baca versi lengkap melalui{' '}
+                <a href="https://terms.beresinser.my.id" target="_blank" rel="noreferrer" className="font-semibold text-brand underline">
+                  link Syarat & Ketentuan
+                </a>
                 .
               </p>
             </div>

@@ -434,9 +434,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span>Marketplace keahlian mahasiswa dengan lokasi fleksibel Google Maps dan proteksi escrow.</span>
           </div>
           <div className="flex flex-wrap items-center gap-5">
-            <Link to="/ketentuan" className="hover:text-ink underline-offset-4 hover:underline">
+            <a href="https://terms.beresinser.my.id" target="_blank" rel="noreferrer" className="hover:text-ink underline-offset-4 hover:underline">
               Syarat & Ketentuan
-            </Link>
+            </a>
             <Link to="/ketentuan#status" className="hover:text-ink underline-offset-4 hover:underline">
               Status Layanan
             </Link>
