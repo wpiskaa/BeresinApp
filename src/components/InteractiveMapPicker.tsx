@@ -201,6 +201,7 @@ export interface MapPickResult {
   lng: number
   placeName?: string
   detailed?: DetailedGeoResult | null
+  source?: 'user' | 'auto'
 }
 
 export function InteractiveMapPicker({
@@ -240,6 +241,7 @@ export function InteractiveMapPicker({
   onPickRef.current = onPick
   const searchBoxRef = useRef<HTMLDivElement>(null)
   const programmaticMoveRef = useRef(false)
+  const mapInteractionRef = useRef<'user' | 'auto'>('auto')
   const reverseTimerRef = useRef<number | null>(null)
 
   const [ready, setReady] = useState(false)
@@ -295,7 +297,7 @@ export function InteractiveMapPicker({
     }
   }, [searchQuery, lat, lng])
 
-  function scheduleReverseGeocode(nextLat: number, nextLng: number) {
+  function scheduleReverseGeocode(nextLat: number, nextLng: number, source: 'user' | 'auto' = 'user') {
     if (reverseTimerRef.current !== null) {
       window.clearTimeout(reverseTimerRef.current)
     }
@@ -308,6 +310,7 @@ export function InteractiveMapPicker({
             lng: nextLng,
             placeName: detailed?.fullLabel || `${nextLat.toFixed(5)}, ${nextLng.toFixed(5)}`,
             detailed,
+            source,
           })
         })
         .finally(() => setResolving(false))
@@ -339,10 +342,15 @@ export function InteractiveMapPicker({
         }).addTo(map)
 
         map.on('movestart', () => {
-          if (!programmaticMoveRef.current) setDragging(true)
+          if (!programmaticMoveRef.current) {
+            mapInteractionRef.current = 'user'
+            setDragging(true)
+          }
         })
 
         map.on('moveend', () => {
+          const source = mapInteractionRef.current
+          mapInteractionRef.current = 'auto'
           setDragging(false)
           if (programmaticMoveRef.current) {
             programmaticMoveRef.current = false
@@ -351,16 +359,17 @@ export function InteractiveMapPicker({
           const center = map.getCenter()
           const nextLat = Number(center.lat.toFixed(6))
           const nextLng = Number(center.lng.toFixed(6))
-          scheduleReverseGeocode(nextLat, nextLng)
+          scheduleReverseGeocode(nextLat, nextLng, source)
         })
 
         map.on('click', (e) => {
           if (!e.latlng) return
           const nextLat = Number(e.latlng.lat.toFixed(6))
           const nextLng = Number(e.latlng.lng.toFixed(6))
+          mapInteractionRef.current = 'user'
           programmaticMoveRef.current = true
           map.flyTo([nextLat, nextLng], 17, { duration: 0.35 })
-          scheduleReverseGeocode(nextLat, nextLng)
+          scheduleReverseGeocode(nextLat, nextLng, 'user')
         })
 
         mapRef.current = map
@@ -396,6 +405,7 @@ export function InteractiveMapPicker({
     setHits([])
     setNoResult(false)
     setDropdownOpen(false)
+    mapInteractionRef.current = 'user'
     programmaticMoveRef.current = true
     mapRef.current?.flyTo([hit.lat, hit.lng], 17, { duration: 0.45 })
     onPick({
@@ -412,6 +422,7 @@ export function InteractiveMapPicker({
             fullLabel: hit.fullLabel,
           }
         : undefined,
+      source: 'user',
     })
     // Enrich postal code & district via reverse geocode in background
     void reverseGeocodeDetailed(hit.lat, hit.lng).then((detailed) => {
@@ -425,6 +436,7 @@ export function InteractiveMapPicker({
             jalan: hit.detailed?.jalan || hit.title || detailed.jalan,
             fullLabel: hit.fullLabel,
           },
+          source: 'user',
         })
       }
     })

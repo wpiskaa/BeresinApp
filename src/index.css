@@ -114,6 +114,29 @@
   }
 }
 
+[role="dialog"] {
+  max-height: 100dvh;
+  overflow-y: auto;
+}
+
+.dialog-content {
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+body:has([role="dialog"]) nav[aria-label="Navigasi bawah"] {
+  display: none;
+}
+
+.location-button strong {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 @keyframes beresin-float {
   0%,
   100% {

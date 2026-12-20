@@ -289,12 +289,13 @@ export function CatalogPage() {
   function handleConfirmLocation() {
     const trimmed = manualDraft.trim()
     if (trimmed) {
+      const keepGpsLocation = locationMode === 'gps' && locationStatus === 'success'
       setGeoLabel(trimmed)
-      setLocationMode('manual')
-      setLocationStatus('manual')
+      setLocationMode(keepGpsLocation ? 'gps' : 'manual')
+      setLocationStatus(keepGpsLocation ? 'success' : 'manual')
       setGpsError(null)
       try {
-        localStorage.setItem('beresin_loc_mode', 'manual')
+        localStorage.setItem('beresin_loc_mode', keepGpsLocation ? 'gps' : 'manual')
         localStorage.setItem('beresin_loc_manual', trimmed)
       } catch {
         // Ignore
@@ -386,13 +387,13 @@ export function CatalogPage() {
               type="button"
               onClick={() => setShowLocationBox((v) => !v)}
               aria-expanded={showLocationBox}
-              className="inline-flex min-h-8 max-w-full min-w-0 items-center gap-1.5 rounded-full px-2 py-1 hover:bg-subtle transition-colors text-left"
+              className="location-button inline-flex min-h-8 max-w-full min-w-0 items-center gap-1.5 rounded-full px-2 py-1 hover:bg-subtle transition-colors text-left"
             >
               <PinIcon size={14} className="shrink-0 text-brand" />
-              <span className="truncate max-w-[180px] sm:max-w-[440px]">
-                <strong className="font-semibold text-ink sm:hidden">{geoLabel}</strong>
+              <span className="min-w-0 flex-1 truncate max-w-[180px] sm:max-w-[440px]">
+                <strong className="block truncate font-semibold text-ink sm:hidden">{geoLabel}</strong>
                 <span className="hidden sm:inline">
-                  Lokasi: <strong className="font-semibold text-ink">{geoLabel}</strong>
+                  Lokasi: <strong className="block truncate font-semibold text-ink">{geoLabel}</strong>
                 </span>
               </span>
               <span className="shrink-0 whitespace-nowrap text-brand font-semibold">
@@ -440,7 +441,7 @@ export function CatalogPage() {
           {/* Tokopedia-style Centered Location Modal */}
           {showLocationBox && (
             <div
-              className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4 backdrop-blur-xs"
+              className="fixed inset-0 z-[60] flex max-h-[100dvh] items-end sm:items-center justify-center overflow-y-auto bg-black/55 p-0 sm:p-4 backdrop-blur-xs"
               role="dialog"
               aria-modal="true"
               aria-labelledby="location-modal-title"
@@ -448,7 +449,7 @@ export function CatalogPage() {
                 if (e.target === e.currentTarget) setShowLocationBox(false)
               }}
             >
-              <div className="w-full sm:max-w-lg max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-2xl border border-line bg-surface shadow-2xl">
+              <div className="dialog-content w-full overflow-y-auto rounded-t-3xl border border-line bg-surface shadow-2xl sm:max-w-lg sm:rounded-2xl">
                 <div className="sticky top-0 z-10 border-b border-line bg-surface px-5 py-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <div>
@@ -515,7 +516,7 @@ export function CatalogPage() {
                         lng={coords?.lng ?? 110.3647}
                         selectedLabel={manualDraft}
                         placeholder="Cari alamat, kampus, jalan, atau kafe..."
-                        heightClass="h-64"
+                        heightClass="h-52 sm:h-64"
                         gpsLoading={gpsLoading}
                         gpsError={gpsError}
                         showManualEdit
@@ -528,7 +529,9 @@ export function CatalogPage() {
                         }}
                         onConfirm={handleConfirmLocation}
                         confirmLabel="Konfirmasi Lokasi"
-                        onPick={({ lat: nextLat, lng: nextLng, placeName }) => {
+                        onPick={(pick) => {
+                          if (pick.source === 'auto') return
+                          const { lat: nextLat, lng: nextLng, placeName } = pick
                           setCoords({ lat: nextLat, lng: nextLng })
                           setLocationMode('manual')
                           setLocationStatus('manual')
