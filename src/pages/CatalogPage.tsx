@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AddressFormModal } from '../components/AddressFormModal'
 import { PromoBannerCarousel } from '../components/CampusArt'
@@ -63,7 +63,7 @@ const LOCATION_STATUS_TEXT: Record<LocationStatus, string> = {
   idle: 'Lokasi otomatis akan dideteksi; kamu juga bisa memilih lokasi manual.',
   loading: 'Mendeteksi lokasi perangkat...',
   success: 'Lokasi berhasil terdeteksi.',
-  denied: 'Izin lokasi ditolak. Pilih lokasi manual sebagai fallback.',
+  denied: 'Lokasi tidak diizinkan. Pilih alamat manual sebagai fallback.',
   unavailable: 'Lokasi tidak tersedia. Pilih lokasi manual sebagai fallback.',
   manual: 'Menggunakan lokasi manual.',
 }
@@ -128,6 +128,7 @@ export function CatalogPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [total, setTotal] = useState<number>(0)
+  const autoGpsAttemptedRef = useRef(false)
 
   useEffect(() => {
     void (async () => {
@@ -209,6 +210,7 @@ export function CatalogPage() {
   }, [fetchServices])
 
   const requestLocation = useCallback((silent = false) => {
+    autoGpsAttemptedRef.current = true
     if (!('geolocation' in navigator)) {
       setGpsLoading(false)
       setLocationStatus('unavailable')
@@ -249,7 +251,7 @@ export function CatalogPage() {
         setLocationStatus(permissionDenied ? 'denied' : 'unavailable')
         setGpsError(
           permissionDenied
-            ? 'Izin lokasi GPS ditolak. Aktifkan izin di browser atau pilih lokasi manual.'
+            ? 'Lokasi tidak diizinkan. Aktifkan izin di browser atau input alamat manual.'
             : err.code === 3
               ? 'Deteksi lokasi waktu habis. Coba lagi atau pilih lokasi manual.'
               : 'Lokasi tidak tersedia. Silakan pilih lokasi manual.',
@@ -269,7 +271,7 @@ export function CatalogPage() {
 
   // Auto-detect GPS on load when in automatic mode
   useEffect(() => {
-    if (locationMode === 'gps') {
+    if (locationMode === 'gps' && !autoGpsAttemptedRef.current) {
       requestLocation(true)
     }
   }, [locationMode, requestLocation])
@@ -323,6 +325,7 @@ export function CatalogPage() {
     } catch {
       // Ignore
     }
+    requestLocation(true)
   }
 
   const hasActiveFilter = Boolean(
@@ -420,6 +423,19 @@ export function CatalogPage() {
           >
             {LOCATION_STATUS_TEXT[locationStatus]}
           </p>
+
+          {(locationStatus === 'denied' || locationStatus === 'unavailable') && (
+            <button
+              type="button"
+              onClick={() => {
+                setLocationTab('map')
+                setShowLocationBox(true)
+              }}
+              className="inline-flex min-h-8 items-center rounded-lg border border-line-strong bg-surface px-3 text-xs font-semibold text-brand hover:border-brand hover:bg-brand-soft"
+            >
+              Input alamat manual
+            </button>
+          )}
 
           {/* Tokopedia-style Centered Location Modal */}
           {showLocationBox && (
