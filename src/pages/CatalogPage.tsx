@@ -393,7 +393,7 @@ export function CatalogPage() {
               <span className="min-w-0 flex-1 truncate max-w-[180px] sm:max-w-[440px]">
                 <strong className="block truncate font-semibold text-ink sm:hidden">{geoLabel}</strong>
                 <span className="hidden sm:inline">
-                  Lokasi: <strong className="block truncate font-semibold text-ink">{geoLabel}</strong>
+                  Lokasi: <strong className="font-semibold text-ink">{geoLabel}</strong>
                 </span>
               </span>
               <span className="shrink-0 whitespace-nowrap text-brand font-semibold">

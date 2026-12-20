@@ -1,94 +1,201 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import ReactMarkdown, { type Components } from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+import { ErrorState, LoadingState } from '../components/UiStates'
+import { apiRequest, ApiError, formatDateWib } from '../lib/api'
 
-const paragraphs = [
-  'Syarat dan Ketentuan Penggunaan Beresin',
-  'Versi 1.0 | Berlaku sejak: 17 Desember 2026',
-  'Harap baca Syarat dan Ketentuan ini dengan saksama sebelum menggunakan Beresin. Dengan mendaftar, mengakses, atau menggunakan platform, Pengguna menyatakan telah membaca, memahami, dan menyetujui seluruh isinya. Persetujuan ini merupakan kontrak elektronik yang mengikat para pihak.',
-  '1. Definisi', 'Beresin adalah platform digital yang dikelola oleh Mahasiswa Universitas Muhammadiyah Yogyakarta Jurusan Teknologi Informasi, berkedudukan di Yogyakarta, Indonesia, dan berfungsi sebagai perantara antara Penyedia Jasa dan Pemesan.', 'Pengguna adalah setiap orang yang terdaftar dan menggunakan Beresin, baik sebagai Pemesan maupun Penyedia Jasa.', 'Pemesan adalah Pengguna yang memesan jasa.', 'Penyedia Jasa adalah Pengguna yang menawarkan dan melaksanakan jasa.', 'Pesanan adalah kesepakatan antara Pemesan dan Penyedia Jasa yang dibuat melalui platform.', 'Escrow adalah mekanisme penahanan dana pembayaran sementara hingga Pesanan dinyatakan selesai.', 'Payment Gateway adalah penyelenggara jasa pembayaran mitra resmi Beresin.', 'Admin adalah petugas Beresin yang berwenang memverifikasi, memutus sengketa, dan menjatuhkan sanksi.', 'Asisten AI adalah fitur layanan pelanggan berbasis kecerdasan buatan pada platform.', 'Data Pribadi memiliki makna sebagaimana diatur dalam UU PDP.',
-  '2. Ruang Lingkup dan Kelayakan Pengguna', 'Beresin merupakan platform jasa antarmahasiswa dan/atau sivitas akademika. Pendaftaran dapat mensyaratkan verifikasi status kemahasiswaan.', 'Pengguna wajib cakap hukum menurut peraturan perundang-undangan yang berlaku. Pengguna yang belum cakap hukum hanya dapat menggunakan platform dengan persetujuan orang tua atau wali. [Sesuaikan dengan kebijakan batas usia Anda.]', 'Satu orang hanya diperbolehkan memiliki satu akun.', 'Syarat dan Ketentuan ini berlaku bersama Kebijakan Privasi dan ketentuan lain yang ditampilkan di platform. Jika terjadi pertentangan, ketentuan yang lebih khusus yang berlaku.',
-  '3. Peran dan Tanggung Jawab Beresin', 'Beresin bertindak sebagai perantara dan penyelenggara sistem elektronik yang mempertemukan pihak yang memiliki keahlian dengan pihak yang membutuhkannya, serta menyediakan sarana komunikasi, pemesanan, pembayaran, dan penyelesaian sengketa.', 'Beresin bukan pemberi kerja, bukan pihak yang mengerjakan jasa, dan tidak memiliki hubungan kerja dengan Penyedia Jasa. Hubungan hukum atas pelaksanaan jasa terbentuk antara Pemesan dan Penyedia Jasa.', 'Penyedia Jasa bertanggung jawab atas ketersediaan, kualitas, waktu penyelesaian, dan kesesuaian hasil jasa. Pemesan bertanggung jawab atas informasi, instruksi, dan pembayaran yang diperlukan dalam Pesanan.', 'Beresin bertanggung jawab atas penyelenggaraan sistem, termasuk keamanan sistem, penyelenggaraan escrow melalui mitra pembayaran, layanan pengaduan, dan penyelesaian sengketa sebagaimana diatur di sini.', 'Beresin berupaya menjaga ketersediaan platform, tetapi tidak menjamin layanan bebas gangguan. Pemeliharaan sistem dapat dilakukan sewaktu-waktu dan akan diinformasikan bila memungkinkan.', 'Ketentuan ini tidak menghapus tanggung jawab Beresin yang timbul berdasarkan peraturan perundang-undangan.',
-  '4. Akun dan Verifikasi', 'Pengguna wajib memberikan data yang benar, lengkap, dan terkini, serta memperbarui data bila ada perubahan.', 'Pengguna dilarang memalsukan identitas, memakai identitas orang lain, atau membuat akun ganda.', 'Verifikasi dilakukan melalui dokumen yang dipersyaratkan, termasuk foto Kartu Tanda Mahasiswa (KTM). Beresin dapat menolak, menunda, atau membatalkan verifikasi bila data tidak sesuai atau tidak dapat dibuktikan.', 'Pengguna bertanggung jawab menjaga kerahasiaan kata sandi dan seluruh aktivitas yang terjadi melalui akunnya. Pengguna wajib segera melapor jika mengetahui akunnya digunakan tanpa izin.', 'Akun bersifat pribadi dan tidak dapat dialihkan, dijual, atau dipinjamkan.',
-  '5. Pemesanan dan Pelaksanaan Jasa', 'Penyedia Jasa wajib menampilkan informasi jasa secara benar, jelas, dan tidak menyesatkan, termasuk deskripsi, harga, estimasi waktu, dan batasan jasa.', 'Pesanan terbentuk ketika Penyedia Jasa menerima permintaan Pemesan dan pembayaran telah dikonfirmasi melalui platform.', 'Para pihak wajib beriktikad baik, berkomunikasi melalui fitur platform, dan melaksanakan Pesanan sesuai kesepakatan.', 'Penyedia Jasa wajib menyerahkan hasil pekerjaan sesuai waktu dan spesifikasi yang disepakati. Pemesan wajib memberikan informasi dan bahan yang diperlukan secara tepat waktu.', 'Pemesan wajib mengonfirmasi penyelesaian atau mengajukan keberatan dalam jangka waktu [x] hari sejak hasil diserahkan. Bila tidak ada tanggapan dalam jangka waktu tersebut, Pesanan dianggap selesai dan dana diteruskan kepada Penyedia Jasa, kecuali ada sengketa yang sedang berjalan.', 'Seluruh komunikasi dan bukti pekerjaan di dalam platform dapat dijadikan bahan pertimbangan Admin dalam penyelesaian sengketa.',
-  '6. Harga, Biaya Layanan, dan Pembayaran', 'Harga ditetapkan oleh Penyedia Jasa dan ditampilkan dalam Rupiah. Biaya layanan platform, jika ada, ditampilkan sebelum Pemesan menyelesaikan pembayaran.', 'Seluruh pembayaran wajib dilakukan melalui Payment Gateway resmi yang tersedia di platform.', 'Pembayaran tunai atau transfer langsung ke rekening Penyedia Jasa berada di luar sistem Beresin. Transaksi tersebut tidak dilindungi escrow, tidak dapat diajukan sengketa melalui platform, dan menjadi risiko para pihak sendiri.', 'Pemrosesan pembayaran tunduk pada ketentuan Payment Gateway. Beresin tidak bertanggung jawab atas kegagalan yang bersumber dari sistem pihak ketiga di luar kendalinya, sepanjang bukan akibat kelalaian Beresin.', 'Kewajiban perpajakan atas penghasilan yang diperoleh melalui platform menjadi tanggung jawab masing-masing Pengguna sesuai peraturan perpajakan yang berlaku.',
-  '7. Escrow, Pencairan, dan Pengembalian Dana', 'Dana pembayaran ditahan melalui mekanisme escrow dan tidak diteruskan kepada Penyedia Jasa hingga Pesanan dinyatakan selesai.', 'Pencairan dana kepada Penyedia Jasa dilakukan setelah Pemesan mengonfirmasi penyelesaian, setelah jangka waktu konfirmasi otomatis berakhir, atau berdasarkan keputusan Admin.', 'Pengembalian dana mengikuti Matriks Pembatalan pada Lampiran A dan keputusan Admin atas sengketa.', 'Pengembalian dana dilakukan melalui metode pembayaran asal atau metode lain yang ditetapkan Payment Gateway. Waktu pemrosesan mengikuti ketentuan mitra pembayaran.', 'Biaya yang timbul dari pihak ketiga, bila ada, dapat dipotong dari nominal pengembalian sepanjang diinformasikan sebelumnya.',
-  '8. Pembatalan', 'Pesanan dapat dibatalkan sesuai Matriks Pembatalan pada Lampiran A.', 'Pembatalan sepihak berulang tanpa alasan yang sah dapat dikenai sanksi sesuai Bagian 11.',
-  '9. Sengketa Pesanan', 'Pengguna dapat mengajukan sengketa melalui platform dalam jangka waktu [x] hari setelah hasil diserahkan atau batas waktu Pesanan berakhir, dengan melampirkan bukti yang relevan.', 'Selama sengketa berjalan, dana tetap ditahan di escrow.', 'Admin memeriksa bukti dari kedua pihak, dapat meminta keterangan tambahan, dan menetapkan keputusan tertulis melalui platform, berupa pencairan dana, pengembalian dana sebagian atau seluruhnya, atau penyelesaian lain yang adil.', 'Keputusan Admin mengikat dalam lingkup penyelenggaraan platform dan tidak menghilangkan hak Pengguna untuk menempuh upaya hukum di luar platform.', 'Sengketa atas transaksi di luar platform tidak dapat diproses.',
-  '10. Layanan dan Perilaku yang Dilarang', 'Pengguna dilarang menawarkan, memesan, atau melakukan hal-hal berikut:', 'Jasa akademik yang tidak sah, yaitu perjokian dan pengerjaan karya ilmiah (skripsi, tesis, disertasi, jurnal, tugas akhir, ujian, atau tugas individu lain) untuk diakui sebagai karya orang yang memesan, serta plagiarisme. Jasa yang diperbolehkan adalah jasa pendampingan yang sah, misalnya bimbingan belajar, penyuntingan bahasa, atau desain, sepanjang tidak melanggar integritas akademik dan ketentuan perguruan tinggi terkait.', 'Konten atau layanan yang melanggar hukum, termasuk pornografi, perjudian, narkotika, serta barang atau jasa yang dilarang peraturan perundang-undangan.', 'Jasa keuangan seperti pinjam-meminjam uang, investasi, penghimpunan dana, atau penukaran dana.', 'Jual beli atau pengungkapan data pribadi tanpa dasar hukum yang sah.', 'Konten atau layanan yang mengandung kekerasan, ancaman, pelecehan, ujaran kebencian, atau diskriminasi.', 'Penipuan, termasuk memberikan informasi palsu, tidak menyerahkan hasil setelah menerima pembayaran, atau menyalahgunakan escrow.', 'Manipulasi reputasi, termasuk ulasan palsu, jual-beli ulasan, membuat akun fiktif, atau saling memberi ulasan untuk menaikkan peringkat secara tidak wajar.', 'Mengalihkan transaksi ke luar platform, termasuk membagikan nomor rekening atau kontak untuk menghindari escrow dan biaya layanan.', 'Mengganggu sistem, mencoba mengakses akun atau data pihak lain tanpa hak, melakukan scraping otomatis, atau menyebarkan perangkat lunak berbahaya.', 'Pelanggaran hak kekayaan intelektual pihak lain.', 'Beresin berhak menurunkan konten, menolak atau membatalkan Pesanan, dan menahan dana yang terkait dugaan pelanggaran selama pemeriksaan berlangsung.',
-  '11. Sanksi', 'Pelanggaran terhadap Syarat dan Ketentuan dikenai sanksi bertahap berikut: a. peringatan; b. pembatasan fitur; c. penangguhan akun; dan d. pemblokiran permanen.', 'Beresin dapat langsung menjatuhkan sanksi pada tingkat yang lebih berat tanpa melalui tahapan sebelumnya apabila pelanggaran tergolong berat, misalnya penipuan, layanan terlarang, atau pemalsuan identitas.', 'Penentuan sanksi mempertimbangkan berat, dampak, dan riwayat pelanggaran. Sanksi dijatuhkan oleh Admin dan diberitahukan kepada Pengguna beserta alasannya.', 'Pengguna dapat mengajukan keberatan atas sanksi melalui kanal bantuan dalam [x] hari sejak pemberitahuan.', 'Sanksi pada platform tidak menghapus tanggung jawab hukum perdata, pidana, atau administratif yang mungkin timbul. Beresin dapat meneruskan informasi kepada pihak berwenang bila diwajibkan atau diperbolehkan peraturan perundang-undangan.', 'Pelanggaran terkait integritas akademik dapat berimplikasi pada sanksi dari perguruan tinggi masing-masing dan ketentuan hukum yang berlaku.',
-  '12. Asisten AI', 'Asisten Beresin adalah asisten berbasis kecerdasan buatan, bukan Admin dan bukan manusia.', 'Jawaban Asisten AI bersifat informatif dan tidak mengikat Beresin. Pengguna disarankan memeriksa kembali informasi penting pada ketentuan resmi di platform.', 'Keputusan mengenai pengembalian dana, penjatuhan sanksi, dan penutupan akun hanya dapat dibuat oleh Admin. Asisten AI tidak berwenang membuat, menjanjikan, atau mengubah keputusan tersebut.', 'Pengguna dapat meminta bantuan Admin kapan saja melalui kanal bantuan manusia.', 'Pengguna dilarang memasukkan data sensitif yang tidak diperlukan (misalnya kata sandi atau nomor rekening) ke dalam percakapan dengan Asisten AI.', 'Percakapan dengan Asisten AI diproses dan disimpan sesuai Bagian 14.',
-  '13. Hak Kekayaan Intelektual', 'Seluruh hak atas platform, termasuk nama, logo, desain, dan perangkat lunak, dimiliki Beresin atau pemberi lisensinya dan dilindungi peraturan perundang-undangan, termasuk Undang-Undang Hak Cipta.', 'Hak cipta atas hasil pekerjaan berada pada Penyedia Jasa dan beralih atau dilisensikan kepada Pemesan sesuai kesepakatan dalam Pesanan. Jika tidak diperjanjikan, Pemesan berhak menggunakan hasil pekerjaan sesuai tujuan Pesanan.', 'Penyedia Jasa menjamin hasil pekerjaannya tidak melanggar hak pihak lain.', 'Pengguna memberi Beresin lisensi terbatas, non-eksklusif, untuk menampilkan konten yang diunggah (misalnya portofolio dan ulasan) dalam rangka penyelenggaraan platform.',
-  '14. Pelindungan Data Pribadi', 'Beresin bertindak sebagai Pengendali Data Pribadi dan memproses Data Pribadi sesuai Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi (UU PDP).', 'Data diproses untuk tujuan: pendaftaran dan verifikasi akun, pelaksanaan transaksi dan pembayaran, penyelesaian sengketa, keamanan dan pencegahan penipuan, layanan pelanggan termasuk Asisten AI, serta pemenuhan kewajiban hukum.', 'Foto KTM hanya dapat diakses oleh Admin verifikator yang berwenang dan hanya untuk keperluan verifikasi.', 'Transkrip percakapan dengan Asisten AI disimpan paling lama 90 hari, kemudian dihapus atau dianonimkan, kecuali diperlukan untuk penyelesaian sengketa atau diwajibkan peraturan perundang-undangan.', 'Pengguna memiliki hak sebagaimana diatur UU PDP, antara lain hak memperoleh informasi, mengakses dan memperbaiki data, mengakhiri pemrosesan, menghapus atau memusnahkan data, menarik persetujuan, serta mengajukan keberatan. Permohonan diajukan secara tercatat melalui kanal yang tersedia di Bagian 17.', 'Beresin menerapkan langkah teknis dan organisasi yang wajar untuk melindungi data. Apabila terjadi kegagalan pelindungan data pribadi, Beresin akan menyampaikan pemberitahuan tertulis kepada Pengguna terdampak dan lembaga yang berwenang dalam jangka waktu sesuai UU PDP.', 'Beresin tidak menjual Data Pribadi Pengguna. Pengungkapan kepada pihak ketiga (misalnya Payment Gateway atau penyedia infrastruktur) hanya dilakukan sebatas yang diperlukan dan sesuai hukum.', 'Rincian lebih lanjut tercantum dalam Kebijakan Privasi.',
-  '15. Batasan Tanggung Jawab dan Keadaan Memaksa', 'Sejauh diizinkan peraturan perundang-undangan, Beresin tidak bertanggung jawab atas kerugian yang timbul dari perbuatan, kelalaian, atau hasil pekerjaan Penyedia Jasa, atau dari pelanggaran yang dilakukan Pengguna.', 'Batasan ini tidak berlaku atas kerugian yang disebabkan kesalahan atau kelalaian Beresin dan tidak mengurangi hak Pengguna yang dijamin peraturan perundang-undangan, termasuk ketentuan perlindungan konsumen.', 'Beresin tidak bertanggung jawab atas keterlambatan atau kegagalan pelaksanaan kewajiban akibat keadaan memaksa (force majeure), seperti bencana alam, gangguan listrik atau jaringan, serangan siber di luar kendali yang wajar, kebijakan pemerintah, atau gangguan pada penyelenggara pembayaran.',
-  '16. Penyelesaian Sengketa dan Hukum yang Berlaku', 'Syarat dan Ketentuan ini tunduk pada hukum Republik Indonesia.', 'Perselisihan diselesaikan terlebih dahulu secara musyawarah melalui mekanisme sengketa pada platform (Bagian 9) dan kanal pengaduan.', 'Apabila tidak tercapai kesepakatan, para pihak dapat menempuh penyelesaian melalui Badan Penyelesaian Sengketa Konsumen (BPSK) bagi sengketa konsumen, atau melalui Pengadilan Negeri [Sleman/Yogyakarta/sesuai domisili hukum penyelenggara].',
-  '17. Pengaduan dan Kontak', 'Pengaduan, permohonan hak atas data pribadi, dan pertanyaan dapat disampaikan melalui:', 'Email: [alamat email resmi]', 'Fitur Bantuan di aplikasi/situs', 'Alamat: [alamat penyelenggara]', 'Beresin berupaya menanggapi pengaduan dalam [x] hari kerja.',
-  '18. Perubahan Ketentuan dan Ketentuan Penutup', 'Beresin dapat mengubah Syarat dan Ketentuan ini. Perubahan material diberitahukan melalui platform dan/atau email sebelum berlaku. Pengguna yang tetap menggunakan platform setelah tanggal berlaku dianggap menyetujui perubahan; Pengguna yang tidak setuju dapat berhenti menggunakan platform dan menutup akunnya.', 'Apabila ada bagian yang dinyatakan tidak sah atau tidak dapat dilaksanakan, bagian lain tetap berlaku.', 'Pengguna tidak dapat mengalihkan hak dan kewajibannya tanpa persetujuan tertulis Beresin.', 'Versi bahasa Indonesia merupakan versi yang berlaku.',
-  'Lampiran A: Matriks Pembatalan dan Pengembalian Dana', 'A.1. Prinsip Umum', 'Matriks ini berlaku untuk Pesanan yang dibayar melalui Payment Gateway resmi Beresin dan dilindungi escrow.', 'Persentase pengembalian dihitung dari harga jasa yang dibayarkan. Biaya layanan platform dikembalikan penuh bila pembatalan bukan karena kesalahan Pemesan.', 'Biaya yang dipungut pihak ketiga (misalnya biaya Payment Gateway) tidak dapat dikembalikan, kecuali pembatalan disebabkan Penyedia Jasa, Beresin, atau gangguan sistem.', 'Status Pesanan dan waktu kejadian dicatat sistem. Catatan sistem menjadi dasar utama penerapan matriks ini.', 'Hal yang tidak diatur secara tegas dalam matriks diputuskan oleh Admin dengan mempertimbangkan bukti dari kedua pihak dan asas keadilan.', 'A.2. Pembatalan oleh Pemesan', 'A.3. Pembatalan oleh Penyedia Jasa atau Akibat Kegagalan Pelaksanaan', 'A.4. Sengketa Mutu Hasil Pekerjaan', 'Sebelum sengketa diajukan, Pemesan wajib lebih dulu meminta revisi sesuai batas revisi yang tertera pada jasa (jika tidak tertera, 2 kali revisi). Sengketa baru dapat diajukan jika revisi tidak menyelesaikan masalah atau tidak dikerjakan.', 'A.5. Kondisi Khusus', 'A.6. Tata Cara dan Waktu Pemrosesan', 'A.7. Bukti yang Dapat Diajukan dalam Sengketa', 'Riwayat percakapan dan kesepakatan pada platform.', 'Deskripsi jasa dan spesifikasi pada saat Pesanan dibuat.', 'Berkas hasil pekerjaan, versi revisi, dan catatan waktu penyerahan.', 'Tangkapan layar atau berkas pendukung yang relevan.', 'Percakapan di luar platform tidak dijamin menjadi bahan pertimbangan.'
-]
+interface TermsVersion {
+  nomor_versi?: string
+  berlaku_dari?: string
+  ringkasan_perubahan?: string
+  isi_markdown?: string
+}
 
-const tableRows = [
-  ['No. | Kondisi | Pengembalian dana kepada Pemesan | Dana kepada Penyedia Jasa', '1 | Pembayaran belum dilakukan hingga batas waktu pembayaran (24 jam) | Tidak ada dana yang ditahan. Pesanan otomatis kedaluwarsa. | Tidak ada', '2 | Dibatalkan sebelum Penyedia Jasa menerima Pesanan | 100% harga jasa + 100% biaya layanan | 0%', '3 | Dibatalkan setelah Pesanan diterima, tetapi pekerjaan belum dimulai (belum ada pembaruan progres atau bahan kerja) | 100% harga jasa, dikurangi biaya pihak ketiga | 0%', '4 | Dibatalkan sepihak oleh Pemesan saat pekerjaan sedang berjalan | Minimal 50% harga jasa. Besarnya ditetapkan Admin sesuai progres yang dibuktikan. | Maksimal 50% sebagai kompensasi atas pekerjaan yang telah dilakukan', '5 | Dibatalkan atas kesepakatan kedua pihak sebelum hasil diserahkan | Sesuai kesepakatan yang dicatat di platform. Jika tidak ada kesepakatan nominal, mengikuti baris 3 atau 4. | Sesuai kesepakatan', '6 | Dibatalkan setelah hasil diserahkan tanpa alasan sengketa yang sah | Tidak ada pengembalian. Pemesan dapat mengajukan sengketa sesuai baris 11 sampai 13. | 100%'],
-  ['No. | Kondisi | Pengembalian dana kepada Pemesan | Dana kepada Penyedia Jasa | Tindak lanjut', '7 | Penyedia Jasa menolak atau tidak merespons dalam 24 jam | 100% harga jasa + 100% biaya layanan (otomatis) | 0% | Pesanan dibatalkan sistem. Penolakan berulang dapat dicatat sebagai pelanggaran ringan.', '8 | Penyedia Jasa membatalkan sepihak setelah menerima Pesanan | 100% harga jasa + 100% biaya layanan | 0% | Peringatan. Pembatalan berulang dikenai sanksi bertahap (Bagian 11).', '9 | Penyedia Jasa tidak menyerahkan hasil sesuai batas waktu | Pemesan memilih: (a) memperpanjang waktu, atau (b) membatalkan setelah masa tenggang 24 jam, dengan pengembalian 100% harga jasa + 100% biaya layanan | 0% bila dibatalkan | Keterlambatan dicatat pada riwayat Penyedia Jasa', '10 | Penyedia Jasa tidak dapat dihubungi selama 48 jam setelah Pesanan berjalan | 100% harga jasa + 100% biaya layanan | 0% | Admin dapat membatasi akun hingga ada klarifikasi'],
-  ['No. | Keputusan Admin | Pengembalian dana kepada Pemesan | Dana kepada Penyedia Jasa', '11 | Hasil sesuai spesifikasi yang disepakati pada Pesanan | 0% | 100%', '12 | Hasil sebagian sesuai (terdapat kekurangan yang nyata, tetapi sebagian dapat digunakan) | Proporsional terhadap bagian yang tidak sesuai, ditetapkan Admin (rentang 25% sampai 75%) | Sisa dana setelah pengembalian', '13 | Hasil sama sekali tidak sesuai, tidak dapat digunakan, atau tidak diserahkan | 100% harga jasa + 100% biaya layanan | 0%', '14 | Pemesan terbukti mengajukan sengketa tidak beritikad baik (misalnya mengubah permintaan di luar kesepakatan atau memberi bukti palsu) | 0% | 100%, dan Pemesan dapat dikenai sanksi'],
-  ['No. | Kondisi | Penanganan dana', '15 | Pemesan tidak menanggapi dalam 3x24 jam setelah hasil diserahkan | Pesanan dianggap selesai dan dana dicairkan kepada Penyedia Jasa, kecuali ada sengketa yang berjalan', '16 | Pemesan tidak menyediakan bahan atau informasi yang diperlukan dalam 3x24 jam setelah diminta | Penyedia Jasa dapat mengajukan perpanjangan atau pembatalan. Bila dibatalkan, mengikuti baris 4 (maksimal 50% untuk Penyedia Jasa bila sudah ada pekerjaan).', '17 | Ditemukan layanan terlarang (Bagian 10) dan Pemesan tidak terlibat | Dana ditahan. Pemesan menerima 100% harga jasa + biaya layanan. Penyedia Jasa dikenai sanksi.', '18 | Ditemukan layanan terlarang yang dipesan dengan sengaja oleh kedua pihak (misalnya perjokian karya ilmiah) | Admin memutus. Dana tidak dicairkan kepada Penyedia Jasa. Sisa dana dapat dikembalikan ke sumber pembayaran setelah dikurangi biaya pihak ketiga. Kedua pihak dikenai sanksi.', '19 | Keadaan memaksa atau gangguan sistem yang menghalangi pelaksanaan Pesanan | Pesanan dilanjutkan dengan perpanjangan waktu, atau dibatalkan dengan pengembalian 100% harga jasa + biaya layanan bila kedua pihak sepakat atau tidak mungkin dilanjutkan', '20 | Pembayaran ganda atau nominal salah akibat kesalahan sistem atau Pengguna | Selisih dikembalikan 100% setelah diverifikasi', '21 | Akun Penyedia Jasa dibekukan atau diblokir saat Pesanan berjalan | Pesanan dibatalkan. Pemesan menerima 100% harga jasa + biaya layanan, kecuali Admin menetapkan sebagian dana menjadi hak Penyedia Jasa atas pekerjaan yang terbukti telah diselesaikan.'],
-  ['Tahapan | Ketentuan', 'Batas waktu pembayaran | 24 jam sejak Pesanan dibuat', 'Respons Penyedia Jasa | 24 jam sejak Pesanan masuk', 'Masa tenggang keterlambatan hasil | 24 jam setelah batas waktu', 'Konfirmasi otomatis Pesanan selesai | 3x24 jam sejak hasil diserahkan', 'Pengajuan sengketa | Paling lama 7 hari sejak hasil diserahkan atau batas waktu Pesanan berakhir', 'Keputusan Admin atas sengketa | Paling lama 5 hari kerja sejak bukti lengkap diterima', 'Keberatan atas keputusan atau sanksi | Paling lama 7 hari sejak pemberitahuan', 'Pemrosesan pengembalian dana | Dimulai maksimal 1x24 jam setelah keputusan. Dana diterima sesuai waktu proses metode pembayaran, umumnya 1 sampai 14 hari kerja.', 'Tanggapan pengaduan | Paling lama 3 hari kerja', 'Metode pengembalian | Ke metode pembayaran asal melalui Payment Gateway']
-]
+interface TermsSection {
+  id: string
+  title: string
+  content: string
+}
+
+interface TermsDocument {
+  title: string
+  intro: string
+  sections: TermsSection[]
+}
+
+const DEFAULT_TITLE = 'Syarat dan Ketentuan Penggunaan Beresin'
+
+function parseDocument(markdown: string): TermsDocument {
+  const lines = markdown.split('\n')
+  let title = DEFAULT_TITLE
+  const introLines: string[] = []
+  const sections: TermsSection[] = []
+  let current: TermsSection | null = null
+
+  for (const line of lines) {
+    const h1 = line.match(/^#\s+(.+)/)
+    const h2 = line.match(/^##\s+(.+)/)
+    if (h1) {
+      title = h1[1].trim()
+      continue
+    }
+    if (h2) {
+      current = { id: `section-${sections.length}`, title: h2[1].trim(), content: '' }
+      sections.push(current)
+      continue
+    }
+    // Nomor versi ditampilkan di header, lewati baris bold versi di badan dokumen
+    if (/^\*\*Versi\s+[^*]+\*\*$/i.test(line.trim())) continue
+    if (current) current.content += `${line}\n`
+    else introLines.push(line)
+  }
+
+  return { title, intro: introLines.join('\n').trim(), sections }
+}
+
+const remarkPlugins = [remarkGfm]
+
+const markdownComponents: Components = {
+  h3: ({ children }) => <h3 className="pt-2 text-base font-bold text-ink">{children}</h3>,
+  p: ({ children }) => <p className="text-sm leading-7 text-ink-2">{children}</p>,
+  ol: ({ children }) => <ol className="list-decimal space-y-2 pl-5 text-sm leading-7 text-ink-2">{children}</ol>,
+  ul: ({ children }) => <ul className="list-disc space-y-2 pl-5 text-sm leading-7 text-ink-2">{children}</ul>,
+  strong: ({ children }) => <strong className="font-bold text-ink">{children}</strong>,
+  a: ({ children, href }) => (
+    <a href={href} target="_blank" rel="noreferrer" className="font-semibold text-brand hover:underline">
+      {children}
+    </a>
+  ),
+  table: ({ children }) => (
+    <div className="overflow-x-auto pt-2">
+      <table className="w-full min-w-[680px] border-collapse text-left text-xs">{children}</table>
+    </div>
+  ),
+  th: ({ children }) => <th className="border border-line bg-brand-soft p-2 font-bold text-ink">{children}</th>,
+  td: ({ children }) => <td className="border border-line p-2 align-top text-ink-2">{children}</td>,
+}
+
+function Markdown({ content }: { content: string }) {
+  return <ReactMarkdown remarkPlugins={remarkPlugins} components={markdownComponents}>{content}</ReactMarkdown>
+}
 
 export function PublicTermsPage() {
-  const [open, setOpen] = useState<string | null>('1')
-  void tableRows
-  const sectionGroups = (() => {
-    const result: Array<{ id: string; title: string; content: string[] }> = []
-    let current: { id: string; title: string; content: string[] } | null = null
-    for (const text of paragraphs.slice(4)) {
-      const match = text.match(/^(\d+\.|Lampiran A:|A\.\d+\.)/)
-      if (match) {
-        const id = match[1].replace(/[^a-zA-Z0-9]+/g, '-').toLowerCase()
-        current = { id, title: text, content: [] }
-        result.push(current)
-      } else if (current) current.content.push(text)
+  const [terms, setTerms] = useState<TermsVersion | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  // undefined = belum disentuh (default buka section pertama), null = semua tertutup
+  const [openOverride, setOpenOverride] = useState<string | null | undefined>(undefined)
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const res = await apiRequest<TermsVersion>('/terms/current')
+      setTerms(res.data)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Gagal memuat syarat dan ketentuan.')
+    } finally {
+      setLoading(false)
     }
-    return result
-  })()
+  }, [])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  const doc = useMemo(() => (terms?.isi_markdown ? parseDocument(terms.isi_markdown) : null), [terms])
+  const openId = openOverride === undefined ? (doc?.sections[0]?.id ?? null) : openOverride
 
   return (
     <main className="min-h-screen bg-canvas px-4 py-6 text-ink sm:px-6 lg:px-8">
       <article className="mx-auto max-w-5xl overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
         <header className="border-b border-line bg-surface px-6 py-8 sm:px-10">
           <p className="mb-3 text-sm font-bold uppercase tracking-[0.2em] text-brand">Beresin</p>
-          <h1 className="max-w-3xl text-3xl font-bold tracking-tight sm:text-4xl">{paragraphs[0]}</h1>
-          <p className="mt-3 text-sm text-ink-2">{paragraphs[1]}</p>
-          <p className="mt-6 max-w-3xl text-sm leading-7 text-ink-2">{paragraphs[2]}</p>
-          <a href="mailto:admin@beresinser.my.id" className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-brand px-4 text-sm font-bold text-white hover:bg-brand-dark">Hubungi Admin</a>
-        </header>
-        <div className="border-b border-line bg-brand-soft px-6 py-4 text-sm text-ink-2 sm:px-10">Gunakan daftar bagian di bawah untuk membaca ketentuan yang relevan.</div>
-        <div className="divide-y divide-line">
-          {sectionGroups.map((section) => {
-            const isOpen = open === section.id
-            return (
-              <section key={section.id} id={section.id}>
-                <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : section.id)} className="flex w-full items-center justify-between gap-4 px-6 py-5 text-left hover:bg-canvas sm:px-10">
-                  <span className="text-base font-bold text-ink">{section.title}</span>
-                  <span className="text-xl font-semibold text-brand" aria-hidden="true">{isOpen ? '−' : '+'}</span>
-                </button>
-                {isOpen && (
-                  <div className="space-y-3 px-6 pb-6 text-sm leading-7 text-ink-2 sm:px-10">
-                    {section.content.map((text, index) => <p key={index}>{text}</p>)}
-                    {section.title.startsWith('Lampiran A') && tableRows.map((rows, tableIndex) => (
-                      <div key={tableIndex} className="overflow-x-auto pt-2">
-                        <table className="w-full min-w-[680px] border-collapse text-left text-xs">
-                          <tbody>{rows.map((row, rowIndex) => <tr key={rowIndex}>{row.split(' | ').map((cell, cellIndex) => <td key={cellIndex} className="border border-line p-2 align-top">{cell}</td>)}</tr>)}</tbody>
-                        </table>
-                      </div>
-                    ))}
-                  </div>
+          {doc && (
+            <>
+              <h1 className="max-w-3xl text-3xl font-bold tracking-tight sm:text-4xl">{doc.title}</h1>
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-ink-2">
+                {terms?.nomor_versi && (
+                  <span className="rounded-full bg-brand-soft px-3 py-1 text-xs font-bold text-brand">
+                    Versi {terms.nomor_versi}
+                  </span>
                 )}
-              </section>
-            )
-          })}
+                {terms?.berlaku_dari && <span>Berlaku sejak: {formatDateWib(terms.berlaku_dari)}</span>}
+              </div>
+              {terms?.ringkasan_perubahan && (
+                <p className="mt-3 max-w-3xl text-sm leading-7 text-ink-2">
+                  <strong className="font-bold text-ink">Ringkasan perubahan: </strong>
+                  {terms.ringkasan_perubahan}
+                </p>
+              )}
+            </>
+          )}
+          <a
+            href="mailto:admin@beresinser.my.id"
+            className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-brand px-4 text-sm font-bold text-white hover:bg-brand-dark"
+          >
+            Hubungi Admin
+          </a>
+        </header>
+
+        <div className="border-b border-line bg-brand-soft px-6 py-4 text-sm text-ink-2 sm:px-10">
+          Gunakan daftar bagian di bawah untuk membaca ketentuan yang relevan.
         </div>
+
+        <div className="space-y-6 px-6 py-6 sm:px-10">
+          {loading ? (
+            <LoadingState label="Memuat syarat dan ketentuan..." />
+          ) : error ? (
+            <ErrorState message={error} onRetry={() => void load()} />
+          ) : !doc ? (
+            <ErrorState
+              title="Dokumen tidak tersedia"
+              message="Isi syarat dan ketentuan belum tersedia di server. Silakan coba lagi atau hubungi Admin."
+              onRetry={() => void load()}
+            />
+          ) : (
+            <>
+              {doc.intro && (
+                <div className="space-y-3">
+                  <Markdown content={doc.intro} />
+                </div>
+              )}
+              {doc.sections.length > 0 && (
+                <div className="divide-y divide-line overflow-hidden rounded-xl border border-line">
+                  {doc.sections.map((section) => {
+                    const isOpen = openId === section.id
+                    return (
+                      <section key={section.id} id={section.id}>
+                        <button
+                          type="button"
+                          aria-expanded={isOpen}
+                          onClick={() => setOpenOverride(isOpen ? null : section.id)}
+                          className="flex w-full items-center justify-between gap-4 px-4 py-4 text-left hover:bg-canvas sm:px-5"
+                        >
+                          <span className="text-base font-bold text-ink">{section.title}</span>
+                          <span className="text-xl font-semibold text-brand" aria-hidden="true">
+                            {isOpen ? '−' : '+'}
+                          </span>
+                        </button>
+                        {isOpen && (
+                          <div className="space-y-3 px-4 pb-5 sm:px-5">
+                            <Markdown content={section.content} />
+                          </div>
+                        )}
+                      </section>
+                    )
+                  })}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
         <footer className="border-t border-line px-6 py-6 text-sm text-ink-2 sm:px-10">
           <p>Butuh bantuan terkait ketentuan atau transaksi?</p>
-          <a href="mailto:admin@beresinser.my.id" className="mt-2 inline-block font-bold text-brand hover:underline">admin@beresinser.my.id</a>
+          <a href="mailto:admin@beresinser.my.id" className="mt-2 inline-block font-bold text-brand hover:underline">
+            admin@beresinser.my.id
+          </a>
         </footer>
       </article>
     </main>

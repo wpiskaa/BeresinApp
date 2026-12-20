@@ -129,12 +129,13 @@ body:has([role="dialog"]) nav[aria-label="Navigasi bawah"] {
   display: none;
 }
 
-.location-button strong {
-  display: block;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+@layer components {
+  .location-button strong {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
 @keyframes beresin-float {

@@ -9,7 +9,6 @@ import { AuthPage } from './pages/AuthPage'
 import { CatalogPage } from './pages/CatalogPage'
 import { GoogleRegisterPage } from './pages/GoogleRegisterPage'
 import { needsBiodataOnboarding, OnboardingBiodataPage } from './pages/OnboardingBiodataPage'
-import { PublicTermsPage } from './pages/PublicTermsPage'
 
 const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })))
 const AddressesPage = lazy(() => import('./pages/AddressesPage').then((m) => ({ default: m.AddressesPage })))
@@ -27,6 +26,9 @@ const ServiceDetailPage = lazy(() =>
 )
 const TermsStatusPage = lazy(() =>
   import('./pages/TermsStatusPage').then((m) => ({ default: m.TermsStatusPage })),
+)
+const PublicTermsPage = lazy(() =>
+  import('./pages/PublicTermsPage').then((m) => ({ default: m.PublicTermsPage })),
 )
 
 const AUTH_URL =
@@ -209,7 +211,12 @@ function MainRoutesWithShell() {
 }
 
 export default function App() {
-  if (window.location.hostname === TERMS_HOST) return <PublicTermsPage />
+  if (window.location.hostname === TERMS_HOST)
+    return (
+      <Suspense fallback={<PageFallback />}>
+        <PublicTermsPage />
+      </Suspense>
+    )
 
   return (
     <AuthProvider>
