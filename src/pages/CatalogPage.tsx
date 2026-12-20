@@ -122,7 +122,7 @@ export function CatalogPage() {
   })
   const [showLocationBox, setShowLocationBox] = useState(false)
   const [tersediaHariIni, setTersediaHariIni] = useState(false)
-  const [terverifikasi, setTerverifikasi] = useState(true)
+  const [terverifikasi, setTerverifikasi] = useState(false)
   const [showExtraFilter, setShowExtraFilter] = useState(false)
 
   const [loading, setLoading] = useState(true)
@@ -317,7 +317,7 @@ export function CatalogPage() {
     setLocationStatus('idle')
     setGpsError(null)
     setTersediaHariIni(false)
-    setTerverifikasi(true)
+    setTerverifikasi(false)
     setSort('relevansi')
     try {
       localStorage.removeItem('beresin_loc_mode')
@@ -328,17 +328,17 @@ export function CatalogPage() {
     requestLocation(true)
   }
 
-  const hasActiveFilter = Boolean(
+  const hasFilterCriteria = Boolean(
     q ||
       kategori ||
       hargaMax ||
       jarakMax ||
       coords ||
       tersediaHariIni ||
-      !terverifikasi ||
-      locationMode === 'manual' ||
-      sort !== 'relevansi',
+      terverifikasi ||
+      locationMode === 'manual',
   )
+  const hasActiveFilter = hasFilterCriteria || sort !== 'relevansi'
 
   return (
     <div className="mx-auto w-full max-w-[1440px] px-3.5 py-4 sm:px-6 lg:px-10 sm:py-6 space-y-5 sm:space-y-6">
@@ -789,6 +789,11 @@ export function CatalogPage() {
             <span className="rounded-full bg-subtle px-2.5 py-0.5 text-xs font-semibold text-ink-2">
               {loading ? '...' : `${total}`}
             </span>
+            {terverifikasi && (
+              <span className="rounded-full bg-brand-soft px-2.5 py-1 text-[11px] font-semibold text-brand">
+                Filter KTM aktif
+              </span>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -813,6 +818,7 @@ export function CatalogPage() {
               type="button"
               onClick={() => setShowExtraFilter((v) => !v)}
               aria-expanded={showExtraFilter}
+              aria-controls="catalog-extra-filters"
               className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors ${
                 showExtraFilter
                   ? 'border-brand bg-brand-soft text-brand'
@@ -837,8 +843,13 @@ export function CatalogPage() {
 
         {/* Collapsible Compact Filter Strip */}
         {showExtraFilter && (
-          <div className="grid grid-cols-1 gap-3 rounded-xl border border-line bg-surface p-4 sm:grid-cols-4 sm:items-end">
-            <div>
+          <div
+            id="catalog-extra-filters"
+            role="region"
+            aria-label="Filter tambahan"
+            className="grid w-full min-w-0 grid-cols-1 gap-3 rounded-xl border border-line bg-surface p-4 sm:grid-cols-2 sm:items-end lg:grid-cols-4"
+          >
+            <div className="min-w-0">
               <label htmlFor="filter-price-max" className="mb-1 block text-xs font-semibold text-ink-2">
                 Harga maksimal · Rp
               </label>
@@ -850,11 +861,11 @@ export function CatalogPage() {
                 value={hargaMax}
                 onChange={(e) => setHargaMax(e.target.value)}
                 placeholder="Contoh: 100000"
-                className="min-h-10 w-full rounded-lg border border-line-strong bg-canvas px-3 text-xs text-ink"
+                className="min-h-10 w-full min-w-0 rounded-lg border border-line-strong bg-canvas px-3 text-xs text-ink"
               />
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label htmlFor="filter-radius" className="mb-1 block text-xs font-semibold text-ink-2">
                 Batas jarak (GPS)
               </label>
@@ -865,7 +876,7 @@ export function CatalogPage() {
                   setJarakMax(e.target.value)
                   if (e.target.value && !coords) requestLocation()
                 }}
-                className="min-h-10 w-full rounded-lg border border-line-strong bg-canvas px-3 text-xs text-ink"
+                className="min-h-10 w-full min-w-0 rounded-lg border border-line-strong bg-canvas px-3 text-xs text-ink"
               >
                 <option value="">Semua jarak</option>
                 <option value="1">Dalam 1 km</option>
@@ -874,7 +885,7 @@ export function CatalogPage() {
               </select>
             </div>
 
-            <label htmlFor="chk-verified" className="flex min-h-10 items-center gap-2 text-xs font-medium text-ink">
+            <label htmlFor="chk-verified" className="flex min-h-10 min-w-0 items-center gap-2 text-xs font-medium text-ink">
               <input
                 id="chk-verified"
                 type="checkbox"
@@ -885,7 +896,7 @@ export function CatalogPage() {
               <span>Hanya KTM Terverifikasi</span>
             </label>
 
-            <label htmlFor="chk-today" className="flex min-h-10 items-center gap-2 text-xs font-medium text-ink">
+            <label htmlFor="chk-today" className="flex min-h-10 min-w-0 items-center gap-2 text-xs font-medium text-ink">
               <input
                 id="chk-today"
                 type="checkbox"
@@ -907,10 +918,29 @@ export function CatalogPage() {
           <ErrorState message={error} onRetry={() => void fetchServices()} />
         ) : services.length === 0 ? (
           <EmptyState
-            title="Belum ada keahlian yang cocok"
-            description="Coba ubah kata kunci pencarian, atau buat permintaan keahlian agar penyedia di sekitarmu dapat mengirim penawaran."
+            title={
+              hasFilterCriteria
+                ? 'Tidak ada jasa yang cocok dengan filter saat ini.'
+                : 'Belum ada keahlian yang tayang'
+            }
+            description={
+              hasFilterCriteria
+                ? terverifikasi
+                  ? 'Coba matikan filter KTM atau ubah lokasi untuk melihat lebih banyak jasa.'
+                  : 'Coba ubah lokasi atau hapus kata kunci dan filter lainnya.'
+                : 'Katalog belum memiliki jasa yang dipublikasikan. Buat permintaan keahlian agar penyedia dapat mengirim penawaran.'
+            }
             action={
               <div className="flex flex-wrap justify-center sm:justify-start gap-2.5">
+                {terverifikasi && (
+                  <button
+                    type="button"
+                    onClick={() => setTerverifikasi(false)}
+                    className="inline-flex min-h-11 items-center rounded-xl border border-brand/40 bg-brand-soft px-4 text-sm font-semibold text-brand hover:bg-brand-soft/70"
+                  >
+                    Matikan filter KTM
+                  </button>
+                )}
                 <Link
                   to="/permintaan"
                   className="beresin-glossy-btn inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold text-white"

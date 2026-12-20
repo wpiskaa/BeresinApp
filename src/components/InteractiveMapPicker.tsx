@@ -38,27 +38,21 @@ function loadLeaflet(): Promise<LeafletStatic> {
       const link = document.createElement('link')
       link.id = 'beresin-leaflet-css'
       link.rel = 'stylesheet'
-      link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'
+      link.href = '/assets/leaflet/leaflet.css'
       document.head.appendChild(link)
     }
 
     const script = document.createElement('script')
-    script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'
+    script.id = 'beresin-leaflet-script'
+    script.src = '/assets/leaflet/leaflet.js'
     script.async = true
     script.onload = () => {
       if (window.L) resolve(window.L)
-      else reject(new Error('Leaflet tidak tersedia'))
+      else reject(new Error('Leaflet lokal tidak tersedia'))
     }
     script.onerror = () => {
-      const fallback = document.createElement('script')
-      fallback.src = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js'
-      fallback.async = true
-      fallback.onload = () => {
-        if (window.L) resolve(window.L)
-        else reject(new Error('Leaflet gagal dimuat'))
-      }
-      fallback.onerror = () => reject(new Error('Gagal memuat peta interaktif'))
-      document.head.appendChild(fallback)
+      leafletPromise = null
+      reject(new Error('Leaflet lokal gagal dimuat'))
     }
     document.head.appendChild(script)
   })
