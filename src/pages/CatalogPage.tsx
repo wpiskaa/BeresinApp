@@ -57,6 +57,17 @@ interface AnnouncementItem {
   isi?: string
 }
 
+type LocationStatus = 'idle' | 'loading' | 'success' | 'denied' | 'unavailable' | 'manual'
+
+const LOCATION_STATUS_TEXT: Record<LocationStatus, string> = {
+  idle: 'Lokasi otomatis akan dideteksi; kamu juga bisa memilih lokasi manual.',
+  loading: 'Mendeteksi lokasi perangkat...',
+  success: 'Lokasi berhasil terdeteksi.',
+  denied: 'Izin lokasi ditolak. Pilih lokasi manual sebagai fallback.',
+  unavailable: 'Lokasi tidak tersedia. Pilih lokasi manual sebagai fallback.',
+  manual: 'Menggunakan lokasi manual.',
+}
+
 export function CatalogPage() {
   const { user } = useAuth()
   const { toast } = useFeedback()
@@ -100,6 +111,15 @@ export function CatalogPage() {
   })
   const [gpsLoading, setGpsLoading] = useState(false)
   const [gpsError, setGpsError] = useState<string | null>(null)
+  const [locationStatus, setLocationStatus] = useState<LocationStatus>(() => {
+    try {
+      const manualMode = localStorage.getItem('beresin_loc_mode') === 'manual'
+      const savedManual = localStorage.getItem('beresin_loc_manual')
+      return manualMode && savedManual ? 'manual' : 'idle'
+    } catch {
+      return 'idle'
+    }
+  })
   const [showLocationBox, setShowLocationBox] = useState(false)
   const [tersediaHariIni, setTersediaHariIni] = useState(false)
   const [terverifikasi, setTerverifikasi] = useState(true)
@@ -190,11 +210,14 @@ export function CatalogPage() {
 
   const requestLocation = useCallback((silent = false) => {
     if (!('geolocation' in navigator)) {
-      if (!silent) setGpsError('Peramban tidak mendukung deteksi GPS. Silakan cari nama tempat di atas.')
+      setGpsLoading(false)
+      setLocationStatus('unavailable')
+      setGpsError('Peramban tidak mendukung deteksi GPS. Silakan pilih lokasi manual.')
       return
     }
     setGpsError(null)
     setGpsLoading(true)
+    setLocationStatus('loading')
     if (!silent) setGeoLabel('Mendeteksi lokasi saya...')
     navigator.geolocation.getCurrentPosition(
       (pos) => {
@@ -204,6 +227,10 @@ export function CatalogPage() {
         setLocationMode('gps')
         setJarakMax((prev) => prev || '3')
         const fallbackLabel = `${nextLat}, ${nextLng}`
+        setGeoLabel(fallbackLabel)
+        setManualDraft(fallbackLabel)
+        setLocationStatus('success')
+        setGpsLoading(false)
         void reverseGeocodeCoords(nextLat, nextLng).then((resolved) => {
           const finalLabel = resolved || fallbackLabel
           setGeoLabel(finalLabel)
@@ -215,13 +242,18 @@ export function CatalogPage() {
             // Ignore
           }
         })
-        setGpsLoading(false)
       },
-      () => {
+      (err) => {
         setGpsLoading(false)
-        if (!silent) {
-          setGpsError('Izin lokasi GPS belum aktif di browser. Ketik nama tempat di kolom pencarian atau geser peta.')
-        }
+        const permissionDenied = err.code === 1
+        setLocationStatus(permissionDenied ? 'denied' : 'unavailable')
+        setGpsError(
+          permissionDenied
+            ? 'Izin lokasi GPS ditolak. Aktifkan izin di browser atau pilih lokasi manual.'
+            : err.code === 3
+              ? 'Deteksi lokasi waktu habis. Coba lagi atau pilih lokasi manual.'
+              : 'Lokasi tidak tersedia. Silakan pilih lokasi manual.',
+        )
       },
       { timeout: 7000 },
     )
@@ -256,7 +288,11 @@ export function CatalogPage() {
     const trimmed = manualDraft.trim()
     if (trimmed) {
       setGeoLabel(trimmed)
+      setLocationMode('manual')
+      setLocationStatus('manual')
+      setGpsError(null)
       try {
+        localStorage.setItem('beresin_loc_mode', 'manual')
         localStorage.setItem('beresin_loc_manual', trimmed)
       } catch {
         // Ignore
@@ -276,6 +312,8 @@ export function CatalogPage() {
     setLocationMode('gps')
     setManualDraft('')
     setGeoLabel('Lokasi saya (otomatis)')
+    setLocationStatus('idle')
+    setGpsError(null)
     setTersediaHariIni(false)
     setTerverifikasi(true)
     setSort('relevansi')
@@ -287,13 +325,25 @@ export function CatalogPage() {
     }
   }
 
-  const hasActiveFilter = Boolean(q || kategori || hargaMax || coords || tersediaHariIni || sort !== 'relevansi')
+  const hasActiveFilter = Boolean(
+    q ||
+      kategori ||
+      hargaMax ||
+      jarakMax ||
+      coords ||
+      tersediaHariIni ||
+      !terverifikasi ||
+      locationMode === 'manual' ||
+      sort !== 'relevansi',
+  )
 
   return (
     <div className="mx-auto w-full max-w-[1440px] px-3.5 py-4 sm:px-6 lg:px-10 sm:py-6 space-y-5 sm:space-y-6">
       {/* Compact Tokopedia-style Search + Location Bar */}
       <section aria-label="Pencarian dan lokasi" className="space-y-2.5">
         <form
+          action="/"
+          method="get"
           onSubmit={(e) => {
             e.preventDefault()
             void fetchServices()
@@ -310,6 +360,7 @@ export function CatalogPage() {
             />
             <input
               id="catalog-search"
+              name="q"
               type="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
@@ -352,6 +403,20 @@ export function CatalogPage() {
               </Link>
             )}
           </div>
+
+          <p
+            className={`text-[11px] leading-relaxed ${
+              locationStatus === 'denied' || locationStatus === 'unavailable'
+                ? 'text-err-text'
+                : locationStatus === 'success' || locationStatus === 'manual'
+                  ? 'text-brand'
+                  : 'text-ink-muted'
+            }`}
+            role={locationStatus === 'denied' || locationStatus === 'unavailable' ? 'alert' : 'status'}
+            aria-live="polite"
+          >
+            {LOCATION_STATUS_TEXT[locationStatus]}
+          </p>
 
           {/* Tokopedia-style Centered Location Modal */}
           {showLocationBox && (
@@ -439,12 +504,16 @@ export function CatalogPage() {
                         onManualLabelChange={(text) => {
                           setManualDraft(text)
                           setLocationMode('manual')
+                          setLocationStatus('manual')
+                          setGpsError(null)
                         }}
                         onConfirm={handleConfirmLocation}
                         confirmLabel="Konfirmasi Lokasi"
                         onPick={({ lat: nextLat, lng: nextLng, placeName }) => {
                           setCoords({ lat: nextLat, lng: nextLng })
                           setLocationMode('manual')
+                          setLocationStatus('manual')
+                          setGpsError(null)
                           const label = placeName || `${nextLat}, ${nextLng}`
                           setManualDraft(label)
                           setGeoLabel(label)
@@ -505,6 +574,8 @@ export function CatalogPage() {
                                   const label = formatShortLocation(addr)
                                   setCoords({ lat: addr.lat, lng: addr.lng })
                                   setLocationMode('manual')
+                                  setLocationStatus('manual')
+                                  setGpsError(null)
                                   setManualDraft(label)
                                   setGeoLabel(label)
                                   setShowLocationBox(false)
@@ -577,6 +648,8 @@ export function CatalogPage() {
               const label = formatShortLocation(data)
               setCoords({ lat: data.lat, lng: data.lng })
               setLocationMode('manual')
+              setLocationStatus('manual')
+              setGpsError(null)
               setManualDraft(label)
               setGeoLabel(label)
               setAddAddressOpen(false)
@@ -652,7 +725,7 @@ export function CatalogPage() {
             )}
           </div>
           <div
-            className="flex items-center gap-2 overflow-x-auto pb-1.5"
+            className="flex w-full min-w-0 max-w-full items-center gap-2 overflow-x-auto no-scrollbar overscroll-x-contain pb-1.5 pr-1"
             role="tablist"
             aria-label="Pilih kategori keahlian"
           >
