@@ -408,7 +408,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
 
       {/* Main Content */}
-      <main id="main-content" className="flex-1 pb-24 lg:pb-12">
+      <main
+        id="main-content"
+        className="flex-1 scroll-pb-20 pb-[calc(80px+env(safe-area-inset-bottom))] lg:scroll-pb-12 lg:pb-12"
+      >
         {sessionNotice && (
           <div className="border-b border-line bg-wait-bg">
             <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-4 py-2.5 text-xs font-medium text-wait-text sm:px-6 lg:px-10">

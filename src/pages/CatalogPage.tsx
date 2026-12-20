@@ -107,7 +107,7 @@ export function CatalogPage() {
     } catch {
       // Ignore storage restriction
     }
-    return 'Lokasi saya otomatis'
+    return 'Lokasi otomatis'
   })
   const [gpsLoading, setGpsLoading] = useState(false)
   const [gpsError, setGpsError] = useState<string | null>(null)
@@ -311,7 +311,7 @@ export function CatalogPage() {
     setCoords(null)
     setLocationMode('gps')
     setManualDraft('')
-    setGeoLabel('Lokasi saya (otomatis)')
+    setGeoLabel('Lokasi otomatis')
     setLocationStatus('idle')
     setGpsError(null)
     setTersediaHariIni(false)
@@ -386,11 +386,14 @@ export function CatalogPage() {
               className="inline-flex min-h-8 max-w-full min-w-0 items-center gap-1.5 rounded-full px-2 py-1 hover:bg-subtle transition-colors text-left"
             >
               <PinIcon size={14} className="shrink-0 text-brand" />
-              <span className="truncate max-w-[215px] sm:max-w-[440px]">
-                Lokasi: <strong className="font-semibold text-ink">{geoLabel}</strong>
+              <span className="truncate max-w-[180px] sm:max-w-[440px]">
+                <strong className="font-semibold text-ink sm:hidden">{geoLabel}</strong>
+                <span className="hidden sm:inline">
+                  Lokasi: <strong className="font-semibold text-ink">{geoLabel}</strong>
+                </span>
               </span>
               <span className="shrink-0 whitespace-nowrap text-brand font-semibold">
-                · {showLocationBox ? 'Tutup' : 'Ubah'}
+                {' · '}{showLocationBox ? 'Tutup' : 'Ubah'}
               </span>
             </button>
 
@@ -725,7 +728,7 @@ export function CatalogPage() {
             )}
           </div>
           <div
-            className="flex w-full min-w-0 max-w-full items-center gap-2 overflow-x-auto no-scrollbar overscroll-x-contain pb-1.5 pr-1"
+            className="flex w-full min-w-0 max-w-full touch-pan-x items-center gap-2 overflow-x-auto no-scrollbar overscroll-x-contain pb-1.5 pr-1"
             role="tablist"
             aria-label="Pilih kategori keahlian"
           >
