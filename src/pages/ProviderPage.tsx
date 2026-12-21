@@ -145,7 +145,13 @@ export function ProviderPage() {
   const [banks, setBanks] = useState<BankAccount[]>([])
   const [payouts, setPayouts] = useState<PayoutItem[]>([])
   const [verification, setVerification] = useState<VerificationInfo | null>(null)
-  const [modeLibur, setModeLibur] = useState(false)
+  const [modeLibur, setModeLibur] = useState(() => {
+    try {
+      return localStorage.getItem('beresin_mode_libur') === '1'
+    } catch {
+      return false
+    }
+  })
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -267,6 +273,11 @@ export function ProviderPage() {
         body: { mode_libur: next },
       })
       setModeLibur(next)
+      try {
+        localStorage.setItem('beresin_mode_libur', next ? '1' : '0')
+      } catch {
+        // Ignore storage restriction
+      }
       setNotice(next ? 'Mode libur diaktifkan. Keahlian disembunyikan sementara dari pencarian.' : 'Etalase dibuka kembali.')
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Gagal memperbarui status ketersediaan.')
