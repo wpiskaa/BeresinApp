@@ -44,8 +44,9 @@ function extractOAuthTokens(search: string, hash: string, pathname: string) {
   const hashRaw = hash.startsWith('#') ? hash.slice(1) : hash
   const hashParams = new URLSearchParams(hashRaw.includes('=') ? hashRaw : '')
 
-  const isPasswordReset =
-    pathname === '/reset-password' || (queryParams.has('token') && queryParams.has('email'))
+  // Only reset-password tokens are non-session tokens. OAuth session tokens on
+  // /profil may legitimately coexist with an email query parameter.
+  const isPasswordReset = pathname === '/reset-password'
   if (isPasswordReset) return { accessToken: null, refreshToken: null }
 
   const tokenKeys = ['access_token', 'token', 'auth_token', 'jwt', 'sanctum_token', 'api_token', 'bearer_token']
@@ -99,7 +100,9 @@ function DomainRouteGuard() {
       return
     }
 
-    if (!isAuthHost && isAuthPath) {
+    // The OAuth callback is intentionally served on the main domain. Do not
+    // bounce it back to the auth subdomain, or token handoff loops forever.
+    if (!isAuthHost && isAuthPath && window.location.pathname !== '/auth/callback') {
       window.location.replace(`${AUTH_URL}${window.location.pathname}${window.location.search}${window.location.hash}`)
     }
   }, [location.pathname, location.search, location.hash])
@@ -120,9 +123,9 @@ function OAuthCallbackCatcher() {
     // so login works even if cross-subdomain cookies or auth-subdomain CORS are blocked.
     if (window.location.hostname === AUTH_HOST && AUTH_HOST !== MAIN_HOST) {
       setTokens(accessToken, refreshToken)
-      const handoff = new URLSearchParams({ access_token: accessToken })
+      const handoff = new URLSearchParams({ token: accessToken })
       if (refreshToken) handoff.set('refresh_token', refreshToken)
-      window.location.replace(`${MAIN_URL}/#${handoff.toString()}`)
+      window.location.replace(`${MAIN_URL}/auth/callback?${handoff.toString()}`)
       return
     }
 
@@ -130,17 +133,31 @@ function OAuthCallbackCatcher() {
     window.history.replaceState({}, document.title, location.pathname)
 
     void (async () => {
-      const signedIn = await refreshUser()
+      // The callback token can arrive just before the auth provider's first /me request.
+      // Retry before routing; never treat a transient null user as a successful login.
+      let signedIn = await refreshUser()
+      if (!signedIn) {
+        await new Promise((resolve) => window.setTimeout(resolve, 350))
+        signedIn = await refreshUser()
+      }
+      if (!signedIn) {
+        navigate('/auth?error=session_sync', { replace: true })
+        return
+      }
       const target = isAdminAccount(signedIn)
         ? '/admin'
         : needsBiodataOnboarding(signedIn)
           ? '/lengkapi-profil'
-          : '/'
+          : '/profil'
       navigate(target, { replace: true })
     })()
   }, [location.pathname, location.search, location.hash, navigate, refreshUser])
 
   return null
+}
+
+function OAuthCallbackPage() {
+  return <PageFallback />
 }
 
 function PageFallback() {
@@ -200,7 +217,7 @@ function MainRoutesWithShell() {
           <Route path="/ketentuan" element={<TermsStatusPage />} />
           <Route path="/admin" element={<RoleRoute role="admin"><AdminPage /></RoleRoute>} />
           <Route path="/auth" element={<AuthPage />} />
-          <Route path="/auth/callback" element={<AuthPage />} />
+          <Route path="/auth/callback" element={<OAuthCallbackPage />} />
           <Route path="/auth/google/callback" element={<AuthPage />} />
           <Route path="/reset-password" element={<AuthPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
@@ -228,7 +245,7 @@ export default function App() {
             <Suspense fallback={<PageFallback />}>
               <Routes>
                 <Route path="/auth" element={<AuthPage />} />
-                <Route path="/auth/callback" element={<AuthPage />} />
+                <Route path="/auth/callback" element={<OAuthCallbackPage />} />
                 <Route path="/auth/google/callback" element={<AuthPage />} />
                 <Route path="/reset-password" element={<AuthPage />} />
                 <Route path="/register/google" element={<GoogleRegisterPage />} />

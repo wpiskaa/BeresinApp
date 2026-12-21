@@ -84,7 +84,13 @@ export function AuthPage() {
   const [searchParams] = useSearchParams()
   const urlToken = searchParams.get('token') || ''
   const urlEmail = searchParams.get('email') || ''
-  const urlError = searchParams.get('error') || searchParams.get('message') || ''
+  const rawUrlError = searchParams.get('error') || searchParams.get('message') || ''
+  const urlError = ({
+    google_cancel: 'Login Google dibatalkan.',
+    google_exchange: 'Gagal memverifikasi akun Google. Silakan coba lagi.',
+    google_callback: 'Terjadi kesalahan saat memproses login Google.',
+    google: 'Terjadi kesalahan saat login Google.',
+  } as Record<string, string>)[rawUrlError] || rawUrlError
   const isResetLink = Boolean(urlToken && urlEmail)
 
   const [tab, setTab] = useState<AuthTab>(isResetLink ? 'reset_token' : 'login')

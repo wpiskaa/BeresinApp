@@ -1,0 +1,10 @@
+services:
+  beresin-frontend:
+    build:
+      context: .
+      args:
+        VITE_API_BASE_URL: https://api.serverrafli.my.id/api/v1
+    container_name: beresin-frontend
+    restart: unless-stopped
+    ports:
+      - "8097:80"

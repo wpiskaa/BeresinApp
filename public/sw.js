@@ -1,5 +1,5 @@
-const CACHE_NAME = 'beresin-shell-v7'
-const SHELL_ASSETS = ['/', '/index.html', '/favicon.svg', '/manifest.webmanifest']
+const CACHE_NAME = 'beresin-shell-v8'
+const SHELL_ASSETS = []
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

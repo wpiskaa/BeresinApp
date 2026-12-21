@@ -1,7 +1,9 @@
 const ACCESS_TOKEN_KEY = 'beresin_access_token'
 const REFRESH_TOKEN_KEY = 'beresin_refresh_token'
 
-export const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, '') || '/api/v1'
+export const API_BASE =
+  (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, '') ||
+  'https://api.serverrafli.my.id/api/v1'
 
 const MEDIA_ORIGIN = (() => {
   const configured = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim()
@@ -274,13 +276,14 @@ export async function apiRequest<T = unknown>(
   options: ApiRequestOptions = {},
 ): Promise<ApiEnvelope<T>> {
   const { method = 'GET', body, query, headers = {}, skipAuthRefresh = false } = options
-  const url = getApiUrl(path, query)
+  const requestQuery = path === '/me' ? { ...query, __auth_nonce: Date.now() } : query
+  const url = getApiUrl(path, requestQuery)
 
   const performFetch = async () => {
     const token = getAccessToken()
     const isFormData = typeof FormData !== 'undefined' && body instanceof FormData
     const reqHeaders: Record<string, string> = {
-      Accept: 'application/json',
+      'Accept': 'application/json',
       ...headers,
     }
     if (token) {
@@ -291,6 +294,7 @@ export async function apiRequest<T = unknown>(
     }
 
     return fetch(url, {
+      cache: "no-store",
       method,
       headers: reqHeaders,
       body:
