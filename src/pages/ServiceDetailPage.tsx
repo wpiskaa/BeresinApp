@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useFeedback } from '../components/FeedbackProvider'
 import { ChevronLeftIcon, PinIcon, ShieldCheckIcon } from '../components/Icons'
-import { StatusTag } from '../components/StatusTag'
+import { formatUnitLabel, StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
 import { apiRequest, ApiError, formatDateWib, formatRupiah } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
@@ -72,6 +72,10 @@ export function ServiceDetailPage() {
   useEffect(() => {
     void loadDetail()
   }, [loadDetail])
+
+  useEffect(() => {
+    if (service?.judul) document.title = `${service.judul} | Beresin`
+  }, [service?.judul])
 
   async function saveFavorite() {
     if (!id) return
@@ -281,7 +285,7 @@ export function ServiceDetailPage() {
               <p className="text-xs font-medium text-ink-2">Harga mulai dari</p>
               <div className="flex items-baseline gap-1.5 pt-1">
                 <span className="text-2xl font-bold text-ink">{formatRupiah(service.harga)}</span>
-                <span className="text-xs text-ink-2">/ {service.satuan || 'proyek'}</span>
+                <span className="text-xs text-ink-2">/ {formatUnitLabel(service.satuan)}</span>
               </div>
               {service.durasi_menit && (
                 <p className="mt-1 text-xs text-ink-2">Estimasi pengerjaan: {service.durasi_menit} menit</p>

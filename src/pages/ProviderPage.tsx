@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { FileIcon } from '../components/Icons'
-import { orderStatusTone, StatusTag } from '../components/StatusTag'
+import { formatUnitLabel, orderStatusTone, StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
 import { apiRequest, ApiError, formatDateWib, formatRupiah, getApiUrl } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
@@ -771,7 +771,7 @@ export function ProviderPage() {
                             <div className="space-y-0.5">
                               <p className="text-sm font-bold text-ink">{s.judul}</p>
                               <p className="text-xs text-ink-2">
-                                {formatRupiah(s.harga)} / {s.satuan || 'per_proyek'}
+                                {formatRupiah(s.harga)} / {formatUnitLabel(s.satuan)}
                                 {s.durasi_menit ? ` · ${s.durasi_menit} menit` : ''}
                               </p>
                             </div>

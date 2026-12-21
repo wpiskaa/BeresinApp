@@ -72,7 +72,7 @@ export function PromoBannerCarousel() {
       >
         {/* Subtle decorative floating motif */}
         <svg
-          className="animate-beresin-float-slow pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 h-40 w-40 sm:h-52 sm:w-52 opacity-20"
+          className="animate-beresin-float-slow pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 hidden sm:block sm:h-52 sm:w-52 opacity-20"
           viewBox="0 0 180 180"
           fill="none"
           aria-hidden="true"

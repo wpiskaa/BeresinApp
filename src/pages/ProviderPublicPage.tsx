@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ChevronLeftIcon, ShieldCheckIcon } from '../components/Icons'
-import { StatusTag } from '../components/StatusTag'
+import { formatUnitLabel, StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
 import { apiRequest, ApiError, formatDateWib, formatRupiah, resolveMediaUrl } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
@@ -300,7 +300,7 @@ export function ProviderPublicPage() {
                         {svc.judul}
                       </Link>
                       <p className="text-xs text-ink-2">
-                        {formatRupiah(svc.harga)} / {svc.satuan || 'per_proyek'}
+                        {formatRupiah(svc.harga)} / {formatUnitLabel(svc.satuan)}
                       </p>
                     </div>
                     <Link

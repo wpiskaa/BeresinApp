@@ -71,6 +71,38 @@ if (typeof window !== 'undefined') {
   }
 }
 
+const DEFAULT_TITLE = 'Beresin | Marketplace Jasa Mahasiswa Kampus'
+
+function titleForPath(pathname: string): string {
+  if (pathname === '/') return DEFAULT_TITLE
+  if (pathname.startsWith('/jasa/')) return 'Detail Jasa | Beresin'
+  if (pathname.startsWith('/pesan/')) return 'Formulir Pemesanan | Beresin'
+  if (pathname.startsWith('/pembayaran/')) return 'Pembayaran | Beresin'
+  if (pathname.startsWith('/pesanan')) return 'Pesanan Saya | Beresin'
+  if (pathname === '/permintaan') return 'Permintaan Keahlian | Beresin'
+  if (pathname === '/ketentuan') return 'Syarat & Ketentuan | Beresin'
+  if (pathname === '/penyedia') return 'Etalase Penyedia | Beresin'
+  if (pathname.startsWith('/penyedia/')) return 'Profil Penyedia | Beresin'
+  if (pathname === '/profil') return 'Profil Saya | Beresin'
+  if (pathname === '/alamat') return 'Alamat Saya | Beresin'
+  if (pathname === '/admin') return 'Admin | Beresin'
+  if (pathname === '/auth') return 'Masuk atau Daftar | Beresin'
+  if (pathname === '/lengkapi-profil') return 'Lengkapi Profil | Beresin'
+  if (pathname === '/register/google') return 'Daftar dengan Google | Beresin'
+  if (pathname === '/reset-password') return 'Reset Kata Sandi | Beresin'
+  return 'Beresin'
+}
+
+function RouteTitle() {
+  const location = useLocation()
+
+  useEffect(() => {
+    document.title = titleForPath(location.pathname)
+  }, [location.pathname])
+
+  return null
+}
+
 function DomainRouteGuard() {
   const location = useLocation()
 
@@ -239,6 +271,7 @@ export default function App() {
     <AuthProvider>
       <FeedbackProvider>
         <BrowserRouter>
+          <RouteTitle />
           <DomainRouteGuard />
           <OAuthCallbackCatcher />
           {window.location.hostname === AUTH_HOST ? (
