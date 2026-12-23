@@ -5,7 +5,7 @@ import { ChevronLeftIcon, RefreshIcon, ShieldCheckIcon } from '../components/Ico
 import { BookingStepper } from '../components/OrderStepper'
 import { orderStatusTone, StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
-import { apiRequest, ApiError, createIdempotencyKey, formatDateWib, formatRupiah } from '../lib/api'
+import { apiRequest, ApiError, createIdempotencyKey, formatDateWib, formatRupiah, getAuthEntryUrl, resolveMediaUrl } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
 
 type PaymentMethodCode = 'va' | 'qris' | 'ewallet' | 'card'
@@ -245,12 +245,12 @@ export function PaymentPage() {
           title="Masuk untuk melanjutkan pembayaran"
           description="Sesi akun dibutuhkan untuk membuat dan memantau transaksi pembayaran pesananmu."
           action={
-            <Link
-              to="/auth"
+            <a
+              href={getAuthEntryUrl()}
               className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
             >
               Masuk ke akun
-            </Link>
+            </a>
           }
         />
       ) : loading ? (
@@ -306,7 +306,8 @@ export function PaymentPage() {
                 <div className="rounded-lg bg-canvas p-3.5 border border-line">
                   <dt className="text-xs text-ink-2">Metode & vendor</dt>
                   <dd className="mt-1 font-semibold text-ink uppercase">
-                    {payment.metode_label || payment.metode || selectedMethod} {payment.vendor ? `(${payment.vendor})` : ''}
+                    {payment.metode_label || payment.metode || selectedMethod}
+                    {payment.vendor ? ` · ${payment.vendor}` : ''}
                   </dd>
                 </div>
                 <div className="rounded-lg bg-canvas p-3.5 border border-line">
@@ -336,11 +337,11 @@ export function PaymentPage() {
                 </div>
               )}
 
-              {payment.qr_url && (
+              {resolveMediaUrl(payment.qr_url) && (
                 <div className="rounded-lg border border-line bg-canvas p-4 flex flex-col items-start gap-2">
                   <p className="text-xs font-semibold text-ink-2">Kode QRIS</p>
                   <img
-                    src={payment.qr_url}
+                    src={resolveMediaUrl(payment.qr_url) || ''}
                     alt="Kode QRIS pembayaran pesanan"
                     width={220}
                     height={220}
@@ -378,14 +379,14 @@ export function PaymentPage() {
                 {!import.meta.env.PROD &&
                   paymentStatus === 'MENUNGGU' &&
                   payment.referensi_gateway &&
-                  (payment.vendor === 'sandbox' || payment.vendor === 'mock' || !payment.vendor) && (
+                  (payment.vendor === 'sandbox' || payment.vendor === 'mock') && (
                     <button
                       type="button"
                       disabled={busy}
                       onClick={() => void handleSimulateSandboxPay()}
                       className="inline-flex min-h-11 items-center rounded-lg border border-brand bg-brand-soft px-4 text-sm font-semibold text-brand hover:bg-brand hover:text-white disabled:opacity-50"
                     >
-                      {busy ? 'Memproses...' : 'Simulasikan bayar (Sandbox)'}
+                      {busy ? 'Memproses...' : 'Konfirmasi pembayaran uji coba'}
                     </button>
                   )}
 

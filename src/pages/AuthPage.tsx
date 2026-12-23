@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { BrandLogo } from '../components/BrandLogo'
 import { CloseIcon, GoogleIcon, ShieldCheckIcon } from '../components/Icons'
@@ -38,45 +38,100 @@ function renderInlineBold(text: string) {
   )
 }
 
+function splitTableCells(row: string): string[] {
+  return row
+    .trim()
+    .replace(/^\|/, '')
+    .replace(/\|$/, '')
+    .split('|')
+    .map((c) => c.trim())
+}
+
+function isTableSeparator(line: string): boolean {
+  return /^\|?(\s*:?-+:?\s*\|)+\s*:?-+:?\s*\|?$/.test(line.trim())
+}
+
 function CleanTermsContent({ content }: { content: string }) {
   const lines = content.split(/\r?\n/)
-  return (
-    <div className="space-y-2 text-xs leading-relaxed text-ink-2">
-      {lines.map((raw, idx) => {
-        const line = raw.trim()
-        if (!line) return <div key={idx} className="h-1" />
-        if (line.startsWith('### ')) {
-          return (
-            <h4 key={idx} className="pt-2 text-xs font-bold text-ink">
-              {renderInlineBold(line.slice(4))}
-            </h4>
-          )
-        }
-        if (line.startsWith('## ')) {
-          return (
-            <h3 key={idx} className="pt-3 text-sm font-bold text-ink">
-              {renderInlineBold(line.slice(3))}
-            </h3>
-          )
-        }
-        if (line.startsWith('# ')) {
-          return (
-            <h2 key={idx} className="text-base font-bold text-ink">
-              {renderInlineBold(line.slice(2))}
-            </h2>
-          )
-        }
-        if (line.startsWith('- ') || line.startsWith('* ')) {
-          return (
-            <p key={idx} className="pl-4 before:mr-2 before:content-['•']">
-              {renderInlineBold(line.slice(2))}
-            </p>
-          )
-        }
-        return <p key={idx}>{renderInlineBold(line)}</p>
-      })}
-    </div>
-  )
+  const blocks: ReactNode[] = []
+  let i = 0
+
+  while (i < lines.length) {
+    const line = lines[i].trim()
+    if (!line) {
+      blocks.push(<div key={`sp-${i}`} className="h-1" />)
+      i += 1
+      continue
+    }
+
+    if (line.includes('|') && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
+      const headers = splitTableCells(line)
+      const bodyRows: string[][] = []
+      i += 2
+      while (i < lines.length && lines[i].trim().includes('|') && !isTableSeparator(lines[i])) {
+        bodyRows.push(splitTableCells(lines[i]))
+        i += 1
+      }
+      blocks.push(
+        <div key={`tbl-${i}`} className="my-2 overflow-x-auto rounded-xl border border-line">
+          <table className="w-full border-collapse text-left text-[11px]">
+            <thead className="bg-subtle text-ink">
+              <tr>
+                {headers.map((h, hIdx) => (
+                  <th key={hIdx} className="border-b border-line px-2.5 py-2 font-bold whitespace-nowrap">
+                    {renderInlineBold(h)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line bg-surface">
+              {bodyRows.map((row, rIdx) => (
+                <tr key={rIdx}>
+                  {headers.map((_, cIdx) => (
+                    <td key={cIdx} className="px-2.5 py-2 align-top text-ink-2">
+                      {renderInlineBold(row[cIdx] || '')}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>,
+      )
+      continue
+    }
+
+    if (line.startsWith('### ')) {
+      blocks.push(
+        <h4 key={`h4-${i}`} className="pt-2 text-xs font-bold text-ink">
+          {renderInlineBold(line.slice(4))}
+        </h4>,
+      )
+    } else if (line.startsWith('## ')) {
+      blocks.push(
+        <h3 key={`h3-${i}`} className="pt-3 text-sm font-bold text-ink">
+          {renderInlineBold(line.slice(3))}
+        </h3>,
+      )
+    } else if (line.startsWith('# ')) {
+      blocks.push(
+        <h2 key={`h2-${i}`} className="text-base font-bold text-ink">
+          {renderInlineBold(line.slice(2))}
+        </h2>,
+      )
+    } else if (line.startsWith('- ') || line.startsWith('* ')) {
+      blocks.push(
+        <p key={`li-${i}`} className="pl-4 before:mr-2 before:content-['•']">
+          {renderInlineBold(line.slice(2))}
+        </p>,
+      )
+    } else {
+      blocks.push(<p key={`p-${i}`}>{renderInlineBold(line)}</p>)
+    }
+    i += 1
+  }
+
+  return <div className="space-y-2 text-xs leading-relaxed text-ink-2">{blocks}</div>
 }
 
 export function AuthPage() {
@@ -448,7 +503,7 @@ export function AuthPage() {
         <BrandLogo size={34} />
         <h1 className="text-2xl font-bold tracking-tight text-ink">Akses akun mahasiswa</h1>
         <p className="text-sm text-ink-2">
-          Satu akun dapat dipakai sebagai pencari keahlian sekaligus penyedia keahlian terverifikasi KTM.
+          Masuk atau daftar sebagai pencari keahlian maupun penyedia keahlian mahasiswa terverifikasi KTM.
         </p>
       </div>
 

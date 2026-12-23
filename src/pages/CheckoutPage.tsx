@@ -4,7 +4,7 @@ import { ChevronLeftIcon, ShieldCheckIcon } from '../components/Icons'
 import { GoogleMapsLocationInput } from '../components/GoogleMapsPicker'
 import { BookingStepper } from '../components/OrderStepper'
 import { ErrorState, LoadingState } from '../components/UiStates'
-import { apiRequest, ApiError, formatRupiah } from '../lib/api'
+import { apiRequest, ApiError, formatRupiah, getAuthEntryUrl } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
 import { toWibIsoDateTime, validateFutureDate, validateImageFile } from '../lib/validation'
 
@@ -168,12 +168,12 @@ export function CheckoutPage() {
       {!user && (
         <div className="rounded-lg border border-line bg-surface p-5 space-y-3">
           <p className="text-sm text-ink-2">Kamu harus masuk ke akun terlebih dahulu sebelum membuat pesanan.</p>
-          <Link
-            to="/auth"
+          <a
+            href={getAuthEntryUrl()}
             className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
           >
             Masuk atau daftar
-          </Link>
+          </a>
         </div>
       )}
 
@@ -315,7 +315,7 @@ export function CheckoutPage() {
 
           <div>
             <label htmlFor="ord-voucher" className="mb-1.5 block text-sm font-semibold text-ink">
-              Kode voucher (opsional)
+              Kode voucher · opsional
             </label>
             <input
               id="ord-voucher"
@@ -340,7 +340,7 @@ export function CheckoutPage() {
               </div>
             )}
             <div className="flex justify-between border-t border-line pt-2 text-base font-bold text-ink">
-              <span>Estimasi total (sebelum biaya gateway/voucher)</span>
+              <span>Estimasi total sebelum biaya gateway</span>
               <span className="text-brand">{formatRupiah(subtotal)}</span>
             </div>
           </div>

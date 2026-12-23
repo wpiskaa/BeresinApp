@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useFeedback } from '../components/FeedbackProvider'
 import { orderStatusTone, StatusTag } from '../components/StatusTag'
 import { GoogleMapsLocationInput } from '../components/GoogleMapsPicker'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
-import { apiRequest, ApiError, formatDateWib, formatRupiah } from '../lib/api'
+import { apiRequest, ApiError, formatDateWib, formatRupiah, getAuthEntryUrl } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
 import { toWibIsoDateTime, validateFutureDate, validateImageFile, validateMinLength } from '../lib/validation'
 
@@ -65,11 +65,7 @@ export function RequestsPage() {
     setError(null)
     try {
       const catRes = await apiRequest<Category[]>('/categories').catch(() => ({ data: [] as Category[] }))
-      if (Array.isArray(catRes.data) && catRes.data.length > 0) {
-        setCategories(catRes.data)
-      } else {
-        setCategories([])
-      }
+      setCategories(Array.isArray(catRes.data) ? catRes.data : [])
       if (user) {
         const reqRes = await apiRequest<ServiceRequestItem[]>('/requests')
         const rows = Array.isArray(reqRes.data) ? reqRes.data : []
@@ -282,7 +278,9 @@ export function RequestsPage() {
                 onChange={(e) => setKategoriId(e.target.value)}
                 className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
               >
-                <option value="">Pilih kategori</option>
+                <option value="">
+                  {categories.length === 0 ? 'Kategori server belum tersedia' : 'Pilih kategori'}
+                </option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.nama}
@@ -306,7 +304,7 @@ export function RequestsPage() {
 
             <div>
               <label htmlFor="req-budget" className="mb-1.5 block text-sm font-semibold text-ink">
-                Perkiraan anggaran (Rp)
+                Perkiraan anggaran · Rp
               </label>
               <input
                 id="req-budget"
@@ -344,7 +342,7 @@ export function RequestsPage() {
                 minLength={20}
                 value={deskripsi}
                 onChange={(e) => setDeskripsi(e.target.value)}
-                placeholder="Jelaskan ruang lingkup, durasi, dan hasil yang diinginkan (minimal 20 karakter)"
+                placeholder="Jelaskan ruang lingkup, durasi, dan hasil yang diinginkan minimal 20 karakter"
                 className="w-full rounded-lg border border-line-strong bg-canvas p-3 text-sm"
               />
             </div>
@@ -380,12 +378,12 @@ export function RequestsPage() {
           title="Masuk untuk membuat atau melihat permintaan keahlian"
           description="Permintaan keahlian yang kamu buat hanya ditampilkan kepada penyedia terverifikasi pada kategori dan zona kampus terkait."
           action={
-            <Link
-              to="/auth"
+            <a
+              href={getAuthEntryUrl()}
               className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
             >
               Masuk atau daftar
-            </Link>
+            </a>
           }
         />
       ) : loading ? (

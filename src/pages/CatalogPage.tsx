@@ -253,7 +253,6 @@ export function CatalogPage() {
         const nextLng = Number(pos.coords.longitude.toFixed(5))
         setCoords({ lat: nextLat, lng: nextLng })
         setLocationMode('gps')
-        setJarakMax((prev) => prev || '3')
         const fallbackLabel = `${nextLat}, ${nextLng}`
         setGeoLabel(fallbackLabel)
         setManualDraft(fallbackLabel)
@@ -295,7 +294,7 @@ export function CatalogPage() {
     })
   }, [user?.id])
 
-  // Auto-detect GPS on load when in automatic mode
+  // Auto-detect GPS once on initial mount when in automatic mode
   useEffect(() => {
     if (locationMode === 'gps' && !autoGpsAttemptedRef.current) {
       requestLocation(true)
@@ -331,9 +330,9 @@ export function CatalogPage() {
     setHargaMax('')
     setJarakMax('')
     setCoords(null)
-    setLocationMode('gps')
+    setLocationMode('manual')
     setManualDraft('')
-    setGeoLabel('Lokasi otomatis')
+    setGeoLabel('Semua lokasi kampus')
     setLocationStatus('idle')
     setGpsError(null)
     setTersediaHariIni(false)
@@ -345,7 +344,6 @@ export function CatalogPage() {
     } catch {
       // Ignore
     }
-    requestLocation(true)
   }
 
   const hasFilterCriteria = Boolean(
@@ -767,40 +765,46 @@ export function CatalogPage() {
               </button>
             )}
           </div>
-          <div
-            className="flex w-full min-w-0 max-w-full touch-pan-x items-center gap-2 overflow-x-auto no-scrollbar overscroll-x-contain pb-1.5 pr-1"
-            role="tablist"
-            aria-label="Pilih kategori keahlian"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={kategori === ''}
-              onClick={() => setKategori('')}
-              className={`min-h-10 shrink-0 rounded-xl border px-4 text-xs font-semibold transition-all ${
-                kategori === ''
-                  ? 'border-brand bg-brand text-white shadow-xs'
-                  : 'border-line bg-surface text-ink hover:border-brand/40'
-              }`}
+          <div className="relative">
+            <div
+              className="flex w-full min-w-0 max-w-full touch-pan-x items-center gap-2 overflow-x-auto no-scrollbar overscroll-x-contain pb-1.5 pr-8"
+              role="tablist"
+              aria-label="Pilih kategori keahlian"
             >
-              Semua
-            </button>
-            {categories.map((cat) => (
               <button
-                key={cat.id}
                 type="button"
                 role="tab"
-                aria-selected={kategori === (cat.slug || cat.id)}
-                onClick={() => setKategori(cat.slug || cat.id)}
+                aria-selected={kategori === ''}
+                onClick={() => setKategori('')}
                 className={`min-h-10 shrink-0 rounded-xl border px-4 text-xs font-semibold transition-all ${
-                  kategori === (cat.slug || cat.id)
+                  kategori === ''
                     ? 'border-brand bg-brand text-white shadow-xs'
                     : 'border-line bg-surface text-ink hover:border-brand/40'
                 }`}
               >
-                {cat.nama}
+                Semua
               </button>
-            ))}
+              {categories.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={kategori === (cat.slug || cat.id)}
+                  onClick={() => setKategori(cat.slug || cat.id)}
+                  className={`min-h-10 shrink-0 rounded-xl border px-4 text-xs font-semibold transition-all ${
+                    kategori === (cat.slug || cat.id)
+                      ? 'border-brand bg-brand text-white shadow-xs'
+                      : 'border-line bg-surface text-ink hover:border-brand/40'
+                  }`}
+                >
+                  {cat.nama}
+                </button>
+              ))}
+            </div>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-canvas to-transparent"
+            />
           </div>
         </section>
       )}
@@ -828,7 +832,7 @@ export function CatalogPage() {
               id="filter-sort"
               value={sort}
               onChange={(e) => setSort(e.target.value)}
-              className="h-9 rounded-lg border border-line-strong bg-surface px-3 text-xs font-semibold text-ink"
+              className="min-h-9 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs font-semibold leading-normal text-ink"
             >
               <option value="relevansi">Paling sesuai</option>
               <option value="harga_asc">Harga terendah</option>
@@ -891,7 +895,7 @@ export function CatalogPage() {
 
             <div className="min-w-0">
               <label htmlFor="filter-radius" className="mb-1 block text-xs font-semibold text-ink-2">
-                Batas jarak (GPS)
+                Batas jarak GPS
               </label>
               <select
                 id="filter-radius"

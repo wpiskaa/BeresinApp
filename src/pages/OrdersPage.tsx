@@ -6,7 +6,7 @@ import { GoogleMapsBadgeLink } from '../components/GoogleMapsPicker'
 import { OrderLifecycleStepper } from '../components/OrderStepper'
 import { formatStatusLabel, orderStatusTone, StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
-import { apiRequest, ApiError, downloadApiFile, formatDateWib, formatRupiah } from '../lib/api'
+import { apiRequest, ApiError, downloadApiFile, formatDateWib, formatRupiah, getAuthEntryUrl, resolveMediaUrl } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
 import { toWibIsoDateTime, validateFutureDate } from '../lib/validation'
 
@@ -597,12 +597,12 @@ export function OrdersPage() {
           title="Masuk untuk melihat pesananmu"
           description="Riwayat pesanan, chat dengan penyedia, pembayaran escrow, dan status sengketa tersedia setelah kamu masuk."
           action={
-            <Link
-              to="/auth"
+            <a
+              href={getAuthEntryUrl()}
               className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
             >
               Masuk atau daftar akun
-            </Link>
+            </a>
           }
         />
       ) : loadingList ? (
@@ -1371,9 +1371,9 @@ export function OrdersPage() {
                               {m.pengirim?.nama || (mine ? 'Kamu' : 'Pihak terkait')} · {formatDateWib(m.created_at)}
                             </p>
                             {m.isi && <p className="whitespace-pre-line">{m.isi}</p>}
-                            {m.lampiran_url && (
+                            {resolveMediaUrl(m.lampiran_url) && (
                               <a
-                                href={m.lampiran_url}
+                                href={resolveMediaUrl(m.lampiran_url) || ''}
                                 target="_blank"
                                 rel="noreferrer"
                                 className={`inline-flex items-center gap-1.5 text-xs font-semibold underline ${

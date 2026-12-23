@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, type ReactElement } from 'react'
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { AppShell } from './components/AppShell'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { FeedbackProvider } from './components/FeedbackProvider'
 import { LoadingState } from './components/UiStates'
 import { apiRequest, extractTokensFromPayload, setTokens } from './lib/api'
@@ -303,6 +304,7 @@ function MainRoutesWithShell() {
           <Route path="/profil" element={<ProfilePage />} />
           <Route path="/alamat" element={<AddressesPage />} />
           <Route path="/ketentuan" element={<TermsStatusPage />} />
+          <Route path="/legal" element={<Navigate to="/ketentuan" replace />} />
           <Route path="/admin" element={<RoleRoute role="admin"><AdminPage /></RoleRoute>} />
           <Route path="/auth" element={<AuthPage />} />
           <Route path="/auth/callback" element={<OAuthCallbackPage />} />
@@ -324,29 +326,31 @@ export default function App() {
     )
 
   return (
-    <AuthProvider>
-      <FeedbackProvider>
-        <BrowserRouter>
-          <RouteTitle />
-          <DomainRouteGuard />
-          <OAuthCallbackCatcher />
-          {window.location.hostname === AUTH_HOST && AUTH_HOST !== MAIN_HOST ? (
-            <Suspense fallback={<PageFallback />}>
-              <Routes>
-                <Route path="/auth" element={<AuthPage />} />
-                <Route path="/auth/callback" element={<OAuthCallbackPage />} />
-                <Route path="/auth/google/callback" element={<AuthPage />} />
-                <Route path="/reset-password" element={<AuthPage />} />
-                <Route path="/register/google" element={<GoogleRegisterPage />} />
-                <Route path="/lengkapi-profil" element={<OnboardingBiodataPage />} />
-                <Route path="*" element={<NotFoundPage />} />
-              </Routes>
-            </Suspense>
-          ) : (
-            <MainRoutesWithShell />
-          )}
-        </BrowserRouter>
-      </FeedbackProvider>
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <FeedbackProvider>
+          <BrowserRouter>
+            <RouteTitle />
+            <DomainRouteGuard />
+            <OAuthCallbackCatcher />
+            {window.location.hostname === AUTH_HOST && AUTH_HOST !== MAIN_HOST ? (
+              <Suspense fallback={<PageFallback />}>
+                <Routes>
+                  <Route path="/auth" element={<AuthPage />} />
+                  <Route path="/auth/callback" element={<OAuthCallbackPage />} />
+                  <Route path="/auth/google/callback" element={<AuthPage />} />
+                  <Route path="/reset-password" element={<AuthPage />} />
+                  <Route path="/register/google" element={<GoogleRegisterPage />} />
+                  <Route path="/lengkapi-profil" element={<OnboardingBiodataPage />} />
+                  <Route path="*" element={<NotFoundPage />} />
+                </Routes>
+              </Suspense>
+            ) : (
+              <MainRoutesWithShell />
+            )}
+          </BrowserRouter>
+        </FeedbackProvider>
+      </AuthProvider>
+    </ErrorBoundary>
   )
 }

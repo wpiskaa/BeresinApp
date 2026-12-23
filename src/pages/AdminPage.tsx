@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { orderStatusTone, StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
-import { apiRequest, ApiError, formatDateWib, formatRupiah } from '../lib/api'
+import { apiRequest, ApiError, formatDateWib, formatRupiah, getAuthEntryUrl } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
 import { toWibIsoDateTime } from '../lib/validation'
 
@@ -31,7 +31,7 @@ function getFutureDateString(days: number): string {
 }
 
 export function AdminPage() {
-  const { user } = useAuth()
+  const { user, logout } = useAuth()
   const [tab, setTab] = useState<AdminTab>('verifikasi')
   const [dashboard, setDashboard] = useState<Record<string, unknown> | null>(null)
   const [verifications, setVerifications] = useState<AdminRecord[]>([])
@@ -523,18 +523,43 @@ export function AdminPage() {
           title="Masuk dengan akun Admin"
           description="Seluruh endpoint operasional Admin dilindungi otorisasi berbasis peran di backend."
           action={
-            <Link
-              to="/auth"
+            <a
+              href={getAuthEntryUrl()}
               className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
             >
               Masuk ke akun Admin
-            </Link>
+            </a>
           }
         />
       ) : loading ? (
         <LoadingState label="Memuat data operasional Admin..." />
       ) : error ? (
-        <ErrorState title="Akses Admin terbatas" message={error} onRetry={() => void loadAdmin()} />
+        <div className="space-y-4">
+          <ErrorState
+            title="Akses Admin terbatas"
+            message={`${error} Akun aktif saat ini: ${user.email} (peran aktif: ${user.role_aktif || 'user'}).`}
+            onRetry={() => void loadAdmin()}
+          />
+          <div className="flex flex-wrap gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                void logout().then(() => {
+                  window.location.href = getAuthEntryUrl()
+                })
+              }}
+              className="inline-flex min-h-10 items-center rounded-xl bg-brand px-4 text-xs sm:text-sm font-semibold text-white hover:bg-brand-dark"
+            >
+              Keluar & masuk akun Admin
+            </button>
+            <Link
+              to="/"
+              className="inline-flex min-h-10 items-center rounded-xl border border-line-strong bg-surface px-4 text-xs sm:text-sm font-semibold text-ink hover:bg-subtle"
+            >
+              Kembali ke Beranda
+            </Link>
+          </div>
+        </div>
       ) : (
         <div className="space-y-6">
           {/* Live Dashboard Metrics Strip */}

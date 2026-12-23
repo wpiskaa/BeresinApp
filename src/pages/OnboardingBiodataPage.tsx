@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { BrandLogo } from '../components/BrandLogo'
 import { useFeedback } from '../components/FeedbackProvider'
 import { CheckIcon, ShieldCheckIcon } from '../components/Icons'
-import { apiRequest, ApiError } from '../lib/api'
+import { apiRequest, ApiError, readSharedCookie, writeSharedCookie } from '../lib/api'
 import { isAdminAccount, useAuth, type AuthUser } from '../lib/auth-context'
 import {
   validateMinLength,
@@ -18,18 +18,31 @@ function usernameKey(userId: string): string {
 
 export function getSavedUsername(userId?: string | null): string {
   if (!userId) return ''
+  const key = usernameKey(userId)
   try {
-    return localStorage.getItem(usernameKey(userId)) || ''
-  } catch {
+    const local = localStorage.getItem(key)
+    if (local) return local
+    const shared = readSharedCookie(key)
+    if (shared) {
+      localStorage.setItem(key, shared)
+      return shared
+    }
     return ''
+  } catch {
+    return readSharedCookie(key) || ''
   }
 }
 
 export function setSavedUsername(userId: string, handle: string): void {
+  const clean = handle.trim().replace(/^@+/, '')
+  const key = usernameKey(userId)
   try {
-    localStorage.setItem(usernameKey(userId), handle.trim().replace(/^@+/, ''))
+    localStorage.setItem(key, clean)
   } catch {
     // Ignore storage error
+  }
+  if (clean) {
+    writeSharedCookie(key, clean, 60 * 60 * 24 * 365)
   }
 }
 
@@ -69,9 +82,12 @@ export function OnboardingBiodataPage() {
 
     setNamaAsli(user.nama || '')
     setNoWhatsapp(user.no_whatsapp || '')
-    setBio(user.bio || '')
+    const rawBio = user.bio || ''
+    const legacyMatch = rawBio.match(/^@([a-zA-Z0-9._-]+)\s*·\s*([\s\S]*)$/)
+    setBio(legacyMatch ? legacyMatch[2].trim() : rawBio)
     const suggested =
       getSavedUsername(user.id) ||
+      legacyMatch?.[1] ||
       (user.email ? user.email.split('@')[0].replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 20) : '')
     setUsername(suggested)
   }, [user, loading, navigate])
@@ -112,11 +128,7 @@ export function OnboardingBiodataPage() {
         method: 'PATCH',
         body,
       })
-      try {
-        setSavedUsername(user.id, cleanHandle)
-      } catch {
-        // Ignore storage error
-      }
+      setSavedUsername(user.id, cleanHandle)
       await refreshUser()
       toast('Biodata berhasil disimpan. Selamat datang di Beresin!', 'success')
       const mainUrl = (import.meta.env.VITE_MAIN_URL as string | undefined)?.replace(/\/+$/, '') || 'https://beresinser.my.id'

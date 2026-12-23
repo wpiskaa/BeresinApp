@@ -66,7 +66,7 @@ function getSharedCookieDomain(): string | null {
   return null
 }
 
-function readCookie(name: string): string | null {
+export function readSharedCookie(name: string): string | null {
   if (typeof document === 'undefined') return null
   const prefix = `${encodeURIComponent(name)}=`
   const parts = document.cookie.split(';')
@@ -83,12 +83,21 @@ function readCookie(name: string): string | null {
   return null
 }
 
-function writeSharedCookie(name: string, value: string, maxAgeSeconds = 60 * 60 * 24 * 14): void {
+export function writeSharedCookie(name: string, value: string, maxAgeSeconds = 60 * 60 * 24 * 14): void {
   if (typeof document === 'undefined') return
   const domain = getSharedCookieDomain()
   if (!domain) return
   const secure = window.location.protocol === 'https:' ? '; Secure' : ''
   document.cookie = `${encodeURIComponent(name)}=${encodeURIComponent(value)}; Domain=${domain}; Path=/; Max-Age=${maxAgeSeconds}; SameSite=Lax${secure}`
+}
+
+export function getAuthEntryUrl(): string {
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname
+    if (host === 'localhost' || host === '127.0.0.1') return '/auth'
+  }
+  const configured = (import.meta.env.VITE_AUTH_URL as string | undefined)?.replace(/\/+$/, '')
+  return `${configured || 'https://login.beresinser.my.id'}/auth`
 }
 
 function clearSharedCookie(name: string): void {
@@ -103,14 +112,14 @@ export function getAccessToken(): string | null {
   try {
     const local = localStorage.getItem(ACCESS_TOKEN_KEY)
     if (local) return local
-    const shared = readCookie(ACCESS_TOKEN_KEY)
+    const shared = readSharedCookie(ACCESS_TOKEN_KEY)
     if (shared) {
       localStorage.setItem(ACCESS_TOKEN_KEY, shared)
       return shared
     }
     return null
   } catch {
-    return readCookie(ACCESS_TOKEN_KEY)
+    return readSharedCookie(ACCESS_TOKEN_KEY)
   }
 }
 
@@ -118,14 +127,14 @@ export function getRefreshToken(): string | null {
   try {
     const local = localStorage.getItem(REFRESH_TOKEN_KEY)
     if (local) return local
-    const shared = readCookie(REFRESH_TOKEN_KEY)
+    const shared = readSharedCookie(REFRESH_TOKEN_KEY)
     if (shared) {
       localStorage.setItem(REFRESH_TOKEN_KEY, shared)
       return shared
     }
     return null
   } catch {
-    return readCookie(REFRESH_TOKEN_KEY)
+    return readSharedCookie(REFRESH_TOKEN_KEY)
   }
 }
 

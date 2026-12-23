@@ -30,6 +30,7 @@ interface StatusPayload {
 }
 
 
+
 export function TermsStatusPage() {
   const { user } = useAuth()
   const [terms, setTerms] = useState<TermsVersion | null>(null)

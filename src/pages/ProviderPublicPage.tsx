@@ -332,10 +332,10 @@ export function ProviderPublicPage() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {provider.portofolios.map((pf) => (
                   <article key={pf.id} className="overflow-hidden rounded-lg border border-line bg-surface">
-                    {pf.foto_url && (
+                    {resolveMediaUrl(pf.foto_url) && (
                       <div className="aspect-[16/10] bg-subtle">
                         <img
-                          src={pf.foto_url}
+                          src={resolveMediaUrl(pf.foto_url) || ''}
                           alt={pf.judul}
                           width={360}
                           height={225}
@@ -362,7 +362,7 @@ export function ProviderPublicPage() {
                   <li key={u.id} className="p-4 space-y-1">
                     <div className="flex items-center justify-between text-xs text-ink-2">
                       <span className="font-semibold text-ink">
-                        {u.penulis?.nama || 'Pembeli'} ({u.rating}/5)
+                        {u.penulis?.nama || 'Pembeli'} · {u.rating}/5
                       </span>
                       <span>{formatDateWib(u.dibuat_pada || u.created_at)}</span>
                     </div>

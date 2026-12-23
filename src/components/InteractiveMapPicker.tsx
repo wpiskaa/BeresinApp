@@ -92,7 +92,7 @@ async function searchPlacesIndonesia(query: string, signal: AbortSignal): Promis
     })
     if (!Array.isArray(res.data)) return []
 
-    return res.data
+    const mapped = res.data
       .filter((row) => {
         const country = row.address?.country_code?.toLowerCase()
         return !country || country === 'id'
@@ -124,6 +124,14 @@ async function searchPlacesIndonesia(query: string, signal: AbortSignal): Promis
         }
       })
       .filter((item): item is PlaceSuggestion => item !== null)
+
+    const seen = new Set<string>()
+    return mapped.filter((item) => {
+      const key = `${item.title.toLowerCase()}|${item.subtitle.toLowerCase()}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
   } catch {
     return []
   }
@@ -431,7 +439,12 @@ export function InteractiveMapPicker({
             autoComplete="off"
             className="min-h-11 w-full rounded-xl border border-line-strong bg-canvas pl-10 pr-9 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
           />
-          {searchQuery && (
+          {searching ? (
+            <span
+              aria-label="Mencari lokasi"
+              className="pointer-events-none absolute right-3 inline-block h-4 w-4 animate-spin rounded-full border-2 border-brand/30 border-t-brand"
+            />
+          ) : searchQuery ? (
             <button
               type="button"
               aria-label="Hapus pencarian"
@@ -445,14 +458,12 @@ export function InteractiveMapPicker({
             >
               <CloseIcon size={13} />
             </button>
-          )}
+          ) : null}
         </div>
 
-        {dropdownOpen && (searching || hits.length > 0 || noResult) && (
-          <div className="absolute inset-x-0 top-full mt-1.5 max-h-60 overflow-y-auto rounded-xl border border-line bg-surface shadow-2xl z-[1100]">
-            {searching ? (
-              <p className="px-4 py-3 text-xs text-ink-2">Mencari lokasi...</p>
-            ) : hits.length > 0 ? (
+        {dropdownOpen && !searching && (hits.length > 0 || noResult) && (
+          <div className="absolute inset-x-0 top-full mt-1.5 max-h-56 overflow-y-auto rounded-xl border border-line bg-surface shadow-2xl z-[1100]">
+            {hits.length > 0 ? (
               <ul id={suggestionsId} className="divide-y divide-line text-xs" role="listbox" aria-label="Saran lokasi">
                 {hits.map((hit, index) => (
                   <li
@@ -560,8 +571,8 @@ export function InteractiveMapPicker({
                 type="button"
                 disabled={gpsLoading}
                 onClick={onRequestGps}
-                title="Gunakan lokasi saya saat ini (GPS)"
-                aria-label="Gunakan lokasi saya saat ini (GPS)"
+                title="Gunakan lokasi saya saat ini"
+                aria-label="Gunakan lokasi saya saat ini"
                 className="absolute bottom-3 right-3 z-[500] inline-flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface text-ink shadow-lg hover:border-brand hover:text-brand transition-colors disabled:opacity-60"
               >
                 <svg
@@ -598,7 +609,7 @@ export function InteractiveMapPicker({
           type="text"
           value={selectedLabel}
           onChange={(e) => onManualLabelChange(e.target.value)}
-          placeholder="Edit nama tempat / patokan (opsional)..."
+          placeholder="Edit nama tempat atau patokan tambahan..."
           className="min-h-10 w-full rounded-xl border border-line-strong bg-canvas px-3.5 text-xs text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
         />
       )}

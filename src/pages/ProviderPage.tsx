@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useRef } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { FileIcon } from '../components/Icons'
 import { formatUnitLabel, orderStatusTone, StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
-import { apiRequest, ApiError, createIdempotencyKey, downloadApiFile, formatDateWib, formatRupiah } from '../lib/api'
+import { apiRequest, ApiError, createIdempotencyKey, downloadApiFile, formatDateWib, formatRupiah, getAuthEntryUrl, resolveMediaUrl } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
 import {
   validateBankNumber,
@@ -892,12 +892,12 @@ export function ProviderPage() {
           title="Masuk untuk mengakses workspace penyedia"
           description="Workspace ini hanya tersedia untuk akun yang terdaftar sebagai Penyedia."
           action={
-            <Link
-              to="/auth"
+            <a
+              href={getAuthEntryUrl()}
               className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
             >
               Masuk atau daftar akun
-            </Link>
+            </a>
           }
         />
       ) : loading ? (
@@ -982,9 +982,9 @@ export function ProviderPage() {
                                   key={String(f.id ?? idx)}
                                   className="relative h-14 w-20 overflow-hidden rounded-md border border-line bg-subtle"
                                 >
-                                  {f.url && (
+                                  {resolveMediaUrl(f.url) && (
                                     <img
-                                      src={f.url}
+                                      src={resolveMediaUrl(f.url) || ''}
                                       alt={`Foto ${idx + 1} ${s.judul}`}
                                       className="h-full w-full object-cover"
                                     />
@@ -1224,7 +1224,9 @@ export function ProviderPage() {
                     onChange={(e) => setKategoriId(e.target.value)}
                     className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
                   >
-                    <option value="">Pilih kategori</option>
+                    <option value="">
+                      {categories.length === 0 ? 'Kategori server belum tersedia' : 'Pilih kategori'}
+                    </option>
                     {categories.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.nama}
@@ -1535,9 +1537,9 @@ export function ProviderPage() {
                     {portfolio.map((item) => (
                       <article key={item.id} className="overflow-hidden rounded-lg border border-line bg-surface">
                         <div className="aspect-[16/10] bg-subtle">
-                          {item.foto_url ? (
+                          {resolveMediaUrl(item.foto_url) ? (
                             <img
-                              src={item.foto_url}
+                              src={resolveMediaUrl(item.foto_url) || ''}
                               alt={item.judul}
                               width={400}
                               height={250}

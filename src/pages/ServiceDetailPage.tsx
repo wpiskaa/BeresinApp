@@ -4,7 +4,7 @@ import { useFeedback } from '../components/FeedbackProvider'
 import { ChevronLeftIcon, PinIcon, ShieldCheckIcon } from '../components/Icons'
 import { formatUnitLabel, StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
-import { apiRequest, ApiError, formatDateWib, formatRupiah } from '../lib/api'
+import { apiRequest, ApiError, formatDateWib, formatRupiah, resolveMediaUrl } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
 
 interface ServiceDetail {
@@ -148,9 +148,9 @@ export function ServiceDetailPage() {
             {/* Aspect-locked Hero Photo + Multi-photo Switcher */}
             <div className="space-y-2.5">
               <div className="aspect-[16/9] w-full overflow-hidden rounded-xl border border-line bg-subtle">
-                {service.fotos?.[activePhotoIdx]?.url || service.fotos?.[0]?.url ? (
+                {resolveMediaUrl(service.fotos?.[activePhotoIdx]?.url || service.fotos?.[0]?.url) ? (
                   <img
-                    src={service.fotos?.[activePhotoIdx]?.url || service.fotos?.[0]?.url}
+                    src={resolveMediaUrl(service.fotos?.[activePhotoIdx]?.url || service.fotos?.[0]?.url) || ''}
                     alt={service.judul}
                     width={960}
                     height={540}
@@ -175,7 +175,7 @@ export function ServiceDetailPage() {
                         activePhotoIdx === idx ? 'border-brand' : 'border-line'
                       }`}
                     >
-                      <img src={f.url} alt="" className="h-full w-full object-cover" />
+                      <img src={resolveMediaUrl(f.url) || ''} alt="" className="h-full w-full object-cover" />
                     </button>
                   ))}
                 </div>
@@ -189,8 +189,10 @@ export function ServiceDetailPage() {
                   <StatusTag label="Penyedia Terverifikasi KTM" tone="ok" />
                 )}
               </div>
-              <h1 className="text-2xl font-bold tracking-tight text-ink">{service.judul}</h1>
-              <p className="whitespace-pre-line text-sm leading-relaxed text-ink-2">
+              <h1 className="text-2xl font-bold tracking-tight text-ink break-words [overflow-wrap:anywhere]">
+                {service.judul}
+              </h1>
+              <p className="whitespace-pre-line break-words [overflow-wrap:anywhere] text-sm leading-relaxed text-ink-2">
                 {service.deskripsi || 'Tidak ada deskripsi tambahan.'}
               </p>
             </div>
@@ -200,9 +202,9 @@ export function ServiceDetailPage() {
               <section className="space-y-2 border-b border-line pb-6">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-sm font-bold text-ink">Profil penyedia</h2>
-                  {service.penyedia.user_id && (
+                  {(service.penyedia.user_id || service.penyedia.id) && (
                     <Link
-                      to={`/penyedia/${service.penyedia.user_id}`}
+                      to={`/penyedia/${service.penyedia.user_id || service.penyedia.id}`}
                       className="text-xs font-semibold text-brand hover:underline"
                     >
                       Lihat profil & portofolio
@@ -210,7 +212,7 @@ export function ServiceDetailPage() {
                   )}
                 </div>
                 <p className="text-base font-semibold text-ink">
-                  {service.penyedia.nama_tampilan || 'Penyedia Terverifikasi'}
+                  {service.penyedia.nama_tampilan || service.penyedia.nama || 'Penyedia Terverifikasi'}
                 </p>
                 {service.penyedia.bio && <p className="text-sm text-ink-2">{service.penyedia.bio}</p>}
                 <div className="flex flex-wrap gap-4 text-xs text-ink-2">
@@ -247,7 +249,7 @@ export function ServiceDetailPage() {
                 <div className="flex items-start gap-2.5 rounded-xl border border-line bg-surface p-3.5 text-xs text-ink-2">
                   <PinIcon size={16} className="text-brand mt-0.5 shrink-0" />
                   <p className="leading-relaxed">
-                    Lokasi pertemuan fleksibel menyesuaikan titik GPS kamu saat ini atau alamat Google Maps (dalam maupun luar kampus) yang kamu tentukan di formulir pesanan.
+                    Lokasi pertemuan fleksibel menyesuaikan titik GPS kamu saat ini atau alamat peta dalam maupun luar kampus yang kamu tentukan di formulir pesanan.
                   </p>
                 </div>
               </div>
@@ -286,7 +288,7 @@ export function ServiceDetailPage() {
                     <li key={r.id} className="p-4 space-y-1.5">
                       <div className="flex items-center justify-between text-xs text-ink-2">
                         <span className="font-semibold text-ink">
-                          {r.penulis?.nama || 'Pembeli'} ({r.rating}/5)
+                          {r.penulis?.nama || 'Pembeli'} · {r.rating}/5
                         </span>
                         <span>{formatDateWib(r.dibuat_pada || r.created_at)}</span>
                       </div>
