@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useRef } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { FileIcon } from '../components/Icons'
 import { formatUnitLabel, orderStatusTone, StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
-import { apiRequest, ApiError, formatDateWib, formatRupiah, getApiUrl } from '../lib/api'
+import { apiRequest, ApiError, createIdempotencyKey, downloadApiFile, formatDateWib, formatRupiah } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
 import {
   validateBankNumber,
@@ -25,6 +26,12 @@ interface ProviderService {
   harga_termasuk_biaya?: boolean
   status?: string
   fotos?: Array<{ id?: number | string; url?: string }>
+  zona_ids?: string[]
+  titik_temu_ids?: string[]
+  area?: Array<{
+    zona?: { id?: string } | null
+    titik_temu?: { id?: string } | null
+  }>
 }
 
 function normalizeProviderServices(value: unknown): ProviderService[] | null {
@@ -54,10 +61,20 @@ interface BalanceInfo {
 interface BankAccount {
   id: string
   bank: string
-  nomor: string
+  nomor?: string
+  nomor_masked?: string
   nama_pemilik: string
   status_cocok?: boolean | string
   dikonfirmasi_admin?: boolean
+  aktif?: boolean
+}
+
+function canReceivePayout(bank: BankAccount): boolean {
+  return Boolean(
+    bank.aktif !== false &&
+      bank.dikonfirmasi_admin === true &&
+      ['cocok', 'disetujui_manual'].includes(String(bank.status_cocok || '').toLowerCase()),
+  )
 }
 
 interface PayoutItem {
@@ -65,6 +82,7 @@ interface PayoutItem {
   nominal: number
   status?: string
   created_at?: string
+  dibuat_pada?: string
 }
 
 interface VerificationInfo {
@@ -115,6 +133,80 @@ interface JadwalDraft {
   kuota: string
 }
 
+interface ZoneOption {
+  id: string
+  nama: string
+}
+
+interface MeetingPointOption {
+  id: string
+  nama: string
+  zona?: { nama?: string } | null
+}
+
+function ServiceAreaFields({
+  idPrefix,
+  zones,
+  meetingPoints,
+  zonaIds,
+  titikTemuIds,
+  onZonaChange,
+  onTitikTemuChange,
+}: {
+  idPrefix: string
+  zones: ZoneOption[]
+  meetingPoints: MeetingPointOption[]
+  zonaIds: string[]
+  titikTemuIds: string[]
+  onZonaChange: (ids: string[]) => void
+  onTitikTemuChange: (ids: string[]) => void
+}) {
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div>
+        <label htmlFor={`${idPrefix}-zones`} className="mb-1 block text-xs font-semibold text-ink">
+          Zona layanan
+        </label>
+        <select
+          id={`${idPrefix}-zones`}
+          multiple
+          size={Math.min(5, Math.max(2, zones.length))}
+          value={zonaIds}
+          onChange={(e) => onZonaChange(Array.from(e.target.selectedOptions, (option) => option.value))}
+          className="min-h-24 w-full rounded-lg border border-line-strong bg-canvas px-2.5 py-2 text-xs"
+        >
+          {zones.map((zone) => (
+            <option key={zone.id} value={zone.id}>
+              {zone.nama}
+            </option>
+          ))}
+        </select>
+        <p className="mt-1 text-[11px] text-ink-2">Tahan Ctrl/Cmd untuk memilih lebih dari satu.</p>
+      </div>
+      <div>
+        <label htmlFor={`${idPrefix}-points`} className="mb-1 block text-xs font-semibold text-ink">
+          Titik temu
+        </label>
+        <select
+          id={`${idPrefix}-points`}
+          multiple
+          size={Math.min(5, Math.max(2, meetingPoints.length))}
+          value={titikTemuIds}
+          onChange={(e) => onTitikTemuChange(Array.from(e.target.selectedOptions, (option) => option.value))}
+          className="min-h-24 w-full rounded-lg border border-line-strong bg-canvas px-2.5 py-2 text-xs"
+        >
+          {meetingPoints.map((point) => (
+            <option key={point.id} value={point.id}>
+              {point.nama}{point.zona?.nama ? ` — ${point.zona.nama}` : ''}
+            </option>
+          ))}
+        </select>
+        <p className="mt-1 text-[11px] text-ink-2">Pilih minimal satu zona atau titik temu.</p>
+      </div>
+    </div>
+  )
+}
+
 const DAY_LABELS: Record<number, string> = {
   1: 'Senin',
   2: 'Selasa',
@@ -138,6 +230,8 @@ export function ProviderPage() {
   }, [searchParams])
   const [services, setServices] = useState<ProviderService[]>([])
   const [categories, setCategories] = useState<Category[]>([])
+  const [zones, setZones] = useState<ZoneOption[]>([])
+  const [meetingPoints, setMeetingPoints] = useState<MeetingPointOption[]>([])
   const [portfolio, setPortfolio] = useState<PortfolioItem[]>([])
   const [incomingRequests, setIncomingRequests] = useState<IncomingRequest[]>([])
   const [myOffers, setMyOffers] = useState<MyOfferItem[]>([])
@@ -145,18 +239,21 @@ export function ProviderPage() {
   const [banks, setBanks] = useState<BankAccount[]>([])
   const [payouts, setPayouts] = useState<PayoutItem[]>([])
   const [verification, setVerification] = useState<VerificationInfo | null>(null)
-  const [modeLibur, setModeLibur] = useState(() => {
-    try {
-      return localStorage.getItem('beresin_mode_libur') === '1'
-    } catch {
-      return false
-    }
-  })
+  const [modeLibur, setModeLibur] = useState(false)
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const providerBusyLock = useRef(false)
+  const updateBusy = (value: boolean) => {
+    if (value && providerBusyLock.current) return false
+    providerBusyLock.current = value
+    setBusy(value)
+    return true
+  }
+  const [exporting, setExporting] = useState(false)
+  const payoutKeyRef = useRef<{ rekeningId: string; amount: number; key: string } | null>(null)
 
   // New Service Form
   const [judul, setJudul] = useState('')
@@ -171,6 +268,8 @@ export function ProviderPage() {
   const [jadwalList, setJadwalList] = useState<JadwalDraft[]>([
     { hari: 1, jam_mulai: '09:00', jam_selesai: '17:00', kuota: '3' },
   ])
+  const [zonaIds, setZonaIds] = useState<string[]>([])
+  const [titikTemuIds, setTitikTemuIds] = useState<string[]>([])
   const [declBukanTerlarang, setDeclBukanTerlarang] = useState(false)
   const [declKeahlian, setDeclKeahlian] = useState(false)
   const [declDiverifikasi, setDeclDiverifikasi] = useState(false)
@@ -183,6 +282,8 @@ export function ProviderPage() {
   const [editSatuan, setEditSatuan] = useState<'per_proyek' | 'per_jam' | 'per_hari'>('per_proyek')
   const [editDurasi, setEditDurasi] = useState('60')
   const [editTermasukBiaya, setEditTermasukBiaya] = useState(false)
+  const [editZonaIds, setEditZonaIds] = useState<string[]>([])
+  const [editTitikTemuIds, setEditTitikTemuIds] = useState<string[]>([])
   const [statsByService, setStatsByService] = useState<Record<string, ServiceStats>>({})
 
   // Portfolio Form
@@ -220,7 +321,7 @@ export function ProviderPage() {
     setLoading(true)
     setError(null)
     try {
-      const [sRes, bRes, bkRes, poRes, vRes, cRes, pfRes, rqRes, ofRes] = await Promise.allSettled([
+      const [sRes, bRes, bkRes, poRes, vRes, cRes, pfRes, rqRes, ofRes, pubRes, zRes, mpRes] = await Promise.allSettled([
         apiRequest<ProviderService[]>('/provider/services'),
         apiRequest<BalanceInfo>('/provider/balance'),
         apiRequest<BankAccount[]>('/provider/bank-accounts'),
@@ -230,6 +331,9 @@ export function ProviderPage() {
         apiRequest<PortfolioItem[]>('/provider/portfolio'),
         apiRequest<IncomingRequest[]>('/provider/requests'),
         apiRequest<MyOfferItem[]>('/provider/offers'),
+        apiRequest<{ mode_libur?: boolean }>(`/providers/${user.id}`),
+        apiRequest<ZoneOption[]>('/zones'),
+        apiRequest<MeetingPointOption[]>('/meeting-points'),
       ])
       if (sRes.status === 'fulfilled') {
         const serviceList = normalizeProviderServices(sRes.value.data)
@@ -239,7 +343,10 @@ export function ProviderPage() {
       if (bRes.status === 'fulfilled' && bRes.value.data) setBalance(bRes.value.data)
       if (bkRes.status === 'fulfilled' && Array.isArray(bkRes.value.data)) {
         setBanks(bkRes.value.data)
-        if (bkRes.value.data[0]?.id) setRekeningId((prev) => prev || bkRes.value.data[0].id)
+        const eligibleBanks = bkRes.value.data.filter(canReceivePayout)
+        setRekeningId((prev) =>
+          eligibleBanks.some((bank) => bank.id === prev) ? prev : eligibleBanks[0]?.id || '',
+        )
       }
       if (poRes.status === 'fulfilled' && Array.isArray(poRes.value.data)) setPayouts(poRes.value.data)
       if (vRes.status === 'fulfilled' && vRes.value.data) setVerification(vRes.value.data)
@@ -252,6 +359,19 @@ export function ProviderPage() {
       if (pfRes.status === 'fulfilled' && Array.isArray(pfRes.value.data)) setPortfolio(pfRes.value.data)
       if (rqRes.status === 'fulfilled' && Array.isArray(rqRes.value.data)) setIncomingRequests(rqRes.value.data)
       if (ofRes.status === 'fulfilled' && Array.isArray(ofRes.value.data)) setMyOffers(ofRes.value.data)
+      if (pubRes.status === 'fulfilled' && typeof pubRes.value.data?.mode_libur === 'boolean') {
+        setModeLibur(pubRes.value.data.mode_libur)
+      }
+      if (zRes.status === 'fulfilled' && Array.isArray(zRes.value.data)) {
+        setZones(zRes.value.data)
+      } else {
+        setZones([])
+      }
+      if (mpRes.status === 'fulfilled' && Array.isArray(mpRes.value.data)) {
+        setMeetingPoints(mpRes.value.data)
+      } else {
+        setMeetingPoints([])
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Gagal memuat data penyedia.')
     } finally {
@@ -263,8 +383,22 @@ export function ProviderPage() {
     void loadProvider()
   }, [loadProvider])
 
+  async function exportOrders() {
+    if (exporting) return
+    setExporting(true)
+    setNotice(null)
+    try {
+      await downloadApiFile('/provider/orders/export', 'transaksi-penyedia.csv')
+      setNotice('CSV transaksi berhasil diunduh.')
+    } catch (err) {
+      setNotice(err instanceof ApiError ? err.message : 'Gagal mengunduh CSV transaksi.')
+    } finally {
+      setExporting(false)
+    }
+  }
+
   async function toggleHoliday() {
-    setBusy(true)
+    if (!updateBusy(true)) return
     setNotice(null)
     try {
       const next = !modeLibur
@@ -282,7 +416,7 @@ export function ProviderPage() {
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Gagal memperbarui status ketersediaan.')
     } finally {
-      setBusy(false)
+      updateBusy(false)
     }
   }
 
@@ -294,6 +428,10 @@ export function ProviderPage() {
     }
     if (!kategoriId || !categories.some((category) => category.id === kategoriId)) {
       setNotice('Kategori belum tersedia dari server. Muat ulang halaman atau hubungi Admin.')
+      return
+    }
+    if (zonaIds.length === 0 && titikTemuIds.length === 0) {
+      setNotice('Pilih minimal satu zona layanan atau titik temu agar pembeli dapat memesan keahlian ini.')
       return
     }
     const errMsg =
@@ -316,7 +454,7 @@ export function ProviderPage() {
       setNotice('Centang seluruh 3 pernyataan wajib penyedia sebelum menyimpan keahlian.')
       return
     }
-    setBusy(true)
+    if (!updateBusy(true)) return
     setNotice(null)
     try {
       const fd = new FormData()
@@ -327,6 +465,8 @@ export function ProviderPage() {
       fd.append('satuan', satuan)
       fd.append('durasi_menit', durasiMenit)
       fd.append('harga_termasuk_biaya', hargaTermasukBiaya ? '1' : '0')
+      zonaIds.forEach((id) => fd.append('zona_ids[]', id))
+      titikTemuIds.forEach((id) => fd.append('titik_temu_ids[]', id))
 
       servicePhotos.slice(0, 5).forEach((f) => fd.append('foto[]', f))
 
@@ -348,6 +488,8 @@ export function ProviderPage() {
       setJudul('')
       setDeskripsi('')
       setHarga('')
+      setZonaIds([])
+      setTitikTemuIds([])
       setServicePhotos([])
       setOpsiList([])
       setNotice('Keahlian berhasil disimpan sebagai draf. Klik tombol Publikasikan pada daftar keahlian agar tayang di katalog.')
@@ -355,12 +497,12 @@ export function ProviderPage() {
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Gagal menyimpan keahlian.')
     } finally {
-      setBusy(false)
+      updateBusy(false)
     }
   }
 
   async function publishService(serviceId: string) {
-    setBusy(true)
+    if (!updateBusy(true)) return
     setNotice(null)
     try {
       const res = await apiRequest(`/provider/services/${serviceId}/publish`, {
@@ -376,12 +518,12 @@ export function ProviderPage() {
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Gagal menayangkan keahlian. Pastikan akun sudah terverifikasi KTM.')
     } finally {
-      setBusy(false)
+      updateBusy(false)
     }
   }
 
   async function archiveService(serviceId: string) {
-    setBusy(true)
+    if (!updateBusy(true)) return
     setNotice(null)
     try {
       const res = await apiRequest(`/provider/services/${serviceId}`, { method: 'DELETE' })
@@ -390,13 +532,13 @@ export function ProviderPage() {
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Gagal mengarsipkan keahlian.')
     } finally {
-      setBusy(false)
+      updateBusy(false)
     }
   }
 
   async function uploadExtraPhotos(serviceId: string, files: FileList | null) {
     if (!files || files.length === 0) return
-    setBusy(true)
+    if (!updateBusy(true)) return
     setNotice(null)
     try {
       const fd = new FormData()
@@ -409,11 +551,11 @@ export function ProviderPage() {
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Gagal mengunggah foto keahlian.')
     } finally {
-      setBusy(false)
+      updateBusy(false)
     }
   }
 
-  function startEditService(svc: ProviderService) {
+  async function startEditService(svc: ProviderService) {
     setEditingServiceId(svc.id)
     setEditJudul(svc.judul || '')
     setEditDeskripsi(svc.deskripsi || '')
@@ -422,11 +564,39 @@ export function ProviderPage() {
     setEditSatuan(unit)
     setEditDurasi(String(svc.durasi_menit || 60))
     setEditTermasukBiaya(Boolean(svc.harga_termasuk_biaya))
+    setEditZonaIds([])
+    setEditTitikTemuIds([])
+
+    try {
+      const res = await apiRequest<ProviderService>(`/provider/services/${svc.id}`)
+      const detail = res.data
+      setEditZonaIds(
+        detail.zona_ids ??
+          detail.area
+            ?.map((area) => area.zona?.id)
+            .filter((id): id is string => Boolean(id)) ??
+          [],
+      )
+      setEditTitikTemuIds(
+        detail.titik_temu_ids ??
+          detail.area
+            ?.map((area) => area.titik_temu?.id)
+            .filter((id): id is string => Boolean(id)) ??
+          [],
+      )
+    } catch (err) {
+      setEditingServiceId(null)
+      setNotice(err instanceof ApiError ? err.message : 'Gagal memuat detail keahlian.')
+    }
   }
 
   async function saveEditService(e: React.FormEvent, serviceId: string) {
     e.preventDefault()
-    setBusy(true)
+    if (editZonaIds.length === 0 && editTitikTemuIds.length === 0) {
+      setNotice('Pilih minimal satu zona layanan atau titik temu sebelum menyimpan.')
+      return
+    }
+    if (!updateBusy(true)) return
     setNotice(null)
     try {
       const fd = new FormData()
@@ -436,6 +606,8 @@ export function ProviderPage() {
       fd.append('satuan', editSatuan)
       fd.append('durasi_menit', editDurasi)
       fd.append('harga_termasuk_biaya', editTermasukBiaya ? '1' : '0')
+      editZonaIds.forEach((id) => fd.append('zona_ids[]', id))
+      editTitikTemuIds.forEach((id) => fd.append('titik_temu_ids[]', id))
       const res = await apiRequest(`/provider/services/${serviceId}`, { method: 'PATCH', body: fd })
       setEditingServiceId(null)
       setNotice(res.message || 'Perubahan keahlian berhasil disimpan.')
@@ -443,12 +615,12 @@ export function ProviderPage() {
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Gagal memperbarui keahlian.')
     } finally {
-      setBusy(false)
+      updateBusy(false)
     }
   }
 
   async function deleteServicePhoto(serviceId: string, fotoId: number | string) {
-    setBusy(true)
+    if (!updateBusy(true)) return
     setNotice(null)
     try {
       const res = await apiRequest(`/provider/services/${serviceId}/photos/${fotoId}`, { method: 'DELETE' })
@@ -457,12 +629,12 @@ export function ProviderPage() {
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Gagal menghapus foto keahlian.')
     } finally {
-      setBusy(false)
+      updateBusy(false)
     }
   }
 
   async function loadServiceStats(serviceId: string) {
-    setBusy(true)
+    if (!updateBusy(true)) return
     setNotice(null)
     try {
       const res = await apiRequest<ServiceStats>(`/provider/services/${serviceId}/stats`)
@@ -472,7 +644,7 @@ export function ProviderPage() {
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Gagal memuat statistik keahlian.')
     } finally {
-      setBusy(false)
+      updateBusy(false)
     }
   }
 
@@ -486,7 +658,7 @@ export function ProviderPage() {
       setNotice('Portofolio sudah mencapai batas maksimal 12 item.')
       return
     }
-    setBusy(true)
+    if (!updateBusy(true)) return
     setNotice(null)
     try {
       const fd = new FormData()
@@ -503,12 +675,12 @@ export function ProviderPage() {
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Gagal menambahkan portofolio.')
     } finally {
-      setBusy(false)
+      updateBusy(false)
     }
   }
 
   async function deletePortfolio(id: string) {
-    setBusy(true)
+    if (!updateBusy(true)) return
     setNotice(null)
     try {
       const res = await apiRequest(`/provider/portfolio/${id}`, { method: 'DELETE' })
@@ -517,7 +689,7 @@ export function ProviderPage() {
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Gagal menghapus portofolio.')
     } finally {
-      setBusy(false)
+      updateBusy(false)
     }
   }
 
@@ -529,7 +701,7 @@ export function ProviderPage() {
       setNotice('Masukkan harga penawaran minimal Rp1.000.')
       return
     }
-    setBusy(true)
+    if (!updateBusy(true)) return
     setNotice(null)
     try {
       const res = await apiRequest(`/provider/requests/${requestId}/offers`, {
@@ -545,7 +717,7 @@ export function ProviderPage() {
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Gagal mengirim penawaran.')
     } finally {
-      setBusy(false)
+      updateBusy(false)
     }
   }
 
@@ -561,7 +733,7 @@ export function ProviderPage() {
       setNotice(imgErr)
       return
     }
-    setBusy(true)
+    if (!updateBusy(true)) return
     setNotice(null)
     try {
       const fd = new FormData()
@@ -573,12 +745,12 @@ export function ProviderPage() {
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Gagal mengirim berkas verifikasi.')
     } finally {
-      setBusy(false)
+      updateBusy(false)
     }
   }
 
   async function requestBankOtp() {
-    setBusy(true)
+    if (!updateBusy(true)) return
     setNotice(null)
     try {
       const res = await apiRequest('/provider/bank-accounts/otp', {
@@ -590,7 +762,7 @@ export function ProviderPage() {
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Gagal mengirim kode OTP rekening.')
     } finally {
-      setBusy(false)
+      updateBusy(false)
     }
   }
 
@@ -604,7 +776,7 @@ export function ProviderPage() {
       setNotice(bankErr)
       return
     }
-    setBusy(true)
+    if (!updateBusy(true)) return
     setNotice(null)
     try {
       const res = await apiRequest('/provider/bank-accounts', {
@@ -627,31 +799,45 @@ export function ProviderPage() {
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Gagal menyimpan rekening pencairan.')
     } finally {
-      setBusy(false)
+      updateBusy(false)
     }
   }
 
   async function submitPayout(e: React.FormEvent) {
     e.preventDefault()
+    if (busy) return
     const amount = Number(nominalTarik)
     if (Number.isNaN(amount) || amount < 50000) {
       setNotice('Nominal pencairan minimal Rp50.000 sesuai ketentuan Beresin.')
       return
     }
-    setBusy(true)
+    const selectedBank = banks.find((bank) => bank.id === rekeningId)
+    if (!selectedBank || !canReceivePayout(selectedBank)) {
+      setNotice('Pilih rekening yang aktif, terkonfirmasi admin, dan namanya cocok.')
+      return
+    }
+    const previousKey = payoutKeyRef.current
+    const key =
+      previousKey?.rekeningId === rekeningId && previousKey.amount === amount
+        ? previousKey.key
+        : createIdempotencyKey('payout')
+    payoutKeyRef.current = { rekeningId, amount, key }
+    if (!updateBusy(true)) return
     setNotice(null)
     try {
       const res = await apiRequest('/provider/payouts', {
         method: 'POST',
+        headers: { 'Idempotency-Key': key },
         body: { rekening_id: rekeningId, nominal: amount },
       })
       setNominalTarik('')
+      payoutKeyRef.current = null
       setNotice(res.message || 'Pengajuan pencairan saldo masuk antrean persetujuan Admin.')
       await loadProvider()
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Gagal mengajukan pencairan dana.')
     } finally {
-      setBusy(false)
+      updateBusy(false)
     }
   }
 
@@ -667,15 +853,15 @@ export function ProviderPage() {
             <span className="text-ink-2">Status verifikasi KTM:</span>
             <StatusTag
               label={
-                verification?.status === 'DISETUJUI'
+                ['terverifikasi', 'disetujui'].includes((verification?.status || '').toLowerCase())
                   ? 'Terverifikasi'
-                  : verification?.status === 'DITOLAK'
+                  : ['ditolak', 'rejected'].includes((verification?.status || '').toLowerCase())
                     ? 'Ditolak'
                     : verification?.status
                       ? 'Menunggu pemeriksaan'
                       : 'Belum diajukan'
               }
-              tone={verification?.status === 'DISETUJUI' ? 'ok' : verification?.status === 'DITOLAK' ? 'err' : 'wait'}
+              tone={['terverifikasi', 'disetujui'].includes((verification?.status || '').toLowerCase()) ? 'ok' : ['ditolak', 'rejected'].includes((verification?.status || '').toLowerCase()) ? 'err' : 'wait'}
             />
           </div>
         </div>
@@ -707,7 +893,7 @@ export function ProviderPage() {
           description="Workspace ini hanya tersedia untuk akun yang terdaftar sebagai Penyedia."
           action={
             <Link
-              to="https://login.beresinser.my.id"
+              to="/auth"
               className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
             >
               Masuk atau daftar akun
@@ -858,7 +1044,7 @@ export function ProviderPage() {
                             <button
                               type="button"
                               disabled={busy}
-                              onClick={() => (isEditing ? setEditingServiceId(null) : startEditService(s))}
+                              onClick={() => (isEditing ? setEditingServiceId(null) : void startEditService(s))}
                               className="min-h-9 rounded-lg border border-line-strong bg-surface px-3 text-xs font-semibold text-ink hover:bg-subtle"
                             >
                               {isEditing ? 'Batal edit' : 'Edit keahlian'}
@@ -983,6 +1169,15 @@ export function ProviderPage() {
                                 />
                                 <span>Harga termasuk biaya layanan</span>
                               </label>
+                              <ServiceAreaFields
+                                idPrefix={`ed-${s.id}`}
+                                zones={zones}
+                                meetingPoints={meetingPoints}
+                                zonaIds={editZonaIds}
+                                titikTemuIds={editTitikTemuIds}
+                                onZonaChange={setEditZonaIds}
+                                onTitikTemuChange={setEditTitikTemuIds}
+                              />
                               <button
                                 type="submit"
                                 disabled={busy}
@@ -1131,6 +1326,16 @@ export function ProviderPage() {
                     <p className="mt-1 text-[11px] text-ink-2">{servicePhotos.length} foto dipilih.</p>
                   )}
                 </div>
+
+                <ServiceAreaFields
+                  idPrefix="ps"
+                  zones={zones}
+                  meetingPoints={meetingPoints}
+                  zonaIds={zonaIds}
+                  titikTemuIds={titikTemuIds}
+                  onZonaChange={setZonaIds}
+                  onTitikTemuChange={setTitikTemuIds}
+                />
 
                 {/* Dynamic Add-on Options */}
                 <div className="space-y-2 border-t border-line pt-3">
@@ -1601,15 +1806,15 @@ export function ProviderPage() {
                 <section className="rounded-lg border border-line bg-surface p-6 space-y-5">
                   <div className="flex items-center justify-between">
                     <h2 className="text-base font-bold text-ink">Ringkasan saldo penyedia</h2>
-                    <a
-                      href={getApiUrl('/provider/orders/export')}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-line-strong px-3 text-xs font-semibold text-ink hover:bg-subtle"
+                    <button
+                      type="button"
+                      disabled={exporting}
+                      onClick={() => void exportOrders()}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-line-strong px-3 text-xs font-semibold text-ink hover:bg-subtle disabled:opacity-50"
                     >
                       <FileIcon size={15} />
-                      Ekspor CSV
-                    </a>
+                      {exporting ? 'Mengunduh...' : 'Ekspor CSV'}
+                    </button>
                   </div>
                   <div className="grid grid-cols-3 gap-3 border-y border-line py-4">
                     <div>
@@ -1636,7 +1841,7 @@ export function ProviderPage() {
                         {payouts.slice(0, 5).map((po) => (
                           <li key={po.id} className="flex items-center justify-between py-2">
                             <span className="font-semibold text-ink">{formatRupiah(po.nominal)}</span>
-                            <span className="text-ink-2">{formatDateWib(po.created_at)}</span>
+                            <span className="text-ink-2">{formatDateWib(po.dibuat_pada || po.created_at)}</span>
                             <StatusTag label={po.status || 'MENUNGGU'} tone={orderStatusTone(po.status)} />
                           </li>
                         ))}
@@ -1659,9 +1864,9 @@ export function ProviderPage() {
                       className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm"
                     >
                       <option value="">Pilih rekening terverifikasi</option>
-                      {banks.map((b) => (
+                      {banks.filter(canReceivePayout).map((b) => (
                         <option key={b.id} value={b.id}>
-                          {b.bank} - {b.nomor} ({b.nama_pemilik})
+                          {b.bank} - {b.nomor_masked || b.nomor || '-'} ({b.nama_pemilik})
                         </option>
                       ))}
                     </select>
@@ -1684,7 +1889,7 @@ export function ProviderPage() {
                   </div>
                   <button
                     type="submit"
-                    disabled={busy || banks.length === 0}
+                    disabled={busy || !banks.some(canReceivePayout)}
                     className="min-h-11 w-full rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
                   >
                     {busy ? 'Mengirim pengajuan...' : 'Ajukan pencairan'}

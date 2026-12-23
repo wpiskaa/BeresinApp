@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react'
+import { useModalFocus } from '../lib/useModalFocus'
 import { AlertIcon, CheckIcon, CloseIcon, ShieldCheckIcon } from './Icons'
 
 export type ToastTone = 'success' | 'info' | 'warning' | 'error'
@@ -61,14 +62,8 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     fn?.(result)
   }, [])
 
-  useEffect(() => {
-    if (!confirmState) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') resolveConfirm(false)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [confirmState, resolveConfirm])
+  const confirmDialogRef = useRef<HTMLDivElement>(null)
+  useModalFocus(Boolean(confirmState), confirmDialogRef, () => resolveConfirm(false))
 
   return (
     <FeedbackContext.Provider value={{ toast, confirm }}>
@@ -127,6 +122,8 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
       {/* Global Anti-Accidental-Click ConfirmDialog */}
       {confirmState && (
         <div
+          ref={confirmDialogRef}
+          tabIndex={-1}
           className="fixed inset-0 z-[80] flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"

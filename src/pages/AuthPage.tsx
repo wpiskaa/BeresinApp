@@ -13,6 +13,7 @@ import {
   setTokens,
 } from '../lib/api'
 import { isAdminAccount, useAuth } from '../lib/auth-context'
+import { useModalFocus } from '../lib/useModalFocus'
 import { needsBiodataOnboarding } from './OnboardingBiodataPage'
 import {
   validateEmail,
@@ -115,7 +116,14 @@ export function AuthPage() {
   const [resetStep, setResetStep] = useState<'request' | 'verify'>('request')
 
   const [busy, setBusy] = useState(false)
+  const submitLock = useRef(false)
+  const updateBusy = (value: boolean) => {
+    submitLock.current = value
+    setBusy(value)
+  }
   const googleLoginStarted = useRef(false)
+  const termsModalRef = useRef<HTMLDivElement>(null)
+  useModalFocus(termsModalOpen, termsModalRef, () => setTermsModalOpen(false))
   const [error, setError] = useState<string | null>(urlError || null)
   const [info, setInfo] = useState<string | null>(null)
 
@@ -148,6 +156,7 @@ export function AuthPage() {
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault()
+    if (busy || submitLock.current) return
     const emailErr = validateEmail(email)
     if (emailErr) {
       setError(emailErr)
@@ -157,7 +166,7 @@ export function AuthPage() {
       setError('Kata sandi wajib diisi.')
       return
     }
-    setBusy(true)
+    updateBusy(true)
     setError(null)
     try {
       const signedIn = await login(email.trim(), password)
@@ -171,12 +180,13 @@ export function AuthPage() {
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Gagal masuk ke akun.')
     } finally {
-      setBusy(false)
+      updateBusy(false)
     }
   }
 
   async function handleRegister(e: React.FormEvent) {
     e.preventDefault()
+    if (busy || submitLock.current) return
     const errMsg =
       validateRealFullName(nama) ||
       validateEmail(email) ||
@@ -192,7 +202,11 @@ export function AuthPage() {
       setTermsModalOpen(true)
       return
     }
-    setBusy(true)
+    if (!termsVersionId) {
+      setError('Syarat dan Ketentuan belum dapat dimuat. Muat ulang halaman sebelum mendaftar.')
+      return
+    }
+    updateBusy(true)
     setError(null)
     setInfo(null)
     try {
@@ -206,7 +220,7 @@ export function AuthPage() {
            password,
 
           password_confirmation: passwordConfirm,
-          terms_version_id: termsVersionId || '1',
+          terms_version_id: termsVersionId,
           setuju: true,
         },
       })
@@ -215,13 +229,14 @@ export function AuthPage() {
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Pendaftaran gagal.')
     } finally {
-      setBusy(false)
+      updateBusy(false)
     }
   }
 
   async function handleVerifyOtp(e: React.FormEvent) {
     e.preventDefault()
-    setBusy(true)
+    if (busy || submitLock.current) return
+    updateBusy(true)
     setError(null)
     try {
       const res = await apiRequest<Record<string, unknown>>('/auth/verify-otp', {
@@ -230,6 +245,9 @@ export function AuthPage() {
       })
       const { accessToken, refreshToken } = extractTokensFromPayload(res.data)
       if (accessToken) setTokens(accessToken, refreshToken)
+      if (role === 'penyedia') {
+        await apiRequest('/auth/role', { method: 'POST', body: { role: 'jasa' } })
+      }
       const signedIn = await refreshUser()
       if (isAdminAccount(signedIn)) {
         navigate('/admin')
@@ -241,16 +259,17 @@ export function AuthPage() {
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Verifikasi OTP gagal.')
     } finally {
-      setBusy(false)
+      updateBusy(false)
     }
   }
 
   async function handleResendOtp() {
+    if (busy || submitLock.current) return
     if (!email.trim()) {
       setError('Masukkan email yang terdaftar terlebih dahulu.')
       return
     }
-    setBusy(true)
+    updateBusy(true)
     setError(null)
     setInfo(null)
     try {
@@ -262,13 +281,14 @@ export function AuthPage() {
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Gagal mengirim ulang kode OTP.')
     } finally {
-      setBusy(false)
+      updateBusy(false)
     }
   }
 
   async function handleSendResetOtp(e: React.FormEvent) {
     e.preventDefault()
-    setBusy(true)
+    if (busy || submitLock.current) return
+    updateBusy(true)
     setError(null)
     setInfo(null)
     try {
@@ -281,13 +301,19 @@ export function AuthPage() {
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Gagal mengirim kode OTP pemulihan.')
     } finally {
-      setBusy(false)
+      updateBusy(false)
     }
   }
 
   async function handleVerifyResetOtp(e: React.FormEvent) {
     e.preventDefault()
-    setBusy(true)
+    if (busy || submitLock.current) return
+    const passwordError = validatePassword(resetNewPass) || validatePasswordMatch(resetNewPass, resetNewPassConfirm)
+    if (passwordError) {
+      setError(passwordError)
+      return
+    }
+    updateBusy(true)
     setError(null)
     setInfo(null)
     try {
@@ -309,13 +335,19 @@ export function AuthPage() {
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Gagal memperbarui kata sandi.')
     } finally {
-      setBusy(false)
+      updateBusy(false)
     }
   }
 
   async function handleResetByToken(e: React.FormEvent) {
     e.preventDefault()
-    setBusy(true)
+    if (busy || submitLock.current) return
+    const passwordError = validatePassword(resetNewPass) || validatePasswordMatch(resetNewPass, resetNewPassConfirm)
+    if (passwordError) {
+      setError(passwordError)
+      return
+    }
+    updateBusy(true)
     setError(null)
     setInfo(null)
     try {
@@ -336,13 +368,14 @@ export function AuthPage() {
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Tautan reset tidak valid atau sudah kedaluwarsa.')
     } finally {
-      setBusy(false)
+      updateBusy(false)
     }
   }
 
   async function handleForgot(e: React.FormEvent) {
     e.preventDefault()
-    setBusy(true)
+    if (busy || submitLock.current) return
+    updateBusy(true)
     setError(null)
     setInfo(null)
     try {
@@ -354,7 +387,7 @@ export function AuthPage() {
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Gagal mengirim permintaan pemulihan.')
     } finally {
-      setBusy(false)
+      updateBusy(false)
     }
   }
 
@@ -458,7 +491,7 @@ export function AuthPage() {
       )}
 
       {tab === 'login' && (
-        <form onSubmit={handleLogin} className="rounded-lg border border-line bg-surface p-6 space-y-4">
+        <form onSubmit={handleLogin} noValidate className="rounded-lg border border-line bg-surface p-6 space-y-4">
           <div>
             <label htmlFor="login-email" className="mb-1.5 block text-sm font-semibold text-ink">
               Email
@@ -522,7 +555,7 @@ export function AuthPage() {
       )}
 
       {tab === 'register' && (
-        <form onSubmit={handleRegister} className="rounded-lg border border-line bg-surface p-6 space-y-4">
+        <form onSubmit={handleRegister} noValidate className="rounded-lg border border-line bg-surface p-6 space-y-4">
           <div>
             <label htmlFor="reg-nama" className="mb-1 block text-sm font-semibold text-ink">
               Nama lengkap asli
@@ -917,6 +950,8 @@ export function AuthPage() {
       {/* Mandatory Terms Review Modal before S&K Checkbox can be checked */}
       {termsModalOpen && (
         <div
+          ref={termsModalRef}
+          tabIndex={-1}
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"

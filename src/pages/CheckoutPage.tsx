@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ChevronLeftIcon, ShieldCheckIcon } from '../components/Icons'
 import { GoogleMapsLocationInput } from '../components/GoogleMapsPicker'
@@ -6,14 +6,23 @@ import { BookingStepper } from '../components/OrderStepper'
 import { ErrorState, LoadingState } from '../components/UiStates'
 import { apiRequest, ApiError, formatRupiah } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
-import { validateFutureDate, validateImageFile } from '../lib/validation'
+import { toWibIsoDateTime, validateFutureDate, validateImageFile } from '../lib/validation'
+
+interface ServiceOption {
+  id: string | number
+  nama: string
+  harga_tambahan?: number
+  harga?: number
+}
 
 interface ServiceInfo {
   id: string
   judul: string
   harga: number
   satuan?: string
-  opsis?: Array<{ id: string; nama: string; harga_tambahan: number }>
+  opsis?: Array<{ id: string; nama: string; harga_tambahan?: number; harga?: number }>
+  opsi?: ServiceOption[]
+  area?: Array<{ titik_temu?: { id: string; nama: string } | null } | null>
 }
 
 interface MeetingPoint {
@@ -32,8 +41,7 @@ export function CheckoutPage() {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
 
-  const defaultTomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
-  const [tanggal, setTanggal] = useState(defaultTomorrow)
+  const [tanggal, setTanggal] = useState(() => new Date(Date.now() + 86400000).toISOString().slice(0, 10))
   const [jam, setJam] = useState('14:00')
   const [titikTemuId, setTitikTemuId] = useState('')
   const [selectedOpsis, setSelectedOpsis] = useState<string[]>([])
@@ -43,6 +51,7 @@ export function CheckoutPage() {
   const [recipientName, setRecipientName] = useState('')
   const [fotoFiles, setFotoFiles] = useState<File[]>([])
   const [submitting, setSubmitting] = useState(false)
+  const submitLock = useRef(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -55,10 +64,23 @@ export function CheckoutPage() {
           apiRequest<ServiceInfo>(`/services/${serviceId}`),
           apiRequest<MeetingPoint[]>('/meeting-points'),
         ])
-        setService(svcRes.data)
+        const detail = svcRes.data
+        const options = (detail.opsis || detail.opsi || []).map((option) => ({
+          ...option,
+          id: String(option.id),
+        }))
+        setService({ ...detail, opsis: options })
         const mps = Array.isArray(mpRes.data) ? mpRes.data : []
-        setMeetingPoints(mps)
-        if (mps[0]?.id) setTitikTemuId(mps[0].id)
+        const areaIds = detail.area
+          ? new Set(
+              detail.area
+                .map((area) => area?.titik_temu?.id)
+                .filter((id): id is string => Boolean(id)),
+            )
+          : null
+        const availablePoints = areaIds ? mps.filter((point) => areaIds.has(point.id)) : mps
+        setMeetingPoints(availablePoints)
+        setTitikTemuId(availablePoints[0]?.id || '')
       } catch (err) {
         setLoadError(err instanceof ApiError ? err.message : 'Gagal memuat data pemesanan.')
       } finally {
@@ -69,18 +91,19 @@ export function CheckoutPage() {
 
   const extraCost = (service?.opsis || [])
     .filter((o) => selectedOpsis.includes(o.id))
-    .reduce((acc, o) => acc + (o.harga_tambahan || 0), 0)
+    .reduce((acc, o) => acc + (o.harga_tambahan ?? o.harga ?? 0), 0)
   const subtotal = (service?.harga || 0) + extraCost
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (submitting || submitLock.current) return
     const dateErr = validateFutureDate(tanggal, jam, 'Jadwal pengerjaan')
     if (dateErr) {
       setSubmitError(dateErr)
       return
     }
-    if (!serviceId || !alamat.trim()) {
-      setSubmitError('Lengkapi alamat lokasi Google Maps terlebih dahulu.')
+    if (!serviceId || !titikTemuId) {
+      setSubmitError('Pilih titik temu yang termasuk area layanan sebelum melanjutkan.')
       return
     }
     for (const file of fotoFiles) {
@@ -90,13 +113,14 @@ export function CheckoutPage() {
         return
       }
     }
+    submitLock.current = true
     setSubmitting(true)
     setSubmitError(null)
     try {
       const fd = new FormData()
       fd.append('jasa_id', serviceId)
-      fd.append('jadwal_mulai', `${tanggal} ${jam}:00`)
-      fd.append('titik_temu_id', titikTemuId || meetingPoints[0]?.id || '1')
+      fd.append('jadwal_mulai', toWibIsoDateTime(tanggal, jam))
+      fd.append('titik_temu_id', titikTemuId)
       selectedOpsis.forEach((oid) => fd.append('opsi_ids[]', oid))
       const combinedNotes = [
         recipientName.trim() ? `Penerima layanan: ${recipientName.trim()}` : '',
@@ -119,6 +143,7 @@ export function CheckoutPage() {
     } catch (err) {
       setSubmitError(err instanceof ApiError ? err.message : 'Gagal membuat pesanan.')
     } finally {
+      submitLock.current = false
       setSubmitting(false)
     }
   }
@@ -133,7 +158,7 @@ export function CheckoutPage() {
           <ChevronLeftIcon size={18} />
           Kembali ke detail keahlian
         </Link>
-        <span className="text-xs font-semibold text-ink-2">Langkah 3 dari 4</span>
+        <span className="text-xs font-semibold text-ink-2">Langkah 2 dari 4</span>
       </div>
 
       <BookingStepper currentStep={2} />
@@ -144,7 +169,7 @@ export function CheckoutPage() {
         <div className="rounded-lg border border-line bg-surface p-5 space-y-3">
           <p className="text-sm text-ink-2">Kamu harus masuk ke akun terlebih dahulu sebelum membuat pesanan.</p>
           <Link
-            to="https://login.beresinser.my.id"
+            to="/auth"
             className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
           >
             Masuk atau daftar
@@ -192,9 +217,34 @@ export function CheckoutPage() {
             </div>
           </div>
 
+          <div>
+            <label htmlFor="ord-meeting-point" className="mb-1.5 block text-sm font-semibold text-ink">
+              Titik temu
+            </label>
+            <select
+              id="ord-meeting-point"
+              required
+              value={titikTemuId}
+              onChange={(e) => setTitikTemuId(e.target.value)}
+              className="min-h-11 w-full rounded-lg border border-line-strong bg-canvas px-3 text-sm text-ink"
+            >
+              <option value="">Pilih titik temu</option>
+              {meetingPoints.map((point) => (
+                <option key={point.id} value={point.id}>
+                  {point.nama}{point.alamat ? ` — ${point.alamat}` : ''}
+                </option>
+              ))}
+            </select>
+            {meetingPoints.length === 0 && (
+              <p role="alert" className="mt-2 text-xs text-err-text">
+                Belum ada titik temu yang termasuk area layanan ini. Hubungi penyedia atau pilih keahlian lain.
+              </p>
+            )}
+          </div>
+
           <GoogleMapsLocationInput
             id="ord-address"
-            label="Lokasi pertemuan"
+            label="Alamat tambahan / lokasi Google Maps (opsional)"
             value={alamat}
             onChange={setAlamat}
             supportRecipientMode
@@ -227,7 +277,7 @@ export function CheckoutPage() {
                       />
                       <span>{o.nama}</span>
                     </span>
-                    <span className="font-semibold">+{formatRupiah(o.harga_tambahan)}</span>
+                    <span className="font-semibold">+{formatRupiah(o.harga_tambahan ?? o.harga ?? 0)}</span>
                   </label>
                 )
               })}
@@ -310,7 +360,7 @@ export function CheckoutPage() {
 
           <button
             type="submit"
-            disabled={submitting || !user}
+            disabled={submitting || !user || !titikTemuId}
             className="beresin-glossy-btn min-h-12 w-full rounded-full px-5 text-sm font-semibold text-white disabled:opacity-50"
           >
             {submitting ? 'Membuat pesanan...' : 'Konfirmasi pesanan'}

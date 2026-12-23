@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, NavLink, useLocation } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { resolveMediaUrl } from '../lib/api'
 import { isAdminAccount, useAuth } from '../lib/auth-context'
 import { AiAssistantDrawer } from './AiAssistantDrawer'
@@ -44,6 +44,12 @@ const PROVIDER_DESKTOP_LINKS = [
   { to: '/', label: 'Katalog' },
 ]
 
+const ADMIN_DESKTOP_LINKS = [
+  { to: '/admin', label: 'Panel Admin' },
+  { to: '/pesanan', label: 'Pesanan' },
+  { to: '/ketentuan', label: 'S&K & Status' },
+]
+
 const GUEST_DESKTOP_LINKS = [
   { to: '/', label: 'Katalog' },
   { to: '/ketentuan', label: 'S&K & Status' },
@@ -60,10 +66,12 @@ function getInitialTheme(): 'light' | 'dark' {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { user, sessionNotice, clearSessionNotice, logout } = useAuth()
+  const { user, sessionNotice, clearSessionNotice, logout, switchRole } = useAuth()
   const { confirm, toast } = useFeedback()
   const [aiOpen, setAiOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [roleSwitchBusy, setRoleSwitchBusy] = useState(false)
+  const roleSwitchLock = useRef(false)
   const [notifOpen, setNotifOpen] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
   const [quickCreateOpen, setQuickCreateOpen] = useState(false)
@@ -71,6 +79,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const avatarSrc = !avatarFailed ? resolveMediaUrl(user?.foto_url) : null
   const [theme, setTheme] = useState<'light' | 'dark'>(getInitialTheme)
   const location = useLocation()
+  const navigate = useNavigate()
   const headerActionsRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -142,11 +151,31 @@ export function AppShell({ children }: { children: ReactNode }) {
     toast('Berhasil keluar dari akun.', 'info')
   }
 
+  async function handleSwitchRole() {
+    if (!user || roleSwitchBusy || roleSwitchLock.current || !user.punya_peran_penyedia || isAdminUser) return
+    const nextRole = isProviderMode ? 'user' : 'jasa'
+    roleSwitchLock.current = true
+    setRoleSwitchBusy(true)
+    try {
+      await switchRole(nextRole)
+      setSettingsOpen(false)
+      toast(nextRole === 'jasa' ? 'Mode penyedia aktif.' : 'Mode pencari aktif.', 'success')
+      navigate(nextRole === 'jasa' ? '/penyedia' : '/')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Gagal mengganti peran akun.', 'error')
+    } finally {
+      roleSwitchLock.current = false
+      setRoleSwitchBusy(false)
+    }
+  }
+
   const visibleNavLinks = !user
     ? GUEST_DESKTOP_LINKS
-    : isProviderMode
-      ? PROVIDER_DESKTOP_LINKS
-      : BUYER_DESKTOP_LINKS
+    : isAdminUser
+      ? ADMIN_DESKTOP_LINKS
+      : isProviderMode
+        ? PROVIDER_DESKTOP_LINKS
+        : BUYER_DESKTOP_LINKS
 
   return (
     <div className="min-h-dvh flex flex-col bg-canvas text-ink">
@@ -162,7 +191,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="flex h-16 w-full items-center justify-between gap-2 sm:gap-4 px-3 sm:px-6 lg:px-10">
           <div className="flex items-center gap-4 lg:gap-6 min-w-0">
             <div className="flex items-center gap-2 shrink-0">
-              <Link to={isProviderMode ? '/penyedia' : '/'} aria-label="Beranda Beresin" className="inline-flex min-h-11 items-center shrink-0">
+              <Link to={isAdminUser ? '/admin' : isProviderMode ? '/penyedia' : '/'} aria-label="Beranda Beresin" className="inline-flex min-h-11 items-center shrink-0">
                 <BrandLogo size={30} wordmarkClassName="text-lg sm:text-xl" />
               </Link>
               {user && isProviderMode && (
@@ -317,13 +346,26 @@ export function AppShell({ children }: { children: ReactNode }) {
                           <span>Alamat Saya</span>
                         </Link>
 
-                        <div className="flex min-h-10 w-full items-center justify-between rounded-xl px-3 font-semibold text-ink">
+                        <button
+                          type="button"
+                          disabled={!user.punya_peran_penyedia || roleSwitchBusy || isAdminUser}
+                          onClick={() => void handleSwitchRole()}
+                          className="flex min-h-10 w-full items-center justify-between rounded-xl px-3 font-semibold text-ink hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-60"
+                        >
                           <span className="flex items-center gap-2.5">
                             <span className="h-2 w-2 rounded-full bg-mint" aria-hidden="true" />
                             <span>{isProviderMode ? 'Mode Penyedia' : 'Mode Pencari'}</span>
                           </span>
-                          <span className="text-[11px] text-ink-2">Tetap</span>
-                        </div>
+                          <span className="text-[11px] text-ink-2">
+                            {isAdminUser
+                              ? 'Admin'
+                              : !user.punya_peran_penyedia
+                                ? 'Tidak tersedia'
+                                : roleSwitchBusy
+                                  ? 'Memproses...'
+                                  : 'Ganti'}
+                          </span>
+                        </button>
 
                         <button
                           type="button"

@@ -49,7 +49,9 @@ export function AiAssistantDrawer({
   ])
   const [input, setInput] = useState('')
   const [sending, setSending] = useState(false)
+  const sendLock = useRef(false)
   const [escalating, setEscalating] = useState(false)
+  const escalationLock = useRef(false)
   const [escalationCategory, setEscalationCategory] = useState('kendala_pesanan')
   const [escalationNote, setEscalationNote] = useState('')
   const [showEscalateForm, setShowEscalateForm] = useState(false)
@@ -293,7 +295,7 @@ export function AiAssistantDrawer({
 
   async function sendQuestion(textToSend: string) {
     const trimmed = textToSend.trim()
-    if (!trimmed || sending) return
+    if (!trimmed || sending || sendLock.current) return
     setErrorMsg(null)
     setTicketInfo(null)
 
@@ -304,6 +306,7 @@ export function AiAssistantDrawer({
     }
     setMessages((prev) => [...prev, userMsg])
     setInput('')
+    sendLock.current = true
     setSending(true)
 
     try {
@@ -356,6 +359,7 @@ export function AiAssistantDrawer({
           : 'Layanan Asisten AI sedang mengalami gangguan. Kamu dapat langsung menghubungi Admin.'
       setErrorMsg(msg)
     } finally {
+      sendLock.current = false
       setSending(false)
     }
   }
@@ -376,10 +380,12 @@ export function AiAssistantDrawer({
 
   async function submitEscalation(e: React.FormEvent) {
     e.preventDefault()
+    if (escalationLock.current) return
     if (!conversationId) {
       setErrorMsg('Kirim minimal satu pertanyaan dulu agar transkrip dapat dilampirkan ke tiket Admin, atau gunakan formulir kontak di halaman S&K & Status.')
       return
     }
+    escalationLock.current = true
     setEscalating(true)
     setErrorMsg(null)
     try {
@@ -398,6 +404,7 @@ export function AiAssistantDrawer({
     } catch (err) {
       setErrorMsg(err instanceof ApiError ? err.message : 'Gagal membuat tiket eskalasi ke Admin.')
     } finally {
+      escalationLock.current = false
       setEscalating(false)
     }
   }
@@ -533,7 +540,7 @@ export function AiAssistantDrawer({
             <div className="rounded-lg border border-line bg-canvas p-3 text-xs text-ink-2 space-y-2">
               <p>Endpoint AI chat memerlukan sesi masuk akun untuk konteks pesanan dan riwayat percakapan.</p>
               <Link
-                to="https://login.beresinser.my.id"
+                to="/auth"
                 onClick={onClose}
                 className="inline-flex min-h-9 items-center rounded-md bg-brand px-3 font-semibold text-white hover:bg-brand-dark"
               >

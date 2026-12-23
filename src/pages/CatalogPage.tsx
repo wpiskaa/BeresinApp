@@ -15,8 +15,8 @@ import {
   upsertSavedAddress,
   type SavedAddress,
 } from '../lib/addresses'
-import { apiRequest, ApiError, formatRupiah } from '../lib/api'
-import { DEFAULT_CATEGORIES } from '../lib/categories'
+import { apiRequest, ApiError, formatRupiah, resolveMediaUrl } from '../lib/api'
+import { useModalFocus } from '../lib/useModalFocus'
 import { useAuth } from '../lib/auth-context'
 
 interface Category {
@@ -49,6 +49,7 @@ interface ServiceItem {
     skor_keandalan?: number
   } | null
   jarak_meter?: number | null
+  jarak_km?: number | null
 }
 
 interface AnnouncementItem {
@@ -66,6 +67,10 @@ const LOCATION_STATUS_TEXT: Record<LocationStatus, string> = {
   denied: 'Lokasi tidak diizinkan. Pilih alamat manual sebagai fallback.',
   unavailable: 'Lokasi tidak tersedia. Pilih lokasi manual sebagai fallback.',
   manual: 'Menggunakan lokasi manual.',
+}
+
+function locationStorageKey(kind: 'mode' | 'manual', userId?: string | null): string {
+  return `beresin_loc_${kind}_${userId || 'guest'}`
 }
 
 export function CatalogPage() {
@@ -88,21 +93,21 @@ export function CatalogPage() {
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null)
   const [locationMode, setLocationMode] = useState<'gps' | 'manual'>(() => {
     try {
-      return localStorage.getItem('beresin_loc_mode') === 'manual' ? 'manual' : 'gps'
+      return localStorage.getItem(locationStorageKey('mode', user?.id)) === 'manual' ? 'manual' : 'gps'
     } catch {
       return 'gps'
     }
   })
   const [manualDraft, setManualDraft] = useState<string>(() => {
     try {
-      return localStorage.getItem('beresin_loc_manual') || ''
+      return localStorage.getItem(locationStorageKey('manual', user?.id)) || ''
     } catch {
       return ''
     }
   })
   const [geoLabel, setGeoLabel] = useState<string>(() => {
     try {
-      const savedManual = localStorage.getItem('beresin_loc_manual')
+      const savedManual = localStorage.getItem(locationStorageKey('manual', user?.id))
       if (savedManual) return savedManual
     } catch {
       // Ignore storage restriction
@@ -113,8 +118,8 @@ export function CatalogPage() {
   const [gpsError, setGpsError] = useState<string | null>(null)
   const [locationStatus, setLocationStatus] = useState<LocationStatus>(() => {
     try {
-      const manualMode = localStorage.getItem('beresin_loc_mode') === 'manual'
-      const savedManual = localStorage.getItem('beresin_loc_manual')
+      const manualMode = localStorage.getItem(locationStorageKey('mode', user?.id)) === 'manual'
+      const savedManual = localStorage.getItem(locationStorageKey('manual', user?.id))
       return manualMode && savedManual ? 'manual' : 'idle'
     } catch {
       return 'idle'
@@ -129,6 +134,22 @@ export function CatalogPage() {
   const [error, setError] = useState<string | null>(null)
   const [total, setTotal] = useState<number>(0)
   const autoGpsAttemptedRef = useRef(false)
+  const servicesRequestRef = useRef(0)
+
+  useEffect(() => {
+    try {
+      const mode = localStorage.getItem(locationStorageKey('mode', user?.id))
+      const manual = localStorage.getItem(locationStorageKey('manual', user?.id)) || ''
+      setLocationMode(mode === 'manual' ? 'manual' : 'gps')
+      setManualDraft(manual)
+      setGeoLabel(manual || 'Lokasi otomatis')
+      setLocationStatus(mode === 'manual' && manual ? 'manual' : 'idle')
+      setCoords(null)
+      autoGpsAttemptedRef.current = false
+    } catch {
+      // Ignore storage restrictions
+    }
+  }, [user?.id])
 
   useEffect(() => {
     void (async () => {
@@ -140,7 +161,7 @@ export function CatalogPage() {
         if (catRes.status === 'fulfilled' && Array.isArray(catRes.value.data) && catRes.value.data.length > 0) {
           setCategories(catRes.value.data)
         } else {
-          setCategories(DEFAULT_CATEGORIES)
+          setCategories([])
         }
         if (annRes.status === 'fulfilled' && Array.isArray(annRes.value.data)) {
           setAnnouncements(annRes.value.data)
@@ -178,6 +199,7 @@ export function CatalogPage() {
   }, [q])
 
   const fetchServices = useCallback(async () => {
+    const requestId = ++servicesRequestRef.current
     setLoading(true)
     setError(null)
     try {
@@ -195,18 +217,22 @@ export function CatalogPage() {
           per_page: 24,
         },
       })
+      if (requestId !== servicesRequestRef.current) return
       const rows = Array.isArray(res.data) ? res.data : []
       setServices(rows)
       setTotal(res.meta?.total ?? rows.length)
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Gagal memuat daftar keahlian.')
+      if (requestId === servicesRequestRef.current) {
+        setError(err instanceof ApiError ? err.message : 'Gagal memuat daftar keahlian.')
+      }
     } finally {
-      setLoading(false)
+      if (requestId === servicesRequestRef.current) setLoading(false)
     }
   }, [q, kategori, hargaMax, jarakMax, coords, tersediaHariIni, terverifikasi, sort])
 
   useEffect(() => {
-    void fetchServices()
+    const timer = window.setTimeout(() => void fetchServices(), 300)
+    return () => window.clearTimeout(timer)
   }, [fetchServices])
 
   const requestLocation = useCallback((silent = false) => {
@@ -238,8 +264,8 @@ export function CatalogPage() {
           setGeoLabel(finalLabel)
           setManualDraft(finalLabel)
           try {
-            localStorage.setItem('beresin_loc_mode', 'gps')
-            localStorage.setItem('beresin_loc_manual', finalLabel)
+            localStorage.setItem(locationStorageKey('mode', user?.id), 'gps')
+            localStorage.setItem(locationStorageKey('manual', user?.id), finalLabel)
           } catch {
             // Ignore
           }
@@ -274,17 +300,10 @@ export function CatalogPage() {
     if (locationMode === 'gps' && !autoGpsAttemptedRef.current) {
       requestLocation(true)
     }
-  }, [locationMode, requestLocation])
+  }, [locationMode, requestLocation, user?.id])
 
-  // Close location modal on Escape
-  useEffect(() => {
-    if (!showLocationBox) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setShowLocationBox(false)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [showLocationBox])
+  const locationDialogRef = useRef<HTMLDivElement>(null)
+  useModalFocus(showLocationBox, locationDialogRef, () => setShowLocationBox(false))
 
   function handleConfirmLocation() {
     const trimmed = manualDraft.trim()
@@ -295,8 +314,8 @@ export function CatalogPage() {
       setLocationStatus(keepGpsLocation ? 'success' : 'manual')
       setGpsError(null)
       try {
-        localStorage.setItem('beresin_loc_mode', keepGpsLocation ? 'gps' : 'manual')
-        localStorage.setItem('beresin_loc_manual', trimmed)
+        localStorage.setItem(locationStorageKey('mode', user?.id), keepGpsLocation ? 'gps' : 'manual')
+        localStorage.setItem(locationStorageKey('manual', user?.id), trimmed)
       } catch {
         // Ignore
       }
@@ -321,8 +340,8 @@ export function CatalogPage() {
     setTerverifikasi(false)
     setSort('relevansi')
     try {
-      localStorage.removeItem('beresin_loc_mode')
-      localStorage.removeItem('beresin_loc_manual')
+      localStorage.removeItem(locationStorageKey('mode', user?.id))
+      localStorage.removeItem(locationStorageKey('manual', user?.id))
     } catch {
       // Ignore
     }
@@ -441,6 +460,8 @@ export function CatalogPage() {
           {/* Tokopedia-style Centered Location Modal */}
           {showLocationBox && (
             <div
+              ref={locationDialogRef}
+              tabIndex={-1}
               className="fixed inset-0 z-[60] flex max-h-[100dvh] items-end sm:items-center justify-center overflow-y-auto bg-black/55 p-0 sm:p-4 backdrop-blur-xs"
               role="dialog"
               aria-modal="true"
@@ -540,8 +561,8 @@ export function CatalogPage() {
                           setManualDraft(label)
                           setGeoLabel(label)
                           try {
-                            localStorage.setItem('beresin_loc_mode', 'manual')
-                            localStorage.setItem('beresin_loc_manual', label)
+                            localStorage.setItem(locationStorageKey('mode', user?.id), 'manual')
+                            localStorage.setItem(locationStorageKey('manual', user?.id), label)
                           } catch {
                             // Ignore
                           }
@@ -602,8 +623,8 @@ export function CatalogPage() {
                                   setGeoLabel(label)
                                   setShowLocationBox(false)
                                   try {
-                                    localStorage.setItem('beresin_loc_mode', 'manual')
-                                    localStorage.setItem('beresin_loc_manual', label)
+                                    localStorage.setItem(locationStorageKey('mode', user?.id), 'manual')
+                                    localStorage.setItem(locationStorageKey('manual', user?.id), label)
                                   } catch {
                                     // Ignore
                                   }
@@ -678,8 +699,8 @@ export function CatalogPage() {
               setShowLocationBox(false)
               toast('Alamat baru tersimpan dan langsung dipakai.', 'success')
               try {
-                localStorage.setItem('beresin_loc_mode', 'manual')
-                localStorage.setItem('beresin_loc_manual', label)
+                localStorage.setItem(locationStorageKey('mode', user?.id), 'manual')
+                localStorage.setItem(locationStorageKey('manual', user?.id), label)
               } catch {
                 // Ignore
               }
@@ -769,10 +790,10 @@ export function CatalogPage() {
                 key={cat.id}
                 type="button"
                 role="tab"
-                aria-selected={kategori === cat.id}
-                onClick={() => setKategori(cat.id)}
+                aria-selected={kategori === (cat.slug || cat.id)}
+                onClick={() => setKategori(cat.slug || cat.id)}
                 className={`min-h-10 shrink-0 rounded-xl border px-4 text-xs font-semibold transition-all ${
-                  kategori === cat.id
+                  kategori === (cat.slug || cat.id)
                     ? 'border-brand bg-brand text-white shadow-xs'
                     : 'border-line bg-surface text-ink hover:border-brand/40'
                 }`}
@@ -962,9 +983,11 @@ export function CatalogPage() {
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 sm:gap-4">
             {services.map((svc) => {
-              const thumbUrl = svc.foto_utama || svc.fotos?.[0]?.url
+              const thumbUrl = resolveMediaUrl(svc.foto_utama || svc.fotos?.[0]?.url)
               const providerName = svc.penyedia?.nama_tampilan || svc.penyedia?.nama || 'Penyedia kampus'
               const completed = svc.penyedia?.jumlah_selesai ?? 0
+              const distanceKm =
+                svc.jarak_km ?? (typeof svc.jarak_meter === 'number' ? svc.jarak_meter / 1000 : null)
               return (
                 <article
                   key={svc.id}
@@ -1007,7 +1030,7 @@ export function CatalogPage() {
 
                     <div className="space-y-1.5 pt-1 text-[11px] sm:text-xs text-ink-2">
                       <div className="flex items-center gap-1 min-w-0">
-                        {svc.penyedia?.status_verifikasi === 'DISETUJUI' && (
+                        {['terverifikasi', 'disetujui'].includes((svc.penyedia?.status_verifikasi || '').toLowerCase()) && (
                           <ShieldCheckIcon size={13} className="text-brand shrink-0" />
                         )}
                         {svc.penyedia?.user_id || svc.penyedia?.id ? (
@@ -1035,13 +1058,11 @@ export function CatalogPage() {
                             <span>{completed} selesai</span>
                           </>
                         )}
-                        {typeof svc.jarak_meter === 'number' && (
+                        {typeof distanceKm === 'number' && (
                           <>
                             <span className="text-line-strong">|</span>
                             <span>
-                              {svc.jarak_meter >= 1000
-                                ? `${(svc.jarak_meter / 1000).toFixed(1)} km`
-                                : `${svc.jarak_meter} m`}
+                              {distanceKm >= 1 ? `${distanceKm.toFixed(1)} km` : `${Math.round(distanceKm * 1000)} m`}
                             </span>
                           </>
                         )}

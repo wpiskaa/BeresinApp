@@ -85,7 +85,7 @@ export function GoogleMapsLocationInput({
   const [orderFor, setOrderFor] = useState<'self' | 'other'>('self')
   const [gpsError, setGpsError] = useState<string | null>(null)
   const [gpsLoading, setGpsLoading] = useState(false)
-  const [coords, setCoords] = useState<{ lat: number; lng: number }>({ lat: -7.8014, lng: 110.3647 })
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null)
   const autoTriedRef = useRef(false)
   const userEditedRef = useRef(false)
   const orderForRef = useRef<'self' | 'other'>('self')
@@ -236,8 +236,8 @@ export function GoogleMapsLocationInput({
 
       <InteractiveMapPicker
         inputId={id}
-        lat={coords.lat}
-        lng={coords.lng}
+        lat={coords?.lat ?? -7.8014}
+        lng={coords?.lng ?? 110.3647}
         selectedLabel={value}
         heightClass="h-56"
         gpsLoading={gpsLoading}
@@ -272,8 +272,8 @@ export function GoogleMapsLocationInput({
         open={addOpen}
         defaultName={user?.nama || ''}
         defaultPhone={user?.no_whatsapp || ''}
-        defaultLat={coords.lat}
-        defaultLng={coords.lng}
+        defaultLat={coords?.lat ?? null}
+        defaultLng={coords?.lng ?? null}
         onClose={() => setAddOpen(false)}
         onSave={(data) => {
           const next = upsertSavedAddress(data, user?.id)

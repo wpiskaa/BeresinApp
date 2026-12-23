@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { BrandLogo } from '../components/BrandLogo'
 import { useFeedback } from '../components/FeedbackProvider'
@@ -11,10 +11,6 @@ import {
   validateUsername,
   validateWhatsapp,
 } from '../lib/validation'
-
-function doneKey(userId: string): string {
-  return `beresin_biodata_complete_v1_${userId}`
-}
 
 function usernameKey(userId: string): string {
   return `beresin_username_${userId}`
@@ -40,11 +36,6 @@ export function setSavedUsername(userId: string, handle: string): void {
 export function needsBiodataOnboarding(user?: AuthUser | null): boolean {
   if (!user) return false
   if (isAdminAccount(user)) return false
-  try {
-    if (localStorage.getItem(doneKey(user.id)) === '1') return false
-  } catch {
-    // Continue checking fields
-  }
   return !user.no_whatsapp?.trim() || !user.bio?.trim()
 }
 
@@ -58,6 +49,7 @@ export function OnboardingBiodataPage() {
   const [noWhatsapp, setNoWhatsapp] = useState('')
   const [bio, setBio] = useState('')
   const [busy, setBusy] = useState(false)
+  const submitLock = useRef(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -86,7 +78,7 @@ export function OnboardingBiodataPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!user) return
+    if (!user || busy || submitLock.current) return
 
     const err =
       validateRealFullName(namaAsli) ||
@@ -101,20 +93,26 @@ export function OnboardingBiodataPage() {
 
     const cleanHandle = username.trim().replace(/^@+/, '')
     const cleanBio = bio.trim().replace(/^@[a-zA-Z0-9._-]+\s*·\s*/, '')
+    const formattedBio = `@${cleanHandle} · ${cleanBio}`
 
+    const nextWhatsapp = noWhatsapp.replace(/[\s-]/g, '').trim()
+    const body: Record<string, unknown> = {
+      nama: namaAsli.trim(),
+      bio: formattedBio.slice(0, 500),
+    }
+    if (nextWhatsapp !== (user.no_whatsapp || '').replace(/[\s-]/g, '').trim()) {
+      body.no_whatsapp = nextWhatsapp
+    }
+
+    submitLock.current = true
     setBusy(true)
     setError(null)
     try {
       await apiRequest('/profile', {
         method: 'PATCH',
-        body: {
-          nama: namaAsli.trim(),
-          no_whatsapp: noWhatsapp.trim(),
-          bio: cleanBio.slice(0, 500),
-        },
+        body,
       })
       try {
-        localStorage.setItem(doneKey(user.id), '1')
         setSavedUsername(user.id, cleanHandle)
       } catch {
         // Ignore storage error
@@ -131,6 +129,7 @@ export function OnboardingBiodataPage() {
     } catch (errRes) {
       setError(errRes instanceof ApiError ? errRes.message : 'Gagal menyimpan biodata akun.')
     } finally {
+      submitLock.current = false
       setBusy(false)
     }
   }

@@ -1,9 +1,9 @@
-import { lazy, Suspense, useEffect, type ReactElement } from 'react'
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { lazy, Suspense, useEffect, useRef, type ReactElement } from 'react'
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { AppShell } from './components/AppShell'
 import { FeedbackProvider } from './components/FeedbackProvider'
 import { LoadingState } from './components/UiStates'
-import { setTokens } from './lib/api'
+import { apiRequest, extractTokensFromPayload, setTokens } from './lib/api'
 import { AuthProvider, isAdminAccount, isBuyerAccount, isProviderAccount, useAuth } from './lib/auth-context'
 import { AuthPage } from './pages/AuthPage'
 import { CatalogPage } from './pages/CatalogPage'
@@ -109,6 +109,7 @@ function DomainRouteGuard() {
   useEffect(() => {
     const host = window.location.hostname
     if (host !== AUTH_HOST && host !== MAIN_HOST) return
+    if (AUTH_HOST === MAIN_HOST) return
 
     const { accessToken } = extractOAuthTokens(window.location.search, window.location.hash, window.location.pathname)
     if (accessToken) return
@@ -146,25 +147,54 @@ function OAuthCallbackCatcher() {
   const location = useLocation()
   const navigate = useNavigate()
   const { refreshUser } = useAuth()
+  const exchangeStarted = useRef<string | null>(null)
 
   useEffect(() => {
+    const isGoogleCallback = location.pathname === '/auth/callback'
+    const code = isGoogleCallback
+      ? new URLSearchParams(location.search).get('code')?.trim() || null
+      : null
     const { accessToken, refreshToken } = extractOAuthTokens(location.search, location.hash, location.pathname)
-    if (!accessToken) return
 
-    // If callback landed on login.beresinser.my.id, hand off tokens directly via hash to beresinser.my.id
-    // so login works even if cross-subdomain cookies or auth-subdomain CORS are blocked.
-    if (window.location.hostname === AUTH_HOST && AUTH_HOST !== MAIN_HOST) {
+    if (code) {
+      // The exchange code is single-use. StrictMode can run this effect twice in
+      // development, so only the first run may consume it.
+      if (exchangeStarted.current === code) return
+      exchangeStarted.current = code
+      window.history.replaceState({}, document.title, location.pathname)
+    } else {
+      if (!accessToken) return
+
+      // Preserve the legacy callback handoff for older auth servers.
+      if (window.location.hostname === AUTH_HOST && AUTH_HOST !== MAIN_HOST) {
+        setTokens(accessToken, refreshToken)
+        const handoff = new URLSearchParams({ token: accessToken })
+        if (refreshToken) handoff.set('refresh_token', refreshToken)
+        window.location.replace(`${MAIN_URL}/auth/callback?${handoff.toString()}`)
+        return
+      }
+
       setTokens(accessToken, refreshToken)
-      const handoff = new URLSearchParams({ token: accessToken })
-      if (refreshToken) handoff.set('refresh_token', refreshToken)
-      window.location.replace(`${MAIN_URL}/auth/callback?${handoff.toString()}`)
-      return
+      window.history.replaceState({}, document.title, location.pathname)
     }
 
-    setTokens(accessToken, refreshToken)
-    window.history.replaceState({}, document.title, location.pathname)
-
     void (async () => {
+      if (code) {
+        try {
+          const res = await apiRequest<Record<string, unknown>>('/auth/google/exchange', {
+            method: 'POST',
+            body: { code },
+            skipAuthRefresh: true,
+          })
+          const tokens = extractTokensFromPayload(res.data)
+          if (!tokens.accessToken) throw new Error('Token sesi Google tidak diterima.')
+          setTokens(tokens.accessToken, tokens.refreshToken)
+        } catch {
+          navigate('/auth?error=google_exchange', { replace: true })
+          return
+        }
+      }
+
       // The callback token can arrive just before the auth provider's first /me request.
       // Retry before routing; never treat a transient null user as a successful login.
       let signedIn = await refreshUser()
@@ -173,7 +203,7 @@ function OAuthCallbackCatcher() {
         signedIn = await refreshUser()
       }
       if (!signedIn) {
-        navigate('/auth?error=session_sync', { replace: true })
+        navigate(code ? '/auth?error=google_exchange' : '/auth?error=session_sync', { replace: true })
         return
       }
       const target = isAdminAccount(signedIn)
@@ -181,6 +211,10 @@ function OAuthCallbackCatcher() {
         : needsBiodataOnboarding(signedIn)
           ? '/lengkapi-profil'
           : '/profil'
+      if (window.location.hostname === AUTH_HOST && AUTH_HOST !== MAIN_HOST) {
+        window.location.replace(`${MAIN_URL}${target}`)
+        return
+      }
       navigate(target, { replace: true })
     })()
   }, [location.pathname, location.search, location.hash, navigate, refreshUser])
@@ -196,6 +230,28 @@ function PageFallback() {
   return (
     <div className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 lg:px-10">
       <LoadingState label="Menyiapkan halaman..." />
+    </div>
+  )
+}
+
+function NotFoundPage() {
+  useEffect(() => {
+    document.title = 'Halaman Tidak Ditemukan | Beresin'
+  }, [])
+
+  return (
+    <div className="mx-auto flex min-h-[60vh] w-full max-w-2xl flex-col items-center justify-center px-4 py-12 text-center">
+      <p className="text-sm font-bold uppercase tracking-widest text-brand">404</p>
+      <h1 className="mt-3 text-2xl font-bold text-ink">Halaman tidak ditemukan</h1>
+      <p className="mt-3 text-sm leading-6 text-ink-2">
+        Alamat yang kamu buka tidak tersedia atau sudah dipindahkan. Periksa kembali URL atau kembali ke katalog.
+      </p>
+      <Link
+        to="/"
+        className="mt-6 inline-flex min-h-11 items-center rounded-lg bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-dark"
+      >
+        Kembali ke katalog
+      </Link>
     </div>
   )
 }
@@ -252,7 +308,7 @@ function MainRoutesWithShell() {
           <Route path="/auth/callback" element={<OAuthCallbackPage />} />
           <Route path="/auth/google/callback" element={<AuthPage />} />
           <Route path="/reset-password" element={<AuthPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>
     </AppShell>
@@ -274,7 +330,7 @@ export default function App() {
           <RouteTitle />
           <DomainRouteGuard />
           <OAuthCallbackCatcher />
-          {window.location.hostname === AUTH_HOST ? (
+          {window.location.hostname === AUTH_HOST && AUTH_HOST !== MAIN_HOST ? (
             <Suspense fallback={<PageFallback />}>
               <Routes>
                 <Route path="/auth" element={<AuthPage />} />
@@ -283,7 +339,7 @@ export default function App() {
                 <Route path="/reset-password" element={<AuthPage />} />
                 <Route path="/register/google" element={<GoogleRegisterPage />} />
                 <Route path="/lengkapi-profil" element={<OnboardingBiodataPage />} />
-                <Route path="*" element={<Navigate to="/auth" replace />} />
+                <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </Suspense>
           ) : (

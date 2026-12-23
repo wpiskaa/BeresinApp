@@ -1,3 +1,5 @@
+import { apiRequest } from './api'
+
 // Persistent structured "Alamat Saya" address book (localStorage per user, zero pre-seeded personal data)
 
 export type AddressTag = 'Kos' | 'Kampus' | 'Rumah' | 'Kantor' | 'Lainnya'
@@ -26,6 +28,13 @@ export interface DetailedGeoResult {
   kode_pos: string
   jalan: string
   fullLabel: string
+}
+
+export interface GeoLocation {
+  display_name?: string | null
+  lat?: number | string | null
+  lng?: number | string | null
+  address?: Record<string, string>
 }
 
 const ADDRESSES_EVENT = 'beresin:addresses-changed'
@@ -129,47 +138,55 @@ export function subscribeSavedAddresses(listener: () => void): () => void {
   }
 }
 
+export function normalizeGeoLocation(
+  location: GeoLocation,
+  fallbackLat?: number,
+  fallbackLng?: number,
+): DetailedGeoResult | null {
+  const addr = location.address || {}
+  const displayName = typeof location.display_name === 'string' ? location.display_name : ''
+  const jalanParts = [
+    addr.amenity || addr.building || addr.house_name || '',
+    addr.road || addr.pedestrian || addr.footway || '',
+    addr.house_number ? `No. ${addr.house_number}` : '',
+    addr.neighbourhood || addr.hamlet || '',
+  ].filter(Boolean)
+  const jalan = Array.from(new Set(jalanParts)).join(', ')
+  const kecamatan = addr.suburb || addr.village || addr.city_district || addr.municipality || ''
+  const kota = addr.city || addr.town || addr.county || addr.regency || ''
+  const provinsi = addr.state || addr.region || ''
+  const kode_pos = addr.postcode || ''
+  const fullParts = [jalan, kecamatan, kota, provinsi, kode_pos].filter(Boolean)
+  const coordinateLabel =
+    fallbackLat !== undefined && fallbackLng !== undefined
+      ? `${fallbackLat.toFixed(5)}, ${fallbackLng.toFixed(5)}`
+      : ''
+  const fullLabel =
+    fullParts.length > 0
+      ? fullParts.join(', ')
+      : displayName
+        ? displayName.split(',').slice(0, 4).join(', ').trim()
+        : coordinateLabel
+
+  if (!fullLabel && !displayName) return null
+
+  return {
+    provinsi,
+    kota,
+    kecamatan,
+    kode_pos,
+    jalan: jalan || fullLabel.split(',')[0] || displayName.split(',')[0] || '',
+    fullLabel: fullLabel || displayName,
+  }
+}
+
 export async function reverseGeocodeDetailed(lat: number, lng: number): Promise<DetailedGeoResult | null> {
   try {
-    const res = await fetch(
-      `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&accept-language=id`,
-      { headers: { Accept: 'application/json' } },
-    )
-    if (!res.ok) return null
-    const json = (await res.json()) as {
-      display_name?: string
-      name?: string
-      address?: Record<string, string>
-    }
-    const addr = json.address || {}
-    const jalanParts = [
-      json.name || addr.amenity || addr.building || addr.house_name || '',
-      addr.road || addr.pedestrian || addr.footway || '',
-      addr.house_number ? `No. ${addr.house_number}` : '',
-      addr.neighbourhood || addr.hamlet || '',
-    ].filter(Boolean)
-    const jalan = Array.from(new Set(jalanParts)).join(', ')
-    const kecamatan = addr.suburb || addr.village || addr.city_district || addr.municipality || ''
-    const kota = addr.city || addr.town || addr.county || addr.regency || ''
-    const provinsi = addr.state || addr.region || ''
-    const kode_pos = addr.postcode || ''
-
-    const fullParts = [jalan, kecamatan, kota, provinsi, kode_pos].filter(Boolean)
-    const fullLabel =
-      fullParts.length > 0
-        ? fullParts.join(', ')
-        : json.display_name
-          ? json.display_name.split(',').slice(0, 4).join(', ').trim()
-          : `${lat.toFixed(5)}, ${lng.toFixed(5)}`
-
-    return {
-      provinsi,
-      kota,
-      kecamatan,
-      kode_pos,
-      jalan: jalan || fullLabel.split(',')[0] || '',
-      fullLabel,
-    }
+    const res = await apiRequest<GeoLocation>('/geocoding/reverse', {
+      query: { lat, lng },
+    })
+    if (!res.data || typeof res.data !== 'object') return null
+    return normalizeGeoLocation(res.data, lat, lng)
   } catch {
     return null
   }

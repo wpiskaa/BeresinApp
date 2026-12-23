@@ -42,7 +42,7 @@ export function validateWhatsapp(phone: string, required = true): string | null 
 }
 
 export function validatePassword(password: string): string | null {
-  if (password.length < 8) return 'Kata sandi minimal 8 karakter.'
+  if (password.length < 10) return 'Kata sandi minimal 10 karakter.'
   if (!/[A-Z]/.test(password)) {
     return 'Kata sandi harus mengandung minimal 1 huruf besar.'
   }
@@ -82,9 +82,15 @@ export function validateBankNumber(raw: string): string | null {
   return null
 }
 
+export function toWibIsoDateTime(dateStr: string, timeStr: string): string {
+  const time = timeStr.length === 5 ? `${timeStr}:00` : timeStr
+  return `${dateStr}T${time}+07:00`
+}
+
 export function validateFutureDate(dateStr: string, timeStr = '00:00', fieldLabel = 'Jadwal'): string | null {
   if (!dateStr) return `${fieldLabel} wajib diisi.`
-  const target = new Date(`${dateStr}T${timeStr}:00`)
+  const time = timeStr.length === 5 ? `${timeStr}:00` : timeStr
+  const target = new Date(`${dateStr}T${time}+07:00`)
   if (Number.isNaN(target.getTime())) return `Format ${fieldLabel.toLowerCase()} tidak valid.`
   if (target.getTime() < Date.now() - 60_000) {
     return `${fieldLabel} tidak boleh di waktu yang sudah lewat.`

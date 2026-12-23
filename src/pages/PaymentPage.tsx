@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useRef } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ChevronLeftIcon, RefreshIcon, ShieldCheckIcon } from '../components/Icons'
 import { BookingStepper } from '../components/OrderStepper'
 import { orderStatusTone, StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
-import { apiRequest, ApiError, formatDateWib, formatRupiah } from '../lib/api'
+import { apiRequest, ApiError, createIdempotencyKey, formatDateWib, formatRupiah } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
 
 type PaymentMethodCode = 'va' | 'qris' | 'ewallet' | 'card'
@@ -27,6 +28,9 @@ interface PaymentDetail {
   nomor_va?: string
   qr_url?: string
   checkout_url?: string
+  payment_url?: string
+  metode_label?: string
+  status_label?: string
   kedaluwarsa_pada?: string
   dibayar_pada?: string
   instruksi?: string
@@ -35,8 +39,10 @@ interface PaymentDetail {
 interface OrderSummary {
   id: string
   nomor?: string
+  kode?: string
   status?: string
   total_bayar?: number
+  total?: number
   jasa?: { judul?: string } | null
 }
 
@@ -50,7 +56,7 @@ const DEFAULT_METHODS: MethodOption[] = [
 const ALLOWED_METHODS: ReadonlySet<string> = new Set(['va', 'qris', 'ewallet', 'card'])
 
 function normalizeMethodList(raw: unknown): MethodOption[] {
-  if (!Array.isArray(raw) || raw.length === 0) return DEFAULT_METHODS
+  if (!Array.isArray(raw) || raw.length === 0) return []
   const parsed: MethodOption[] = []
   for (const item of raw) {
     if (typeof item === 'string' && ALLOWED_METHODS.has(item)) {
@@ -58,7 +64,7 @@ function normalizeMethodList(raw: unknown): MethodOption[] {
       if (def) parsed.push(def)
     } else if (item && typeof item === 'object') {
       const obj = item as Record<string, unknown>
-      const code = String(obj.kode || obj.code || obj.metode || '').toLowerCase()
+      const code = String(obj.kode || obj.code || obj.metode || obj.value || '').toLowerCase()
       if (ALLOWED_METHODS.has(code)) {
         parsed.push({
           kode: code as PaymentMethodCode,
@@ -68,7 +74,7 @@ function normalizeMethodList(raw: unknown): MethodOption[] {
       }
     }
   }
-  return parsed.length > 0 ? parsed : DEFAULT_METHODS
+  return parsed
 }
 
 export function PaymentPage() {
@@ -76,7 +82,7 @@ export function PaymentPage() {
   const { user } = useAuth()
 
   const [order, setOrder] = useState<OrderSummary | null>(null)
-  const [methods, setMethods] = useState<MethodOption[]>(DEFAULT_METHODS)
+  const [methods, setMethods] = useState<MethodOption[]>([])
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethodCode>('qris')
   const [payment, setPayment] = useState<PaymentDetail | null>(null)
 
@@ -84,6 +90,8 @@ export function PaymentPage() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  const paymentKeyRef = useRef<{ orderId: string; method: PaymentMethodCode; key: string } | null>(null)
+  const paymentActionLock = useRef(false)
 
   const loadPaymentData = useCallback(
     async (silent = false) => {
@@ -112,6 +120,9 @@ export function PaymentPage() {
         if (mRes.status === 'fulfilled') {
           const normalized = normalizeMethodList(mRes.value.data?.methods ?? mRes.value.data)
           setMethods(normalized)
+          setSelectedMethod((current) =>
+            normalized.some((method) => method.kode === current) ? current : normalized[0]?.kode || 'qris',
+          )
         }
 
         if (payRes.status === 'fulfilled' && payRes.value.data && typeof payRes.value.data === 'object') {
@@ -157,13 +168,21 @@ export function PaymentPage() {
 
   async function handleCreatePayment(e: React.FormEvent) {
     e.preventDefault()
-    if (!orderId) return
+    if (busy || paymentActionLock.current || !orderId) return
+    const previousKey = paymentKeyRef.current
+    const key =
+      previousKey?.orderId === orderId && previousKey.method === selectedMethod
+        ? previousKey.key
+        : createIdempotencyKey('payment')
+    paymentKeyRef.current = { orderId, method: selectedMethod, key }
+    paymentActionLock.current = true
     setBusy(true)
     setNotice(null)
     setError(null)
     try {
       const res = await apiRequest<PaymentDetail>(`/orders/${orderId}/payment`, {
         method: 'POST',
+        headers: { 'Idempotency-Key': key },
         body: { metode: selectedMethod },
       })
       if (res.data && typeof res.data === 'object') {
@@ -173,12 +192,14 @@ export function PaymentPage() {
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Gagal membuat transaksi pembayaran.')
     } finally {
+      paymentActionLock.current = false
       setBusy(false)
     }
   }
 
   async function handleSimulateSandboxPay() {
-    if (!payment?.referensi_gateway) return
+    if (paymentActionLock.current || !payment?.referensi_gateway) return
+    paymentActionLock.current = true
     setBusy(true)
     setNotice(null)
     try {
@@ -190,6 +211,7 @@ export function PaymentPage() {
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Simulasi sandbox gagal.')
     } finally {
+      paymentActionLock.current = false
       setBusy(false)
     }
   }
@@ -204,7 +226,9 @@ export function PaymentPage() {
           <ChevronLeftIcon size={18} />
           Lihat detail pesanan
         </Link>
-        <span className="text-xs font-semibold text-ink-2">Langkah 4 dari 4</span>
+        <span className="text-xs font-semibold text-ink-2">
+          Langkah {paymentStatus === 'BERHASIL' ? 4 : 3} dari 4
+        </span>
       </div>
 
       <BookingStepper currentStep={paymentStatus === 'BERHASIL' ? 4 : 3} />
@@ -222,7 +246,7 @@ export function PaymentPage() {
           description="Sesi akun dibutuhkan untuk membuat dan memantau transaksi pembayaran pesananmu."
           action={
             <Link
-              to="https://login.beresinser.my.id"
+              to="/auth"
               className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
             >
               Masuk ke akun
@@ -238,13 +262,13 @@ export function PaymentPage() {
           {order && (
             <section className="rounded-lg border border-line bg-surface p-5 flex flex-wrap items-center justify-between gap-4">
               <div className="space-y-1">
-                <p className="text-xs text-ink-2">Pesanan #{order.nomor || order.id}</p>
+                <p className="text-xs text-ink-2">Pesanan #{order.nomor || order.kode || order.id}</p>
                 <p className="text-base font-bold text-ink">{order.jasa?.judul || 'Layanan Kampus'}</p>
               </div>
               <div className="text-right space-y-1">
                 <StatusTag label={order.status || 'MENUNGGU_BAYAR'} tone={orderStatusTone(order.status)} />
-                {typeof order.total_bayar === 'number' && (
-                  <p className="text-lg font-bold text-brand">{formatRupiah(order.total_bayar)}</p>
+                {typeof (order.total_bayar ?? order.total) === 'number' && (
+                  <p className="text-lg font-bold text-brand">{formatRupiah(order.total_bayar ?? order.total)}</p>
                 )}
               </div>
             </section>
@@ -282,13 +306,13 @@ export function PaymentPage() {
                 <div className="rounded-lg bg-canvas p-3.5 border border-line">
                   <dt className="text-xs text-ink-2">Metode & vendor</dt>
                   <dd className="mt-1 font-semibold text-ink uppercase">
-                    {payment.metode || selectedMethod} {payment.vendor ? `(${payment.vendor})` : ''}
+                    {payment.metode_label || payment.metode || selectedMethod} {payment.vendor ? `(${payment.vendor})` : ''}
                   </dd>
                 </div>
                 <div className="rounded-lg bg-canvas p-3.5 border border-line">
                   <dt className="text-xs text-ink-2">Total yang harus dibayar</dt>
                   <dd className="mt-1 text-base font-bold text-brand">
-                    {formatRupiah(payment.nominal ?? order?.total_bayar)}
+                    {formatRupiah(payment.nominal ?? order?.total_bayar ?? order?.total)}
                   </dd>
                 </div>
                 <div className="rounded-lg bg-canvas p-3.5 border border-line">
@@ -330,9 +354,9 @@ export function PaymentPage() {
               )}
 
               <div className="flex flex-wrap items-center gap-3 pt-2">
-                {payment.checkout_url && paymentStatus === 'MENUNGGU' && (
+                {(payment.checkout_url || payment.payment_url) && paymentStatus === 'MENUNGGU' && (
                   <a
-                    href={payment.checkout_url}
+                    href={payment.checkout_url || payment.payment_url}
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex min-h-11 items-center rounded-lg bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-dark"
@@ -351,7 +375,8 @@ export function PaymentPage() {
                   Periksa status sekarang
                 </button>
 
-                {paymentStatus === 'MENUNGGU' &&
+                {!import.meta.env.PROD &&
+                  paymentStatus === 'MENUNGGU' &&
                   payment.referensi_gateway &&
                   (payment.vendor === 'sandbox' || payment.vendor === 'mock' || !payment.vendor) && (
                     <button
@@ -376,6 +401,11 @@ export function PaymentPage() {
             </section>
           ) : (
             <form onSubmit={handleCreatePayment} className="rounded-lg border border-line bg-surface p-6 space-y-5">
+              {methods.length === 0 && (
+                <div role="alert" className="rounded-lg bg-err-bg px-4 py-3 text-sm text-err-text">
+                  Metode pembayaran belum tersedia dari server. Muat ulang atau coba lagi nanti.
+                </div>
+              )}
               <fieldset className="space-y-3">
                 <legend className="text-base font-bold text-ink">Pilih metode pembayaran</legend>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -416,7 +446,7 @@ export function PaymentPage() {
 
               <button
                 type="submit"
-                disabled={busy}
+                disabled={busy || methods.length === 0}
                 className="min-h-12 w-full rounded-lg bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
               >
                 {busy ? 'Membuat tagihan pembayaran...' : 'Buat tagihan pembayaran'}

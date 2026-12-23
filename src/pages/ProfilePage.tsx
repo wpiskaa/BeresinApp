@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useFeedback } from '../components/FeedbackProvider'
 import { AlertIcon, BellIcon, PinIcon, SettingsIcon, ShieldCheckIcon, StarIcon, UserIcon } from '../components/Icons'
@@ -37,6 +37,7 @@ interface NotificationItem {
   pesan?: string
   dibaca_pada?: string | null
   created_at?: string
+  dibuat_pada?: string
 }
 
 interface FavoriteItem {
@@ -53,7 +54,9 @@ interface SanctionItem {
   tingkat: string
   alasan?: string
   sampai?: string | null
+  selesai?: string | null
   created_at?: string
+  dibuat_pada?: string
 }
 
 interface VerificationInfo {
@@ -67,7 +70,10 @@ interface AppealItem {
   alasan?: string
   status?: string
   catatan_admin?: string | null
+  catatan?: string | null
   created_at?: string
+  diajukan_pada?: string
+  diputus_pada?: string
 }
 
 interface NotificationPref {
@@ -75,15 +81,6 @@ interface NotificationPref {
   tipe: string
   aktif: boolean
 }
-
-const DEFAULT_NOTIF_PREFS: NotificationPref[] = [
-  { kanal: 'in_app', tipe: 'pesanan', aktif: true },
-  { kanal: 'email', tipe: 'pesanan', aktif: true },
-  { kanal: 'whatsapp', tipe: 'pesanan', aktif: true },
-  { kanal: 'email', tipe: 'pembayaran', aktif: true },
-  { kanal: 'whatsapp', tipe: 'pembayaran', aktif: true },
-  { kanal: 'in_app', tipe: 'pengumuman', aktif: true },
-]
 
 const TYPO_GRACE_MS = 3 * 60 * 1000
 const COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000
@@ -121,6 +118,7 @@ export function ProfilePage() {
   const [username, setUsername] = useState('')
   const [bio, setBio] = useState('')
   const [noWhatsapp, setNoWhatsapp] = useState('')
+  const [profileCurrentPassword, setProfileCurrentPassword] = useState('')
   const [isEditingProfile, setIsEditingProfile] = useState(false)
   const [editAnchorMs, setEditAnchorMs] = useState<number | null>(() => readEditAnchor(user?.id))
   const [nowMs, setNowMs] = useState<number>(() => Date.now())
@@ -149,7 +147,7 @@ export function ProfilePage() {
 
   const [devices, setDevices] = useState<DeviceItem[]>([])
   const [notifications, setNotifications] = useState<NotificationItem[]>([])
-  const [notifPrefs, setNotifPrefs] = useState<NotificationPref[]>(DEFAULT_NOTIF_PREFS)
+  const [notifPrefs, setNotifPrefs] = useState<NotificationPref[]>([])
   const [favorites, setFavorites] = useState<FavoriteItem[]>([])
   const [sanctions, setSanctions] = useState<SanctionItem[]>([])
   const [appeals, setAppeals] = useState<AppealItem[]>([])
@@ -164,6 +162,13 @@ export function ProfilePage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const profileBusyLock = useRef(false)
+  const updateBusy = (value: boolean) => {
+    if (value && profileBusyLock.current) return false
+    profileBusyLock.current = value
+    setBusy(value)
+    return true
+  }
   const [notice, setNotice] = useState<string | null>(null)
 
   useEffect(() => {
@@ -248,7 +253,7 @@ export function ProfilePage() {
 
       if (dRes.status === 'fulfilled' && Array.isArray(dRes.value.data)) setDevices(dRes.value.data)
       if (nRes.status === 'fulfilled' && Array.isArray(nRes.value.data)) setNotifications(nRes.value.data)
-      if (npRes.status === 'fulfilled' && Array.isArray(npRes.value.data) && npRes.value.data.length > 0) {
+      if (npRes.status === 'fulfilled' && Array.isArray(npRes.value.data)) {
         setNotifPrefs(npRes.value.data)
       }
       if (fRes.status === 'fulfilled' && Array.isArray(fRes.value.data)) setFavorites(fRes.value.data)
@@ -276,11 +281,14 @@ export function ProfilePage() {
       setNotice('Profil sedang dalam masa tunggu 7 hari sebelum dapat diubah kembali.')
       return
     }
+    const nextWhatsapp = noWhatsapp.replace(/[\s-]/g, '').trim()
+    const whatsappChanged = nextWhatsapp !== (user.no_whatsapp || '').replace(/[\s-]/g, '').trim()
     const errMsg =
       validateRealFullName(nama) ||
       validateUsername(username) ||
       validateWhatsapp(noWhatsapp, true) ||
-      validateMinLength(bio, 10, 'Bio singkat')
+      validateMinLength(bio, 10, 'Bio singkat') ||
+      (whatsappChanged && !profileCurrentPassword ? 'Kata sandi saat ini wajib diisi saat mengubah nomor WhatsApp.' : null)
     if (errMsg) {
       setNotice(errMsg)
       toast(errMsg, 'error')
@@ -298,18 +306,25 @@ export function ProfilePage() {
       if (!ok) return
     }
 
-    setBusy(true)
+    if (!updateBusy(true)) return
     setNotice(null)
     try {
       const cleanBio = bio.trim().replace(/^@[a-zA-Z0-9._-]+\s*·\s*/, '')
+      const cleanHandle = username.trim().replace(/^@+/, '')
+      const formattedBio = `@${cleanHandle} · ${cleanBio}`
+      const body: Record<string, unknown> = {
+        nama: nama.trim(),
+        bio: formattedBio.slice(0, 500) || null,
+      }
+      if (whatsappChanged) {
+        body.no_whatsapp = nextWhatsapp || null
+        body.current_password = profileCurrentPassword
+      }
       const res = await apiRequest('/profile', {
         method: 'PATCH',
-        body: {
-          nama: nama.trim(),
-          bio: cleanBio || null,
-          no_whatsapp: noWhatsapp.replace(/[\s-]/g, '').trim() || null,
-        },
+        body,
       })
+      setProfileCurrentPassword('')
       setSavedUsername(user.id, username)
 
       // Start 3-minute typo grace window + 7-day cooldown anchor if not already inside an active 3-min window
@@ -334,7 +349,7 @@ export function ProfilePage() {
       setNotice(msg)
       toast(msg, 'error')
     } finally {
-      setBusy(false)
+      updateBusy(false)
     }
   }
 
@@ -360,7 +375,7 @@ export function ProfilePage() {
       setNotice(imgErr)
       return
     }
-    setBusy(true)
+    if (!updateBusy(true)) return
     setNotice(null)
     try {
       const fd = new FormData()
@@ -378,7 +393,7 @@ export function ProfilePage() {
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Gagal mengunggah foto profil.')
     } finally {
-      setBusy(false)
+      updateBusy(false)
     }
   }
 
@@ -390,7 +405,7 @@ export function ProfilePage() {
       setNotice(errMsg)
       return
     }
-    setBusy(true)
+    if (!updateBusy(true)) return
     setNotice(null)
     try {
       const res = await apiRequest('/profile/password', {
@@ -409,7 +424,7 @@ export function ProfilePage() {
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Gagal mengubah kata sandi.')
     } finally {
-      setBusy(false)
+      updateBusy(false)
     }
   }
 
@@ -420,7 +435,7 @@ export function ProfilePage() {
       setNotice(emailErr)
       return
     }
-    setBusy(true)
+    if (!updateBusy(true)) return
     setNotice(null)
     try {
       const res = await apiRequest('/profile/email', {
@@ -432,13 +447,13 @@ export function ProfilePage() {
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Gagal mengirim OTP ubah email.')
     } finally {
-      setBusy(false)
+      updateBusy(false)
     }
   }
 
   async function verifyEmailChange(e: React.FormEvent) {
     e.preventDefault()
-    setBusy(true)
+    if (!updateBusy(true)) return
     setNotice(null)
     try {
       const res = await apiRequest('/profile/email/verify', {
@@ -453,12 +468,12 @@ export function ProfilePage() {
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Verifikasi email baru gagal.')
     } finally {
-      setBusy(false)
+      updateBusy(false)
     }
   }
 
   async function revokeDevice(tokenId: string | number) {
-    setBusy(true)
+    if (!updateBusy(true)) return
     setNotice(null)
     try {
       const res = await apiRequest(`/devices/${tokenId}`, { method: 'DELETE' })
@@ -467,7 +482,7 @@ export function ProfilePage() {
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Gagal mengeluarkan perangkat.')
     } finally {
-      setBusy(false)
+      updateBusy(false)
     }
   }
 
@@ -481,13 +496,13 @@ export function ProfilePage() {
   }
 
   async function markAllNotificationsRead() {
-    setBusy(true)
+    if (!updateBusy(true)) return
     try {
       const res = await apiRequest('/notifications/read-all', { method: 'POST' })
       setNotice(res.message || 'Semua notifikasi ditandai sudah dibaca.')
       await loadAccountData()
     } finally {
-      setBusy(false)
+      updateBusy(false)
     }
   }
 
@@ -512,16 +527,17 @@ export function ProfilePage() {
 
   async function deactivateAccount(e: React.FormEvent) {
     e.preventDefault()
+    if (busy) return
     if (!confirmDelete || !deletePassword) {
       setNotice('Centang konfirmasi dan masukkan kata sandi saat ini untuk menonaktifkan akun.')
       return
     }
-    setBusy(true)
+    if (!updateBusy(true)) return
     setNotice(null)
     try {
       const res = await apiRequest('/account', {
         method: 'DELETE',
-        query: { password: deletePassword },
+        body: { password: deletePassword },
       })
       setNotice(res.message || 'Akun dinonaktifkan dan data pribadi dianonimkan.')
       setDeletePassword('')
@@ -529,12 +545,12 @@ export function ProfilePage() {
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Gagal menonaktifkan akun.')
     } finally {
-      setBusy(false)
+      updateBusy(false)
     }
   }
 
   async function removeFavorite(serviceId: string) {
-    setBusy(true)
+    if (!updateBusy(true)) return
     setNotice(null)
     try {
       const res = await apiRequest(`/favorites/${serviceId}`, { method: 'DELETE' })
@@ -543,7 +559,7 @@ export function ProfilePage() {
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Gagal menghapus favorit.')
     } finally {
-      setBusy(false)
+      updateBusy(false)
     }
   }
 
@@ -553,7 +569,7 @@ export function ProfilePage() {
       setNotice('Pilih sanksi dan tuliskan alasan banding minimal 20 karakter.')
       return
     }
-    setBusy(true)
+    if (!updateBusy(true)) return
     setNotice(null)
     try {
       const res = await apiRequest('/appeals', {
@@ -566,7 +582,7 @@ export function ProfilePage() {
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Gagal mengajukan banding.')
     } finally {
-      setBusy(false)
+      updateBusy(false)
     }
   }
 
@@ -728,7 +744,7 @@ export function ProfilePage() {
                       <h2 className="text-base font-bold text-ink">Status pengajuan verifikasi KTM</h2>
                       <p className="mt-1 text-xs leading-5 text-ink-2">Verifikasi diperlukan sebelum keahlian dapat dipublikasikan di katalog.</p>
                     </div>
-                    <StatusTag label={verification?.status === 'DISETUJUI' ? 'Terverifikasi' : verification?.status === 'DITOLAK' ? 'Ditolak' : verification?.status ? 'Menunggu pemeriksaan' : 'Belum diajukan'} tone={verification?.status === 'DISETUJUI' ? 'ok' : verification?.status === 'DITOLAK' ? 'err' : 'wait'} />
+                    <StatusTag label={['terverifikasi', 'disetujui'].includes((verification?.status || '').toLowerCase()) ? 'Terverifikasi' : ['ditolak', 'rejected'].includes((verification?.status || '').toLowerCase()) ? 'Ditolak' : verification?.status ? 'Menunggu pemeriksaan' : 'Belum diajukan'} tone={['terverifikasi', 'disetujui'].includes((verification?.status || '').toLowerCase()) ? 'ok' : ['ditolak', 'rejected'].includes((verification?.status || '').toLowerCase()) ? 'err' : 'wait'} />
                   </div>
                   {verification?.catatan_admin && <p className="mt-3 rounded-lg bg-subtle px-3 py-2 text-xs text-ink-2">Catatan Admin: {verification.catatan_admin}</p>}
                   <Link to="/penyedia?tab=verifikasi" className="mt-4 inline-flex min-h-10 items-center rounded-lg bg-brand px-3.5 text-xs font-semibold text-white hover:bg-brand-dark">{verification?.status ? 'Lihat pengajuan' : 'Ajukan verifikasi'}</Link>
@@ -888,6 +904,27 @@ export function ProfilePage() {
                     className="min-h-11 w-full rounded-xl border border-line-strong bg-canvas px-3.5 text-sm text-ink focus:border-brand focus:outline-none disabled:opacity-75 disabled:bg-subtle/60"
                   />
                 </div>
+
+                {isEditingProfile &&
+                  noWhatsapp.replace(/[\s-]/g, '').trim() !== (user.no_whatsapp || '').replace(/[\s-]/g, '').trim() && (
+                    <div>
+                      <label htmlFor="prof-current-password" className="mb-1 block text-xs font-semibold text-ink">
+                        Kata sandi saat ini
+                      </label>
+                      <p className="mb-1.5 text-[11px] text-ink-2">
+                        Wajib diisi karena nomor WhatsApp diubah.
+                      </p>
+                      <input
+                        id="prof-current-password"
+                        type="password"
+                        autoComplete="current-password"
+                        required
+                        value={profileCurrentPassword}
+                        onChange={(e) => setProfileCurrentPassword(e.target.value)}
+                        className="min-h-11 w-full rounded-xl border border-line-strong bg-canvas px-3.5 text-sm text-ink focus:border-brand focus:outline-none"
+                      />
+                    </div>
+                  )}
 
                 <div>
                   <label htmlFor="prof-bio" className="mb-0.5 block text-xs font-semibold text-ink">
@@ -1201,7 +1238,7 @@ export function ProfilePage() {
                         <div className="space-y-1">
                           <p className="text-sm font-semibold text-ink">{n.judul || 'Pemberitahuan'}</p>
                           <p className="text-xs text-ink-2">{n.isi || n.pesan || '-'}</p>
-                          <p className="text-[11px] text-ink-muted">{formatDateWib(n.created_at)}</p>
+                          <p className="text-[11px] text-ink-muted">{formatDateWib(n.dibuat_pada || n.created_at)}</p>
                         </div>
                         {!n.dibaca_pada && (
                           <button
@@ -1280,10 +1317,10 @@ export function ProfilePage() {
                       <div key={s.id} className="p-4 space-y-1.5">
                         <div className="flex items-center justify-between">
                           <StatusTag label={s.tingkat.toUpperCase()} tone="err" />
-                          <span className="text-xs text-ink-2">{formatDateWib(s.created_at)}</span>
+                          <span className="text-xs text-ink-2">{formatDateWib(s.dibuat_pada || s.created_at)}</span>
                         </div>
                         <p className="text-sm text-ink">{s.alasan || '-'}</p>
-                        {s.sampai && <p className="text-xs text-ink-2">Berlaku sampai: {formatDateWib(s.sampai)}</p>}
+                        { (s.selesai || s.sampai) && <p className="text-xs text-ink-2">Berlaku sampai: {formatDateWib(s.selesai || s.sampai)}</p>}
                       </div>
                     ))}
                   </div>
@@ -1300,8 +1337,8 @@ export function ProfilePage() {
                             <StatusTag label={ap.status || 'DIAJUKAN'} tone={orderStatusTone(ap.status)} />
                           </div>
                           <p className="text-xs text-ink">{ap.alasan}</p>
-                          {ap.catatan_admin && (
-                            <p className="text-xs text-ink-2">Catatan Admin: {ap.catatan_admin}</p>
+                          {(ap.catatan || ap.catatan_admin) && (
+                            <p className="text-xs text-ink-2">Catatan Admin: {ap.catatan || ap.catatan_admin}</p>
                           )}
                         </div>
                       ))}

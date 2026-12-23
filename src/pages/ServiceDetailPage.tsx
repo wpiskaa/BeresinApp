@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useFeedback } from '../components/FeedbackProvider'
 import { ChevronLeftIcon, PinIcon, ShieldCheckIcon } from '../components/Icons'
@@ -16,12 +16,16 @@ interface ServiceDetail {
   durasi_menit?: number
   harga_termasuk_biaya?: boolean
   fotos?: Array<{ id?: string; url: string }>
-  opsis?: Array<{ id: string; nama: string; harga_tambahan: number }>
-  jadwals?: Array<{ hari: string; jam_mulai: string; jam_selesai: string; kuota: number }>
+  opsis?: Array<{ id: string | number; nama: string; harga_tambahan: number }>
+  opsi?: Array<{ id: string | number; nama: string; harga_tambahan: number }>
+  jadwals?: Array<{ hari: string | number; jam_mulai: string; jam_selesai: string; kuota: number }>
+  jadwal?: Array<{ hari: string | number; jam_mulai: string; jam_selesai: string; kuota: number }>
   titik_temus?: Array<{ id: string; nama: string }>
   kategori?: { nama?: string } | null
   penyedia?: {
+    id?: string
     user_id?: string
+    nama?: string
     nama_tampilan?: string
     bio?: string
     rating_rata?: number
@@ -37,6 +41,7 @@ interface ReviewItem {
   komentar?: string
   balasan?: string
   created_at?: string
+  dibuat_pada?: string
   penulis?: { nama?: string } | null
 }
 
@@ -49,6 +54,8 @@ export function ServiceDetailPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [favMessage, setFavMessage] = useState<string | null>(null)
+  const [favBusy, setFavBusy] = useState(false)
+  const favLock = useRef(false)
   const [activePhotoIdx, setActivePhotoIdx] = useState(0)
 
   const loadDetail = useCallback(async () => {
@@ -60,7 +67,19 @@ export function ServiceDetailPage() {
         apiRequest<ServiceDetail>(`/services/${id}`),
         apiRequest<ReviewItem[]>(`/services/${id}/reviews`).catch(() => ({ data: [] as ReviewItem[] })),
       ])
-      setService(svcRes.data)
+      const detail = svcRes.data
+      setService({
+        ...detail,
+        opsis: detail.opsis || detail.opsi || [],
+        jadwals: detail.jadwals || detail.jadwal || [],
+        penyedia: detail.penyedia
+          ? {
+              ...detail.penyedia,
+              user_id: detail.penyedia.user_id || detail.penyedia.id,
+              nama_tampilan: detail.penyedia.nama_tampilan || detail.penyedia.nama,
+            }
+          : null,
+      })
       setReviews(Array.isArray(revRes.data) ? revRes.data : [])
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Gagal memuat detail keahlian.')
@@ -78,7 +97,9 @@ export function ServiceDetailPage() {
   }, [service?.judul])
 
   async function saveFavorite() {
-    if (!id) return
+    if (!id || favBusy || favLock.current) return
+    favLock.current = true
+    setFavBusy(true)
     setFavMessage(null)
     try {
       await apiRequest(`/favorites/${id}`, { method: 'POST' })
@@ -88,6 +109,9 @@ export function ServiceDetailPage() {
       const msg = err instanceof ApiError ? err.message : 'Gagal menyimpan favorit.'
       setFavMessage(msg)
       toast(msg, 'error')
+    } finally {
+      favLock.current = false
+      setFavBusy(false)
     }
   }
 
@@ -161,7 +185,7 @@ export function ServiceDetailPage() {
             <div className="space-y-3 border-b border-line pb-6">
               <div className="flex flex-wrap items-center gap-2">
                 {service.kategori?.nama && <StatusTag label={service.kategori.nama} tone="neutral" />}
-                {service.penyedia?.status_verifikasi === 'DISETUJUI' && (
+                {['terverifikasi', 'disetujui'].includes((service.penyedia?.status_verifikasi || '').toLowerCase()) && (
                   <StatusTag label="Penyedia Terverifikasi KTM" tone="ok" />
                 )}
               </div>
@@ -264,7 +288,7 @@ export function ServiceDetailPage() {
                         <span className="font-semibold text-ink">
                           {r.penulis?.nama || 'Pembeli'} ({r.rating}/5)
                         </span>
-                        <span>{formatDateWib(r.created_at)}</span>
+                        <span>{formatDateWib(r.dibuat_pada || r.created_at)}</span>
                       </div>
                       {r.komentar && <p className="text-sm text-ink">{r.komentar}</p>}
                       {r.balasan && (
@@ -307,10 +331,11 @@ export function ServiceDetailPage() {
             {user && (
               <button
                 type="button"
+                disabled={favBusy}
                 onClick={() => void saveFavorite()}
-                className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-line-strong bg-surface px-4 text-sm font-semibold text-ink hover:bg-subtle"
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-line-strong bg-surface px-4 text-sm font-semibold text-ink hover:bg-subtle disabled:opacity-50"
               >
-                Simpan ke favorit
+                {favBusy ? 'Menyimpan...' : 'Simpan ke favorit'}
               </button>
             )}
             {favMessage && <p className="text-xs text-ink-2">{favMessage}</p>}

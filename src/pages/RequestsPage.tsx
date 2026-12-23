@@ -1,13 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useFeedback } from '../components/FeedbackProvider'
 import { orderStatusTone, StatusTag } from '../components/StatusTag'
 import { GoogleMapsLocationInput } from '../components/GoogleMapsPicker'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
 import { apiRequest, ApiError, formatDateWib, formatRupiah } from '../lib/api'
-import { DEFAULT_CATEGORIES } from '../lib/categories'
 import { useAuth } from '../lib/auth-context'
-import { validateFutureDate, validateImageFile, validateMinLength } from '../lib/validation'
+import { toWibIsoDateTime, validateFutureDate, validateImageFile, validateMinLength } from '../lib/validation'
 
 interface Category {
   id: string
@@ -20,7 +19,7 @@ interface OfferItem {
   durasi_menit?: number
   catatan?: string
   status?: string
-  penyedia?: { nama_tampilan?: string; rating_rata?: number; jumlah_selesai?: number } | null
+  penyedia?: { nama_tampilan?: string; nama?: string; rating_rata?: number; jumlah_selesai?: number } | null
 }
 
 interface ServiceRequestItem {
@@ -53,7 +52,12 @@ export function RequestsPage() {
   const [recipientName, setRecipientName] = useState('')
   const [fotoFiles, setFotoFiles] = useState<File[]>([])
   const [acceptSchedule, setAcceptSchedule] = useState<Record<string, string>>({})
+  const [acceptingOfferId, setAcceptingOfferId] = useState<string | null>(null)
+  const [closingRequestId, setClosingRequestId] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const createLock = useRef(false)
+  const offerLock = useRef(false)
+  const closeLock = useRef(false)
   const [formMsg, setFormMsg] = useState<string | null>(null)
 
   const loadData = useCallback(async () => {
@@ -64,11 +68,24 @@ export function RequestsPage() {
       if (Array.isArray(catRes.data) && catRes.data.length > 0) {
         setCategories(catRes.data)
       } else {
-        setCategories(DEFAULT_CATEGORIES)
+        setCategories([])
       }
       if (user) {
         const reqRes = await apiRequest<ServiceRequestItem[]>('/requests')
-        setRequests(Array.isArray(reqRes.data) ? reqRes.data : [])
+        const rows = Array.isArray(reqRes.data) ? reqRes.data : []
+        const rowsWithOffers = await Promise.all(
+          rows.map(async (rq) => {
+            try {
+              const offerRes = await apiRequest<OfferItem[]>(`/requests/${rq.id}/offers`)
+              return { ...rq, penawarans: Array.isArray(offerRes.data) ? offerRes.data : [] }
+            } catch {
+              return { ...rq, penawarans: [] }
+            }
+          }),
+        )
+        setRequests(rowsWithOffers)
+      } else {
+        setRequests([])
       }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Gagal memuat permintaan keahlian.')
@@ -83,6 +100,7 @@ export function RequestsPage() {
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
+    if (createLock.current) return
     const errMsg =
       validateMinLength(judul, 5, 'Judul kebutuhan') ||
       validateMinLength(deskripsi, 20, 'Deskripsi detail kebutuhan') ||
@@ -98,6 +116,7 @@ export function RequestsPage() {
         return
       }
     }
+    createLock.current = true
     setSubmitting(true)
     setFormMsg(null)
     try {
@@ -105,7 +124,7 @@ export function RequestsPage() {
       fd.append('judul', judul.trim())
       fd.append('kategori_id', kategoriId)
       fd.append('deskripsi', deskripsi.trim())
-      fd.append('tenggat', `${tenggat} 23:59:00`)
+      fd.append('tenggat', toWibIsoDateTime(tenggat, '23:59'))
       if (anggaran) fd.append('anggaran', anggaran)
       if (lokasiMaps.trim()) fd.append('lokasi', lokasiMaps.trim())
       if (recipientName.trim()) {
@@ -126,19 +145,35 @@ export function RequestsPage() {
     } catch (err) {
       setFormMsg(err instanceof ApiError ? err.message : 'Gagal membuat permintaan keahlian.')
     } finally {
+      createLock.current = false
       setSubmitting(false)
     }
   }
 
   async function acceptOffer(reqId: string, offerId: string) {
+    if (acceptingOfferId || offerLock.current) return
     const rawSchedule = acceptSchedule[offerId]
     if (!rawSchedule) {
       setFormMsg('Pilih tanggal dan jam mulai pengerjaan sebelum menerima penawaran.')
       return
     }
+    const scheduleError = validateFutureDate(
+      rawSchedule.slice(0, 10),
+      rawSchedule.includes('T') ? rawSchedule.slice(11, 16) : '00:00',
+      'Jadwal mulai',
+    )
+    if (scheduleError) {
+      setFormMsg(scheduleError)
+      return
+    }
+    offerLock.current = true
+    setAcceptingOfferId(offerId)
     setFormMsg(null)
     try {
-      const normalized = rawSchedule.includes('T') ? `${rawSchedule.replace('T', ' ')}:00` : rawSchedule
+      const normalized = toWibIsoDateTime(
+        rawSchedule.slice(0, 10),
+        rawSchedule.includes('T') ? rawSchedule.slice(11, 16) : '00:00',
+      )
       const res = await apiRequest<{ pesanan?: { id?: string }; id?: string }>(
         `/requests/${reqId}/offers/${offerId}/accept`,
         {
@@ -151,20 +186,26 @@ export function RequestsPage() {
       else await loadData()
     } catch (err) {
       setFormMsg(err instanceof ApiError ? err.message : 'Gagal menerima penawaran.')
+    } finally {
+      offerLock.current = false
+      setAcceptingOfferId(null)
     }
   }
 
   async function closeRequest(reqId: string) {
-    const ok = await confirm({
-      title: 'Tutup permintaan keahlian ini?',
-      description: 'Setelah ditutup, penyedia keahlian tidak lagi dapat mengirimkan penawaran baru untuk permintaan ini.',
-      confirmLabel: 'Ya, Tutup Permintaan',
-      cancelLabel: 'Batal',
-      danger: true,
-    })
-    if (!ok) return
-    setFormMsg(null)
+    if (closingRequestId || closeLock.current) return
+    closeLock.current = true
     try {
+      const ok = await confirm({
+        title: 'Tutup permintaan keahlian ini?',
+        description: 'Setelah ditutup, penyedia keahlian tidak lagi dapat mengirimkan penawaran baru untuk permintaan ini.',
+        confirmLabel: 'Ya, Tutup Permintaan',
+        cancelLabel: 'Batal',
+        danger: true,
+      })
+      if (!ok) return
+      setClosingRequestId(reqId)
+      setFormMsg(null)
       const res = await apiRequest(`/requests/${reqId}/close`, {
         method: 'POST',
         body: { alasan: 'Permintaan ditutup oleh pembuat.' },
@@ -175,6 +216,9 @@ export function RequestsPage() {
       await loadData()
     } catch (err) {
       setFormMsg(err instanceof ApiError ? err.message : 'Gagal menutup permintaan.')
+    } finally {
+      closeLock.current = false
+      setClosingRequestId(null)
     }
   }
 
@@ -337,7 +381,7 @@ export function RequestsPage() {
           description="Permintaan keahlian yang kamu buat hanya ditampilkan kepada penyedia terverifikasi pada kategori dan zona kampus terkait."
           action={
             <Link
-              to="https://login.beresinser.my.id"
+              to="/auth"
               className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
             >
               Masuk atau daftar
@@ -377,10 +421,11 @@ export function RequestsPage() {
                 {(rq.status || '').toUpperCase() !== 'DITUTUP' && (
                   <button
                     type="button"
+                    disabled={closingRequestId !== null}
                     onClick={() => void closeRequest(rq.id)}
-                    className="min-h-9 rounded-lg border border-line-strong px-3 text-xs font-semibold text-ink-2 hover:bg-subtle hover:text-ink"
+                    className="min-h-9 rounded-lg border border-line-strong px-3 text-xs font-semibold text-ink-2 hover:bg-subtle hover:text-ink disabled:opacity-50"
                   >
-                    Tutup permintaan
+                    {closingRequestId === rq.id ? 'Menutup...' : 'Tutup permintaan'}
                   </button>
                 )}
               </div>
@@ -392,7 +437,7 @@ export function RequestsPage() {
                     <div key={of.id} className="flex flex-wrap items-end justify-between gap-3 py-3">
                       <div className="space-y-0.5">
                         <p className="text-sm font-semibold text-ink">
-                          {of.penyedia?.nama_tampilan || 'Penyedia Terverifikasi'}
+                          {of.penyedia?.nama_tampilan || of.penyedia?.nama || 'Penyedia Terverifikasi'}
                         </p>
                         <p className="text-xs text-ink-2">
                           {formatRupiah(of.harga)} · Durasi {of.durasi_menit ?? '-'} menit
@@ -416,10 +461,11 @@ export function RequestsPage() {
                         </div>
                         <button
                           type="button"
+                          disabled={acceptingOfferId !== null}
                           onClick={() => void acceptOffer(rq.id, of.id)}
-                          className="min-h-10 rounded-lg bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-dark"
+                          className="min-h-10 rounded-lg bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
                         >
-                          Terima penawaran
+                          {acceptingOfferId === of.id ? 'Memproses...' : 'Terima penawaran'}
                         </button>
                       </div>
                     </div>

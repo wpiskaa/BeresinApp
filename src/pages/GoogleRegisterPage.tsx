@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { BrandLogo } from '../components/BrandLogo'
 import { useFeedback } from '../components/FeedbackProvider'
 import { BagIcon, BriefcaseIcon, CheckIcon, ShieldCheckIcon } from '../components/Icons'
-import { apiRequest, ApiError, extractTokensFromPayload, setTokens } from '../lib/api'
+import { apiRequest, extractTokensFromPayload, setTokens } from '../lib/api'
 import { isAdminAccount, useAuth } from '../lib/auth-context'
 import { needsBiodataOnboarding } from './OnboardingBiodataPage'
 
@@ -17,10 +17,12 @@ export function GoogleRegisterPage() {
   const [role, setRole] = useState<'pencari' | 'penyedia'>('pencari')
   const [setuju, setSetuju] = useState(false)
   const [busy, setBusy] = useState(false)
+  const submitLock = useRef(false)
   const [error, setError] = useState<string | null>(null)
 
   async function handleComplete(e: React.FormEvent) {
     e.preventDefault()
+    if (busy || submitLock.current) return
     if (!state || state.length !== 64) {
       setError('Tautan pendaftaran Google sudah tidak valid atau kedaluwarsa. Silakan ulangi Masuk dengan Google.')
       return
@@ -30,12 +32,17 @@ export function GoogleRegisterPage() {
       return
     }
 
+    submitLock.current = true
     setBusy(true)
     setError(null)
     try {
+      const termsRes = await apiRequest<{ id?: string }>('/terms/current')
+      if (!termsRes.data?.id) {
+        throw new Error('Syarat dan Ketentuan terbaru belum dapat dimuat.')
+      }
       const res = await apiRequest<Record<string, unknown>>('/auth/google/register', {
         method: 'POST',
-        body: { state, role },
+        body: { state, role, terms_version_id: termsRes.data.id, setuju: true },
         skipAuthRefresh: true,
       })
       const { accessToken, refreshToken } = extractTokensFromPayload(res.data)
@@ -44,6 +51,9 @@ export function GoogleRegisterPage() {
         return
       }
       setTokens(accessToken, refreshToken)
+      if (role === 'penyedia') {
+        await apiRequest('/auth/role', { method: 'POST', body: { role: 'jasa' } })
+      }
       const signedIn = await refreshUser()
       toast(res.message || 'Registrasi Google berhasil!', 'success')
 
@@ -56,11 +66,12 @@ export function GoogleRegisterPage() {
       }
     } catch (err) {
       setError(
-        err instanceof ApiError
+        err instanceof Error
           ? err.message
           : 'Gagal menyelesaikan pendaftaran Google. Sesi state mungkin sudah kedaluwarsa, silakan coba login Google ulang.',
       )
     } finally {
+      submitLock.current = false
       setBusy(false)
     }
   }

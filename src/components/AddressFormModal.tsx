@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   formatAddressSummary,
   reverseGeocodeDetailed,
   type AddressTag,
   type SavedAddress,
 } from '../lib/addresses'
+import { useModalFocus } from '../lib/useModalFocus'
 import { validateMinLength, validateWhatsapp } from '../lib/validation'
 import { CloseIcon, PinIcon } from './Icons'
 import { InteractiveMapPicker } from './InteractiveMapPicker'
@@ -16,8 +17,8 @@ export function AddressFormModal({
   initial,
   defaultName = '',
   defaultPhone = '',
-  defaultLat = -7.8014,
-  defaultLng = 110.3647,
+  defaultLat = null,
+  defaultLng = null,
   onClose,
   onSave,
   onDelete,
@@ -26,8 +27,8 @@ export function AddressFormModal({
   initial?: SavedAddress | null
   defaultName?: string
   defaultPhone?: string
-  defaultLat?: number
-  defaultLng?: number
+  defaultLat?: number | null
+  defaultLng?: number | null
   onClose: () => void
   onSave: (data: Omit<SavedAddress, 'id' | 'updated_at'> & { id?: string }) => void
   onDelete?: (id: string) => void
@@ -42,8 +43,11 @@ export function AddressFormModal({
   const [detailLainnya, setDetailLainnya] = useState('')
   const [label, setLabel] = useState<AddressTag>('Kos')
   const [isUtama, setIsUtama] = useState(true)
-  const [lat, setLat] = useState(defaultLat)
-  const [lng, setLng] = useState(defaultLng)
+  const [lat, setLat] = useState<number | null>(defaultLat)
+  const [lng, setLng] = useState<number | null>(defaultLng)
+  const [coordinatesSelected, setCoordinatesSelected] = useState(
+    Boolean(initial) || (defaultLat !== null && defaultLng !== null),
+  )
   const [mapPreviewLabel, setMapPreviewLabel] = useState('')
   const [gpsLoading, setGpsLoading] = useState(false)
   const [gpsError, setGpsError] = useState<string | null>(null)
@@ -67,6 +71,7 @@ export function AddressFormModal({
       setIsUtama(initial.is_utama)
       setLat(initial.lat)
       setLng(initial.lng)
+      setCoordinatesSelected(true)
       setMapPreviewLabel(formatAddressSummary(initial))
     } else {
       setNamaPenerima(defaultName)
@@ -81,18 +86,13 @@ export function AddressFormModal({
       setIsUtama(true)
       setLat(defaultLat)
       setLng(defaultLng)
+      setCoordinatesSelected(defaultLat !== null && defaultLng !== null)
       setMapPreviewLabel('')
     }
   }, [open, initial, defaultName, defaultPhone, defaultLat, defaultLng])
 
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useModalFocus(open, dialogRef, onClose)
 
   if (!open) return null
 
@@ -109,6 +109,7 @@ export function AddressFormModal({
         const nextLng = Number(pos.coords.longitude.toFixed(6))
         setLat(nextLat)
         setLng(nextLng)
+        setCoordinatesSelected(true)
         void reverseGeocodeDetailed(nextLat, nextLng)
           .then((detailed) => {
             if (detailed) {
@@ -144,6 +145,10 @@ export function AddressFormModal({
 
     if (err) {
       setFormError(err)
+      return
+    }
+    if (!coordinatesSelected || lat === null || lng === null) {
+      setFormError('Pilih titik lokasi melalui GPS, pencarian, atau peta sebelum menyimpan alamat.')
       return
     }
     const cleanPostal = kodePos.replace(/\D/g, '')
@@ -183,6 +188,8 @@ export function AddressFormModal({
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
@@ -273,8 +280,8 @@ export function AddressFormModal({
             {showMap && (
               <InteractiveMapPicker
                 inputId="addr-map-search"
-                lat={lat}
-                lng={lng}
+                lat={lat ?? -7.8014}
+                lng={lng ?? 110.3647}
                 selectedLabel={liveSummary}
                 heightClass="h-56"
                 gpsLoading={gpsLoading}
@@ -283,6 +290,7 @@ export function AddressFormModal({
                 onPick={({ lat: nextLat, lng: nextLng, placeName, detailed }) => {
                   setLat(nextLat)
                   setLng(nextLng)
+                  setCoordinatesSelected(true)
                   if (placeName) setMapPreviewLabel(placeName)
                   if (detailed) {
                     if (detailed.provinsi) setProvinsi(detailed.provinsi)

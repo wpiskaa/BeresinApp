@@ -134,6 +134,8 @@ export function setTokens(accessToken: string, refreshToken?: string | null): vo
     localStorage.setItem(ACCESS_TOKEN_KEY, accessToken)
     if (refreshToken) {
       localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken)
+    } else {
+      localStorage.removeItem(REFRESH_TOKEN_KEY)
     }
   } catch {
     // Storage may be unavailable in restricted browsing modes
@@ -141,6 +143,8 @@ export function setTokens(accessToken: string, refreshToken?: string | null): vo
   writeSharedCookie(ACCESS_TOKEN_KEY, accessToken)
   if (refreshToken) {
     writeSharedCookie(REFRESH_TOKEN_KEY, refreshToken)
+  } else {
+    clearSharedCookie(REFRESH_TOKEN_KEY)
   }
 }
 
@@ -252,6 +256,7 @@ export interface ApiRequestOptions {
   query?: Record<string, string | number | boolean | null | undefined>
   headers?: Record<string, string>
   skipAuthRefresh?: boolean
+  signal?: AbortSignal
 }
 
 function buildErrorMessage(json: Partial<ApiEnvelope<unknown>> | null, status: number): string {
@@ -275,7 +280,7 @@ export async function apiRequest<T = unknown>(
   path: string,
   options: ApiRequestOptions = {},
 ): Promise<ApiEnvelope<T>> {
-  const { method = 'GET', body, query, headers = {}, skipAuthRefresh = false } = options
+  const { method = 'GET', body, query, headers = {}, skipAuthRefresh = false, signal } = options
   const requestQuery = path === '/me' ? { ...query, __auth_nonce: Date.now() } : query
   const url = getApiUrl(path, requestQuery)
 
@@ -297,6 +302,7 @@ export async function apiRequest<T = unknown>(
       cache: "no-store",
       method,
       headers: reqHeaders,
+      signal,
       body:
         body === undefined
           ? undefined
@@ -344,6 +350,62 @@ export async function apiRequest<T = unknown>(
     meta: json?.meta,
     errors: json?.errors,
   }
+}
+
+export function createIdempotencyKey(prefix: string): string {
+  const random =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2)}`
+  return `${prefix}-${random}`.replace(/[^A-Za-z0-9\-_.:]/g, '-').slice(0, 128)
+}
+
+export async function downloadApiFile(path: string, filename: string): Promise<void> {
+  const performDownload = async () => {
+    const token = getAccessToken()
+    return fetch(getApiUrl(path), {
+      cache: 'no-store',
+      headers: {
+        Accept: '*/*',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    })
+  }
+
+  let response: Response
+  try {
+    response = await performDownload()
+  } catch {
+    throw new ApiError('Tidak dapat terhubung ke server. Periksa koneksi internetmu lalu coba lagi.', 0)
+  }
+
+  if (response.status === 401 && !path.startsWith('/auth/')) {
+    const refreshed = await attemptTokenRefresh()
+    if (refreshed) response = await performDownload()
+  }
+
+  if (!response.ok) {
+    let json: Partial<ApiEnvelope<unknown>> | null = null
+    if ((response.headers.get('content-type') || '').includes('application/json')) {
+      try {
+        json = (await response.json()) as Partial<ApiEnvelope<unknown>>
+      } catch {
+        json = null
+      }
+    }
+    throw new ApiError(buildErrorMessage(json, response.status), response.status, json?.errors)
+  }
+
+  const blob = await response.blob()
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  anchor.style.display = 'none'
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 export function formatRupiah(amount?: number | string | null): string {

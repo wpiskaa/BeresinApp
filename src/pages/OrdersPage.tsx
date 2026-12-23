@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useFeedback } from '../components/FeedbackProvider'
 import { FileIcon, RefreshIcon, SendIcon, ShieldCheckIcon } from '../components/Icons'
@@ -6,8 +6,9 @@ import { GoogleMapsBadgeLink } from '../components/GoogleMapsPicker'
 import { OrderLifecycleStepper } from '../components/OrderStepper'
 import { formatStatusLabel, orderStatusTone, StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
-import { apiRequest, ApiError, formatDateWib, formatRupiah } from '../lib/api'
+import { apiRequest, ApiError, downloadApiFile, formatDateWib, formatRupiah } from '../lib/api'
 import { useAuth } from '../lib/auth-context'
+import { toWibIsoDateTime, validateFutureDate } from '../lib/validation'
 
 interface RescheduleItem {
   id: string
@@ -35,9 +36,13 @@ interface DisputeSummary {
 interface OrderRecord {
   id: string
   nomor?: string
+  kode?: string
   status?: string
   jadwal_mulai?: string
   total_bayar?: number
+  total?: number
+  peran_saya?: 'user' | 'penyedia' | 'admin' | 'lainnya' | string
+  aksi_tersedia?: string[]
   harga_jasa?: number
   biaya_admin?: number
   catatan?: string
@@ -102,11 +107,11 @@ export function OrdersPage() {
   const [selectedId, setSelectedId] = useState<string | null>(orderId || null)
   const [activeOrder, setActiveOrder] = useState<OrderRecord | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([])
-  const [receipt, setReceipt] = useState<Record<string, unknown> | null>(null)
 
   const [loadingList, setLoadingList] = useState(true)
   const [listError, setListError] = useState<string | null>(null)
   const [actionBusy, setActionBusy] = useState(false)
+  const actionLock = useRef(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [warningMsg, setWarningMsg] = useState<string | null>(null)
 
@@ -205,7 +210,8 @@ export function OrdersPage() {
   }, [user, selectedId])
 
   useEffect(() => {
-    setReceipt(null)
+    setActiveOrder(null)
+    setMessages([])
     void loadActiveDetail()
   }, [loadActiveDetail])
 
@@ -218,20 +224,27 @@ export function OrdersPage() {
     return () => window.clearInterval(timer)
   }, [user, selectedId, loadActiveDetail])
 
+  const orderRole = activeOrder?.peran_saya
   const isProviderOnOrder = Boolean(
     user &&
       activeOrder &&
-      (activeOrder.penyedia_id === user.id || activeOrder.penyedia?.id === user.id || roleView === 'penyedia'),
+      (orderRole
+        ? orderRole === 'penyedia'
+        : activeOrder.penyedia_id === user.id || activeOrder.penyedia?.id === user.id),
   )
   const isBuyerOnOrder = Boolean(
     user &&
       activeOrder &&
-      (activeOrder.pembeli_id === user.id || activeOrder.pembeli?.id === user.id || !isProviderOnOrder),
+      (orderRole
+        ? orderRole === 'user'
+        : activeOrder.pembeli_id === user.id || activeOrder.pembeli?.id === user.id),
   )
 
   const orderStatus = (activeOrder?.status || '').toUpperCase()
 
   async function runAction(fn: () => Promise<void>) {
+    if (actionLock.current) return
+    actionLock.current = true
     setActionBusy(true)
     setNotice(null)
     setWarningMsg(null)
@@ -241,6 +254,7 @@ export function OrdersPage() {
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Tindakan gagal diproses.')
     } finally {
+      actionLock.current = false
       setActionBusy(false)
     }
   }
@@ -346,11 +360,16 @@ export function OrdersPage() {
       setNotice('Pilih tanggal baru dan isi alasan minimal 10 karakter.')
       return
     }
+    const dateError = validateFutureDate(rescheduleDate, rescheduleTime, 'Jadwal baru')
+    if (dateError) {
+      setNotice(dateError)
+      return
+    }
     await runAction(async () => {
       const res = await apiRequest(`/orders/${activeOrder.id}/reschedule`, {
         method: 'POST',
         body: {
-          jadwal_baru: `${rescheduleDate} ${rescheduleTime}:00`,
+          jadwal_baru: toWibIsoDateTime(rescheduleDate, rescheduleTime),
           alasan: rescheduleReason.trim(),
         },
       })
@@ -372,7 +391,8 @@ export function OrdersPage() {
 
   async function handleSendMessage(e: React.FormEvent) {
     e.preventDefault()
-    if (!activeOrder || (!chatText.trim() && !chatFile)) return
+    if (actionLock.current || !activeOrder || (!chatText.trim() && !chatFile)) return
+    actionLock.current = true
     setActionBusy(true)
     setWarningMsg(null)
     try {
@@ -394,6 +414,7 @@ export function OrdersPage() {
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Gagal mengirim pesan.')
     } finally {
+      actionLock.current = false
       setActionBusy(false)
     }
   }
@@ -490,21 +511,29 @@ export function OrdersPage() {
   }
 
   async function handleLoadReceipt() {
-    if (!activeOrder) return
+    if (!activeOrder || actionBusy || actionLock.current) return
+    actionLock.current = true
     setActionBusy(true)
+    setNotice(null)
     try {
-      const res = await apiRequest<Record<string, unknown>>(`/orders/${activeOrder.id}/receipt`)
-      setReceipt(res.data || (res as unknown as Record<string, unknown>))
+      await downloadApiFile(
+        `/orders/${activeOrder.id}/receipt`,
+        `bukti-${activeOrder.kode || activeOrder.id}.pdf`,
+      )
+      setNotice('Bukti transaksi PDF berhasil diunduh.')
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Bukti transaksi belum tersedia untuk pesanan ini.')
     } finally {
+      actionLock.current = false
       setActionBusy(false)
     }
   }
 
-  const canCancel = ['MENUNGGU_KONFIRMASI', 'MENUNGGU_BAYAR', 'DIPROSES'].includes(orderStatus)
-  const canReschedule = ['DIPROSES', 'DIKERJAKAN'].includes(orderStatus)
-  const canOpenDispute = ['DIPROSES', 'DIKERJAKAN', 'SELESAI'].includes(orderStatus) && !activeOrder?.sengketa
+  const isOrderParticipant = isBuyerOnOrder || isProviderOnOrder
+  const canCancel = isOrderParticipant && ['MENUNGGU_KONFIRMASI', 'MENUNGGU_BAYAR', 'DIPROSES'].includes(orderStatus)
+  const canReschedule = isOrderParticipant && ['DIPROSES', 'DIKERJAKAN'].includes(orderStatus)
+  const canOpenDispute =
+    isOrderParticipant && ['DIPROSES', 'DIKERJAKAN', 'SELESAI'].includes(orderStatus) && !activeOrder?.sengketa
 
   return (
     <div className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-10 sm:py-8 space-y-6">
@@ -569,7 +598,7 @@ export function OrdersPage() {
           description="Riwayat pesanan, chat dengan penyedia, pembayaran escrow, dan status sengketa tersedia setelah kamu masuk."
           action={
             <Link
-              to="https://login.beresinser.my.id"
+              to="/auth"
               className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
             >
               Masuk atau daftar akun
@@ -614,14 +643,14 @@ export function OrdersPage() {
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs text-ink-2">#{ord.nomor || ord.id.slice(0, 8)}</span>
+                      <span className="font-mono text-xs text-ink-2">#{ord.nomor || ord.kode || ord.id.slice(0, 8)}</span>
                       <StatusTag label={ord.status || 'MENUNGGU'} tone={orderStatusTone(ord.status)} />
                     </div>
                     <p className="mt-1.5 text-sm font-bold text-ink line-clamp-1">
                       {ord.jasa?.judul || 'Pesanan keahlian'}
                     </p>
                     <p className="mt-1 text-xs text-ink-2">
-                      {formatRupiah(ord.total_bayar ?? ord.harga_jasa)} · {formatDateWib(ord.jadwal_mulai)}
+                      {formatRupiah(ord.total_bayar ?? ord.total ?? ord.harga_jasa)} · {formatDateWib(ord.jadwal_mulai)}
                     </p>
                   </button>
                 )
@@ -655,7 +684,7 @@ export function OrdersPage() {
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono text-xs text-ink-2">
-                          #{activeOrder.nomor || activeOrder.id}
+                          #{activeOrder.nomor || activeOrder.kode || activeOrder.id}
                         </span>
                         <StatusTag
                           label={activeOrder.status || 'MENUNGGU'}
@@ -698,7 +727,7 @@ export function OrdersPage() {
                     <div>
                       <dt className="text-xs text-ink-2">Total pembayaran escrow</dt>
                       <dd className="font-bold text-brand">
-                        {formatRupiah(activeOrder.total_bayar ?? activeOrder.harga_jasa)}
+                        {formatRupiah(activeOrder.total_bayar ?? activeOrder.total ?? activeOrder.harga_jasa)}
                       </dd>
                     </div>
                     <div>
@@ -738,38 +767,6 @@ export function OrdersPage() {
                     <p className="rounded-lg bg-canvas p-3 text-xs text-ink-2 border border-line">
                       Catatan pesanan: {activeOrder.catatan}
                     </p>
-                  )}
-
-                  {/* Receipt Preview (Human-readable card, zero raw JSON) */}
-                  {receipt && (
-                    <div className="rounded-2xl border border-brand/30 bg-brand-soft/70 p-4 space-y-2.5 text-xs text-ink">
-                      <div className="flex items-center justify-between">
-                        <p className="font-bold text-brand">Bukti transaksi resmi</p>
-                        <button
-                          type="button"
-                          onClick={() => setReceipt(null)}
-                          className="font-semibold text-brand hover:underline"
-                        >
-                          Tutup
-                        </button>
-                      </div>
-                      <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        {Object.entries(receipt).map(([k, v]) => (
-                          <div key={k} className="rounded-xl bg-surface/90 px-3 py-2 border border-line/70">
-                            <dt className="text-[11px] text-ink-2 capitalize">{k.replaceAll('_', ' ')}</dt>
-                            <dd className="font-semibold text-ink">
-                              {k.includes('total') || k.includes('nominal')
-                                ? formatRupiah(Number(v))
-                                : k.includes('status')
-                                  ? formatStatusLabel(String(v))
-                                  : k.includes('waktu')
-                                    ? formatDateWib(String(v))
-                                    : String(v ?? '-')}
-                            </dd>
-                          </div>
-                        ))}
-                      </dl>
-                    </div>
                   )}
 
                   {/* Role-based primary lifecycle actions */}

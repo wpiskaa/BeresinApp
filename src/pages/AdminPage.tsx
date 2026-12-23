@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { orderStatusTone, StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
 import { apiRequest, ApiError, formatDateWib, formatRupiah } from '../lib/api'
-import { DEFAULT_CATEGORIES } from '../lib/categories'
 import { useAuth } from '../lib/auth-context'
+import { toWibIsoDateTime } from '../lib/validation'
 
 type AdminTab = 'verifikasi' | 'gateway' | 'sengketa' | 'moderasi' | 'master' | 'ai'
 
@@ -18,6 +18,15 @@ function getTodayDateString(): string {
   const y = now.getFullYear()
   const m = String(now.getMonth() + 1).padStart(2, '0')
   const d = String(now.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+function getFutureDateString(days: number): string {
+  const date = new Date()
+  date.setDate(date.getDate() + days)
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
   return `${y}-${m}-${d}`
 }
 
@@ -47,6 +56,7 @@ export function AdminPage() {
   const [error, setError] = useState<string | null>(null)
   const [actionMsg, setActionMsg] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const adminActionLock = useRef(false)
 
   // Inline decision states
   const [rejectVerifReason, setRejectVerifReason] = useState<Record<string, string>>({})
@@ -87,6 +97,7 @@ export function AdminPage() {
   const [termsNum, setTermsNum] = useState('1.0')
   const [termsSummary, setTermsSummary] = useState('')
   const [termsBody, setTermsBody] = useState('')
+  const [termsEffectiveDate, setTermsEffectiveDate] = useState(() => getFutureDateString(7))
 
   const [annTitle, setAnnTitle] = useState('')
   const [annBody, setAnnBody] = useState('')
@@ -181,6 +192,8 @@ export function AdminPage() {
   }, [loadAdmin])
 
   async function runAdminAction(fn: () => Promise<string>) {
+    if (adminActionLock.current) return
+    adminActionLock.current = true
     setBusy(true)
     setActionMsg(null)
     try {
@@ -190,6 +203,7 @@ export function AdminPage() {
     } catch (err) {
       setActionMsg(err instanceof ApiError ? err.message : 'Tindakan Admin gagal diproses.')
     } finally {
+      adminActionLock.current = false
       setBusy(false)
     }
   }
@@ -411,7 +425,7 @@ export function AdminPage() {
         method: 'POST',
         body: {
           nomor_versi: termsNum.trim(),
-          berlaku_dari: `${getTodayDateString()} 00:00:00`,
+          berlaku_dari: toWibIsoDateTime(termsEffectiveDate, '23:59'),
           ringkasan_perubahan: termsSummary.trim(),
           isi_markdown: termsBody.trim(),
         },
@@ -510,7 +524,7 @@ export function AdminPage() {
           description="Seluruh endpoint operasional Admin dilindungi otorisasi berbasis peran di backend."
           action={
             <Link
-              to="https://login.beresinser.my.id"
+              to="/auth"
               className="inline-flex min-h-11 items-center rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
             >
               Masuk ke akun Admin
@@ -1029,40 +1043,6 @@ export function AdminPage() {
                     Tambah
                   </button>
                 </div>
-                {categories.length < DEFAULT_CATEGORIES.length && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      void runAdminAction(async () => {
-                        const existingNames = new Set(
-                          categories.map((c) => String(c.nama || '').trim().toLowerCase()),
-                        )
-                        const toCreate = DEFAULT_CATEGORIES.filter(
-                          (dc) => !existingNames.has(dc.nama.toLowerCase()),
-                        )
-                        let created = 0
-                        for (const item of toCreate) {
-                          try {
-                            await apiRequest('/admin/categories', {
-                              method: 'POST',
-                              body: { nama: item.nama, slug: item.slug, deskripsi: item.deskripsi },
-                            })
-                            created += 1
-                          } catch {
-                            // Continue seeding remaining categories
-                          }
-                        }
-                        return created > 0
-                          ? `${created} kategori bawaan kampus berhasil ditambahkan ke database.`
-                          : 'Semua kategori bawaan sudah tersedia.'
-                      })
-                    }
-                    className="inline-flex min-h-9 items-center rounded-lg border border-brand/35 bg-brand-soft px-3.5 text-xs font-semibold text-brand hover:bg-brand hover:text-white transition-colors disabled:opacity-50"
-                  >
-                    + Isi {DEFAULT_CATEGORIES.length} Kategori Bawaan Kampus ke Database
-                  </button>
-                )}
                 <ul className="divide-y divide-line text-xs">
                   {categories.map((c) => (
                     <li key={c.id} className="flex items-center justify-between py-2">
@@ -1315,6 +1295,21 @@ export function AdminPage() {
                     aria-label="Ringkasan perubahan S&K"
                     className="min-h-10 rounded-lg border border-line-strong bg-canvas px-3 text-xs"
                   />
+                </div>
+                <div>
+                  <label htmlFor="terms-effective-date" className="mb-1 block text-xs font-semibold text-ink">
+                    Tanggal efektif (WIB)
+                  </label>
+                  <input
+                    id="terms-effective-date"
+                    type="date"
+                    required
+                    min={getFutureDateString(7)}
+                    value={termsEffectiveDate}
+                    onChange={(e) => setTermsEffectiveDate(e.target.value)}
+                    className="min-h-10 w-full rounded-lg border border-line-strong bg-canvas px-3 text-xs"
+                  />
+                  <p className="mt-1 text-[11px] text-ink-2">Minimal 7 hari setelah penerbitan.</p>
                 </div>
                 <textarea
                   rows={3}

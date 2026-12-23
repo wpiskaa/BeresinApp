@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
+  ApiError,
   apiRequest,
   clearTokens,
   extractTokensFromPayload,
@@ -18,6 +19,7 @@ export interface AuthUser {
   foto_url?: string | null
   role?: string
   role_aktif?: 'user' | 'jasa' | 'admin' | string
+  punya_peran_penyedia?: boolean
   role_registrasi?: 'pencari' | 'penyedia' | string
   roles?: Array<string | { name?: string; nama?: string }>
   is_admin?: boolean
@@ -91,9 +93,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       setUser(null)
       return null
-    } catch {
-      clearTokens()
-      setUser(null)
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+        clearTokens()
+        setUser(null)
+      }
       return null
     } finally {
       setLoading(false)

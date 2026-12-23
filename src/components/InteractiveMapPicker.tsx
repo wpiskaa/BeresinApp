@@ -1,5 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
-import { reverseGeocodeDetailed, type DetailedGeoResult } from '../lib/addresses'
+import { useEffect, useId, useRef, useState } from 'react'
+import { apiRequest } from '../lib/api'
+import {
+  normalizeGeoLocation,
+  reverseGeocodeDetailed,
+  type DetailedGeoResult,
+  type GeoLocation,
+} from '../lib/addresses'
 import { CloseIcon, PinIcon, SearchIcon } from './Icons'
 
 interface LeafletMap {
@@ -70,130 +76,57 @@ export interface PlaceSuggestion {
   detailed?: Partial<DetailedGeoResult>
 }
 
-interface PhotonFeature {
-  geometry?: { coordinates?: [number, number] }
-  properties?: {
-    osm_id?: number
-    name?: string
-    street?: string
-    housenumber?: string
-    district?: string
-    locality?: string
-    city?: string
-    county?: string
-    state?: string
-    postcode?: string
-    countrycode?: string
-  }
-}
-
-interface NominatimHit {
-  place_id?: number
-  name?: string
-  display_name: string
-  lat: string
-  lon: string
-}
-
 export async function reverseGeocodeCoords(lat: number, lng: number): Promise<string | null> {
   const res = await reverseGeocodeDetailed(lat, lng)
   return res?.fullLabel || null
 }
 
-async function searchPlacesIndonesia(
-  query: string,
-  biasLat: number,
-  biasLng: number,
-  signal: AbortSignal,
-): Promise<PlaceSuggestion[]> {
+async function searchPlacesIndonesia(query: string, signal: AbortSignal): Promise<PlaceSuggestion[]> {
   const q = query.trim()
-  if (q.length < 2) return []
+  if (q.length < 3) return []
 
   try {
-    const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${biasLat}&lon=${biasLng}&limit=8`
-    const res = await fetch(photonUrl, { signal, headers: { Accept: 'application/json' } })
-    if (res.ok) {
-      const json = (await res.json()) as { features?: PhotonFeature[] }
-      const features = Array.isArray(json.features) ? json.features : []
-      const idFeatures = features.filter(
-        (f) => !f.properties?.countrycode || f.properties.countrycode.toUpperCase() === 'ID',
-      )
-      const picked = (idFeatures.length > 0 ? idFeatures : features).slice(0, 6)
-      const mapped: PlaceSuggestion[] = picked
-        .map((f, idx): PlaceSuggestion | null => {
-          const coords = f.geometry?.coordinates
-          const p = f.properties || {}
-          if (!coords || coords.length < 2) return null
-          const lng = Number(coords[0].toFixed(6))
-          const lat = Number(coords[1].toFixed(6))
-          const title = p.name || p.street || p.locality || p.district || p.city || q
-          const streetLine = [
-            p.name,
-            p.street && p.street !== p.name ? `${p.street}${p.housenumber ? ` No. ${p.housenumber}` : ''}` : null,
-          ]
+    const res = await apiRequest<GeoLocation[]>('/geocoding/search', {
+      query: { q },
+      signal,
+    })
+    if (!Array.isArray(res.data)) return []
+
+    return res.data
+      .filter((row) => {
+        const country = row.address?.country_code?.toLowerCase()
+        return !country || country === 'id'
+      })
+      .slice(0, 6)
+      .map((row, idx): PlaceSuggestion | null => {
+        const lat = Number(row.lat)
+        const lng = Number(row.lng)
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null
+        const detailed = normalizeGeoLocation(row, lat, lng)
+        if (!detailed) return null
+        const parts = (row.display_name || '')
+          .split(',')
+          .map((part) => part.trim())
+          .filter(Boolean)
+        const title = detailed.jalan.split(',')[0] || parts[0] || q
+        const subtitle =
+          [detailed.kecamatan, detailed.kota, detailed.provinsi, detailed.kode_pos]
             .filter(Boolean)
-            .join(', ')
-          const subParts = [
-            p.street && p.street !== title ? `${p.street}${p.housenumber ? ` ${p.housenumber}` : ''}` : null,
-            p.locality && p.locality !== title ? p.locality : null,
-            p.district && p.district !== title ? p.district : null,
-            p.city || p.county || null,
-            p.state || null,
-            p.postcode || null,
-          ].filter(Boolean)
-          const subtitle = Array.from(new Set(subParts)).join(', ')
-          const fullLabel = subtitle ? `${title}, ${subtitle}` : title
-          return {
-            id: `ph-${p.osm_id ?? idx}-${lat}-${lng}`,
-            title,
-            subtitle: subtitle || 'Indonesia',
-            fullLabel,
-            lat,
-            lng,
-            detailed: {
-              jalan: streetLine || title,
-              kecamatan: p.district || p.locality || '',
-              kota: p.city || p.county || '',
-              provinsi: p.state || '',
-              kode_pos: p.postcode || '',
-              fullLabel,
-            },
-          }
-        })
-        .filter((x): x is PlaceSuggestion => x !== null)
-
-      if (mapped.length > 0) return mapped
-    }
-  } catch (err) {
-    if ((err as Error)?.name === 'AbortError') return []
-  }
-
-  try {
-    const nomUrl = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=id&limit=6&q=${encodeURIComponent(q)}`
-    const res = await fetch(nomUrl, { signal, headers: { Accept: 'application/json' } })
-    if (res.ok) {
-      const rows = (await res.json()) as NominatimHit[]
-      if (Array.isArray(rows)) {
-        return rows.map((row, idx) => {
-          const parts = row.display_name.split(',').map((s) => s.trim())
-          const title = row.name || parts[0] || q
-          const subtitle = parts.slice(1, 4).join(', ') || 'Indonesia'
-          return {
-            id: `nm-${row.place_id ?? idx}`,
-            title,
-            subtitle,
-            fullLabel: parts.slice(0, 4).join(', '),
-            lat: Number(Number(row.lat).toFixed(6)),
-            lng: Number(Number(row.lon).toFixed(6)),
-          }
-        })
-      }
-    }
+            .join(', ') || 'Indonesia'
+        return {
+          id: `geo-${idx}-${lat}-${lng}`,
+          title,
+          subtitle,
+          fullLabel: detailed.fullLabel || row.display_name || title,
+          lat: Number(lat.toFixed(6)),
+          lng: Number(lng.toFixed(6)),
+          detailed,
+        }
+      })
+      .filter((item): item is PlaceSuggestion => item !== null)
   } catch {
-    // Ignore abort/network errors
+    return []
   }
-
-  return []
 }
 
 export interface MapPickResult {
@@ -250,6 +183,8 @@ export function InteractiveMapPicker({
   const [resolving, setResolving] = useState(false)
 
   // Dedicated search input state (never overwritten by parent props)
+  const suggestionsId = useId()
+  const [activeHitIndex, setActiveHitIndex] = useState(-1)
   const [searchQuery, setSearchQuery] = useState('')
   const [searching, setSearching] = useState(false)
   const [hits, setHits] = useState<PlaceSuggestion[]>([])
@@ -268,8 +203,9 @@ export function InteractiveMapPicker({
 
   useEffect(() => {
     const q = searchQuery.trim()
-    if (q.length < 2) {
+    if (q.length < 3) {
       setHits([])
+      setActiveHitIndex(-1)
       setNoResult(false)
       setSearching(false)
       return
@@ -279,10 +215,11 @@ export function InteractiveMapPicker({
     const timer = window.setTimeout(() => {
       setSearching(true)
       setNoResult(false)
-      void searchPlacesIndonesia(q, lat, lng, controller.signal)
+      void searchPlacesIndonesia(q, controller.signal)
         .then((results) => {
           if (controller.signal.aborted) return
           setHits(results)
+          setActiveHitIndex(-1)
           setNoResult(results.length === 0)
           setDropdownOpen(true)
         })
@@ -401,6 +338,7 @@ export function InteractiveMapPicker({
   }, [lat, lng])
 
   function selectSuggestion(hit: PlaceSuggestion) {
+    setActiveHitIndex(-1)
     setSearchQuery('')
     setHits([])
     setNoResult(false)
@@ -457,18 +395,39 @@ export function InteractiveMapPicker({
             }}
             onChange={(e) => {
               setSearchQuery(e.target.value)
-              if (e.target.value.trim().length >= 2) setDropdownOpen(true)
+              setActiveHitIndex(-1)
+              if (e.target.value.trim().length >= 3) setDropdownOpen(true)
             }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') {
+              if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                 e.preventDefault()
-                if (hits.length > 0) selectSuggestion(hits[0])
+                if (hits.length === 0) return
+                setDropdownOpen(true)
+                setActiveHitIndex((current) => {
+                  if (e.key === 'ArrowDown') return current < 0 ? 0 : Math.min(current + 1, hits.length - 1)
+                  return current <= 0 ? hits.length - 1 : current - 1
+                })
+              } else if (e.key === 'Home' && hits.length > 0) {
+                e.preventDefault()
+                setActiveHitIndex(0)
+              } else if (e.key === 'End' && hits.length > 0) {
+                e.preventDefault()
+                setActiveHitIndex(hits.length - 1)
+              } else if (e.key === 'Enter') {
+                e.preventDefault()
+                if (hits.length > 0) selectSuggestion(hits[activeHitIndex >= 0 ? activeHitIndex : 0])
               } else if (e.key === 'Escape') {
                 setDropdownOpen(false)
+                setActiveHitIndex(-1)
               }
             }}
             placeholder={placeholder}
             aria-label="Cari alamat atau nama tempat di peta"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={dropdownOpen && hits.length > 0}
+            aria-controls={suggestionsId}
+            aria-activedescendant={activeHitIndex >= 0 ? `${suggestionsId}-${activeHitIndex}` : undefined}
             autoComplete="off"
             className="min-h-11 w-full rounded-xl border border-line-strong bg-canvas pl-10 pr-9 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
           />
@@ -494,12 +453,20 @@ export function InteractiveMapPicker({
             {searching ? (
               <p className="px-4 py-3 text-xs text-ink-2">Mencari lokasi...</p>
             ) : hits.length > 0 ? (
-              <ul className="divide-y divide-line text-xs" role="listbox" aria-label="Saran lokasi">
-                {hits.map((hit) => (
-                  <li key={hit.id}>
+              <ul id={suggestionsId} className="divide-y divide-line text-xs" role="listbox" aria-label="Saran lokasi">
+                {hits.map((hit, index) => (
+                  <li
+                    key={hit.id}
+                    id={`${suggestionsId}-${index}`}
+                    role="option"
+                    aria-selected={activeHitIndex === index}
+                    className={activeHitIndex === index ? 'bg-brand-soft/60' : undefined}
+                  >
                     <button
                       type="button"
+                      tabIndex={-1}
                       onClick={() => selectSuggestion(hit)}
+                      onMouseEnter={() => setActiveHitIndex(index)}
                       className="flex w-full items-start gap-2.5 px-3.5 py-3 text-left hover:bg-brand-soft/60 transition-colors"
                     >
                       <PinIcon size={15} className="mt-0.5 shrink-0 text-brand" />

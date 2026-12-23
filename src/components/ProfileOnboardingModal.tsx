@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { apiRequest, ApiError } from '../lib/api'
 import { isAdminAccount, useAuth } from '../lib/auth-context'
 import {
@@ -9,10 +9,6 @@ import {
 } from '../lib/validation'
 import { useFeedback } from './FeedbackProvider'
 import { ShieldCheckIcon } from './Icons'
-
-function doneKey(userId: string): string {
-  return `beresin_biodata_complete_v1_${userId}`
-}
 
 function usernameKey(userId: string): string {
   return `beresin_username_${userId}`
@@ -38,6 +34,7 @@ export function ProfileOnboardingModal() {
   const [noWhatsapp, setNoWhatsapp] = useState('')
   const [bio, setBio] = useState('')
   const [busy, setBusy] = useState(false)
+  const submitLock = useRef(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -45,14 +42,7 @@ export function ProfileOnboardingModal() {
       setOpen(false)
       return
     }
-    let completed = false
-    try {
-      completed = localStorage.getItem(doneKey(user.id)) === '1'
-    } catch {
-      completed = false
-    }
-
-    const needsBiodata = !completed && (!user.no_whatsapp?.trim() || !user.bio?.trim())
+    const needsBiodata = !user.no_whatsapp?.trim() || !user.bio?.trim()
     if (needsBiodata) {
       setNamaAsli(user.nama || '')
       setNoWhatsapp(user.no_whatsapp || '')
@@ -71,7 +61,7 @@ export function ProfileOnboardingModal() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!user) return
+    if (!user || busy || submitLock.current) return
 
     const err =
       validateRealFullName(namaAsli) ||
@@ -85,21 +75,25 @@ export function ProfileOnboardingModal() {
     }
 
     const cleanHandle = username.trim().replace(/^@+/, '')
-    const formattedBio = bio.trim().startsWith('@') ? bio.trim() : `@${cleanHandle} · ${bio.trim()}`
+    const cleanBio = bio.trim().replace(/^@[a-zA-Z0-9._-]+\s*·\s*/, '')
+    const formattedBio = `@${cleanHandle} · ${cleanBio}`
+    const nextWhatsapp = noWhatsapp.replace(/[\s-]/g, '').trim()
+    const whatsappChanged = nextWhatsapp !== (user.no_whatsapp || '').replace(/[\s-]/g, '').trim()
+    const body: Record<string, unknown> = {
+      nama: namaAsli.trim(),
+      bio: formattedBio.slice(0, 500),
+    }
+    if (whatsappChanged) body.no_whatsapp = nextWhatsapp
 
+    submitLock.current = true
     setBusy(true)
     setError(null)
     try {
       await apiRequest('/profile', {
         method: 'PATCH',
-        body: {
-          nama: namaAsli.trim(),
-          no_whatsapp: noWhatsapp.trim(),
-          bio: formattedBio.slice(0, 500),
-        },
+        body,
       })
       try {
-        localStorage.setItem(doneKey(user.id), '1')
         localStorage.setItem(usernameKey(user.id), cleanHandle)
       } catch {
         // Ignore storage error
@@ -110,6 +104,7 @@ export function ProfileOnboardingModal() {
     } catch (errRes) {
       setError(errRes instanceof ApiError ? errRes.message : 'Gagal menyimpan biodata akun.')
     } finally {
+      submitLock.current = false
       setBusy(false)
     }
   }

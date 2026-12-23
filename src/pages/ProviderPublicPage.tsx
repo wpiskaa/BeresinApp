@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ChevronLeftIcon, ShieldCheckIcon } from '../components/Icons'
 import { formatUnitLabel, StatusTag } from '../components/StatusTag'
@@ -18,8 +18,10 @@ interface PublicProviderProfile {
   jumlah_selesai?: number
   skor_keandalan?: number
   jasas?: Array<{ id: string; judul: string; harga: number; satuan?: string; foto_utama?: string | null }>
+  jasa?: Array<{ id: string; judul: string; harga: number; satuan?: string; foto_utama?: string | null }>
   portofolios?: Array<{ id: string; judul: string; deskripsi?: string; foto_url?: string }>
-  ulasans?: Array<{ id: string; rating: number; komentar?: string; created_at?: string; penulis?: { nama?: string } }>
+  portofolio?: Array<{ id: string; judul: string; deskripsi?: string; foto_url?: string }>
+  ulasans?: Array<{ id: string; rating: number; komentar?: string; created_at?: string; dibuat_pada?: string; penulis?: { nama?: string } }>
 }
 
 export function ProviderPublicPage() {
@@ -35,6 +37,7 @@ export function ProviderPublicPage() {
   const [reportDesc, setReportDesc] = useState('')
   const [reportFile, setReportFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
+  const submitLock = useRef(false)
   const [notice, setNotice] = useState<string | null>(null)
 
   const loadProvider = useCallback(async () => {
@@ -45,7 +48,12 @@ export function ProviderPublicPage() {
     try {
       const res = await apiRequest<PublicProviderProfile>(`/providers/${userId}`)
       if (res.data) {
-        setProvider(res.data)
+        setProvider({
+          ...res.data,
+          jasas: res.data.jasas || res.data.jasa || [],
+          portofolios: res.data.portofolios || res.data.portofolio || [],
+          ulasans: res.data.ulasans || [],
+        })
       } else {
         setProvider(null)
         setNotFound(true)
@@ -71,10 +79,11 @@ export function ProviderPublicPage() {
 
   async function submitReport(e: React.FormEvent) {
     e.preventDefault()
-    if (!userId || reportDesc.trim().length < 20) {
+    if (submitLock.current || !userId || reportDesc.trim().length < 20) {
       setNotice('Uraian laporan minimal 20 karakter.')
       return
     }
+    submitLock.current = true
     setBusy(true)
     setNotice(null)
     try {
@@ -91,6 +100,7 @@ export function ProviderPublicPage() {
     } catch (err) {
       setNotice(err instanceof ApiError ? err.message : 'Gagal mengirim laporan pelanggaran.')
     } finally {
+      submitLock.current = false
       setBusy(false)
     }
   }
@@ -354,7 +364,7 @@ export function ProviderPublicPage() {
                       <span className="font-semibold text-ink">
                         {u.penulis?.nama || 'Pembeli'} ({u.rating}/5)
                       </span>
-                      <span>{formatDateWib(u.created_at)}</span>
+                      <span>{formatDateWib(u.dibuat_pada || u.created_at)}</span>
                     </div>
                     {u.komentar && <p className="text-sm text-ink">{u.komentar}</p>}
                   </li>

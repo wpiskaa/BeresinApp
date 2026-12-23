@@ -16,6 +16,7 @@ interface ChatOrderSummary {
   penyedia?: { id?: string; nama?: string; nama_tampilan?: string } | null
   updated_at?: string
   created_at?: string
+  dibuat_pada?: string
 }
 
 interface OrderChatMessage {
@@ -25,6 +26,7 @@ interface OrderChatMessage {
   isi?: string
   pesan?: string
   created_at?: string
+  dibuat_pada?: string
 }
 
 const SENSITIVE_PATTERNS: Array<{ re: RegExp; reason: string }> = [
@@ -70,14 +72,15 @@ export function QuickChatPopover({
   const [locating, setLocating] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
   const endRef = useRef<HTMLDivElement>(null)
+  const sendLock = useRef(false)
 
   const loadOrders = useCallback(async () => {
     if (!user) return
     setLoadingOrders(true)
     try {
       const [asBuyer, asProvider] = await Promise.allSettled([
-        apiRequest<ChatOrderSummary[]>('/orders', { query: { role: 'user', per_page: 12 } }),
-        apiRequest<ChatOrderSummary[]>('/orders', { query: { role: 'penyedia', per_page: 12 } }),
+        apiRequest<ChatOrderSummary[]>('/orders', { query: { peran: 'user', per_page: 12 } }),
+        apiRequest<ChatOrderSummary[]>('/orders', { query: { peran: 'penyedia', per_page: 12 } }),
       ])
       const map = new Map<string, ChatOrderSummary>()
       if (asBuyer.status === 'fulfilled' && Array.isArray(asBuyer.value.data)) {
@@ -87,7 +90,7 @@ export function QuickChatPopover({
         asProvider.value.data.forEach((o) => map.set(o.id, o))
       }
       const merged = Array.from(map.values()).sort((a, b) =>
-        (b.updated_at || b.created_at || '').localeCompare(a.updated_at || a.created_at || ''),
+        (b.dibuat_pada || b.updated_at || b.created_at || '').localeCompare(a.dibuat_pada || a.updated_at || a.created_at || ''),
       )
       setOrders(merged)
     } catch {
@@ -180,7 +183,7 @@ export function QuickChatPopover({
 
   async function handleSend(e: React.FormEvent) {
     e.preventDefault()
-    if (!selectedOrder || sending) return
+    if (!selectedOrder || sending || sendLock.current) return
     const text = draft.trim()
     if (!text) return
     if (text.length > 2000) {
@@ -200,6 +203,7 @@ export function QuickChatPopover({
       if (!ok) return
     }
 
+    sendLock.current = true
     setSending(true)
     setSendError(null)
     try {
@@ -213,6 +217,7 @@ export function QuickChatPopover({
     } catch (err) {
       setSendError(err instanceof ApiError ? err.message : 'Gagal mengirim pesan.')
     } finally {
+      sendLock.current = false
       setSending(false)
     }
   }
@@ -357,7 +362,7 @@ export function QuickChatPopover({
                             {ord.jasa?.judul || `Pesanan #${ord.kode || ord.id}`}
                           </p>
                           <p className="text-[10px] text-ink-muted">
-                            {formatDateWib(ord.updated_at || ord.created_at)}
+                            {formatDateWib(ord.dibuat_pada || ord.updated_at || ord.created_at)}
                           </p>
                         </div>
                         <StatusTag label={formatStatusLabel(ord.status)} tone={orderStatusTone(ord.status)} />
@@ -397,7 +402,7 @@ export function QuickChatPopover({
                           <p className="whitespace-pre-wrap">{m.isi || m.pesan || ''}</p>
                         </div>
                         <span className="mt-0.5 text-[10px] text-ink-muted">
-                          {formatDateWib(m.created_at)}
+                          {formatDateWib(m.dibuat_pada || m.created_at)}
                         </span>
                       </div>
                     )
