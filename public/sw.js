@@ -1,4 +1,4 @@
-const CACHE_NAME = 'beresin-shell-v9'
+const CACHE_NAME = 'beresin-shell-v10'
 const SHELL_ASSETS = []
 
 self.addEventListener('install', (event) => {

@@ -611,6 +611,7 @@ export function OrdersPage() {
         <ErrorState message={listError} onRetry={() => void loadOrders()} />
       ) : orders.length === 0 && !activeOrder ? (
         <EmptyState
+          variant="order"
           title={roleView === 'penyedia' ? 'Belum ada pesanan masuk' : 'Belum ada pesanan'}
           description={
             roleView === 'penyedia'

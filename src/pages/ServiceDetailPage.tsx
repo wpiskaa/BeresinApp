@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useFeedback } from '../components/FeedbackProvider'
 import { ChevronLeftIcon, PinIcon, ShieldCheckIcon } from '../components/Icons'
+import { MotionReveal } from '../components/MotionReveal'
 import { formatUnitLabel, StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
 import { apiRequest, ApiError, formatDateWib, formatRupiah, resolveMediaUrl } from '../lib/api'
@@ -16,6 +17,7 @@ interface ServiceDetail {
   durasi_menit?: number
   harga_termasuk_biaya?: boolean
   fotos?: Array<{ id?: string; url: string }>
+  foto?: Array<{ id?: string; url: string }>
   opsis?: Array<{ id: string | number; nama: string; harga_tambahan: number }>
   opsi?: Array<{ id: string | number; nama: string; harga_tambahan: number }>
   jadwals?: Array<{ hari: string | number; jam_mulai: string; jam_selesai: string; kuota: number }>
@@ -70,6 +72,7 @@ export function ServiceDetailPage() {
       const detail = svcRes.data
       setService({
         ...detail,
+        fotos: detail.fotos || detail.foto || [],
         opsis: detail.opsis || detail.opsi || [],
         jadwals: detail.jadwals || detail.jadwal || [],
         penyedia: detail.penyedia
@@ -199,28 +202,30 @@ export function ServiceDetailPage() {
 
             {/* Provider profile summary */}
             {service.penyedia && (
-              <section className="space-y-2 border-b border-line pb-6">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-sm font-bold text-ink">Profil penyedia</h2>
-                  {(service.penyedia.user_id || service.penyedia.id) && (
-                    <Link
-                      to={`/penyedia/${service.penyedia.user_id || service.penyedia.id}`}
-                      className="text-xs font-semibold text-brand hover:underline"
-                    >
-                      Lihat profil & portofolio
-                    </Link>
-                  )}
-                </div>
-                <p className="text-base font-semibold text-ink">
-                  {service.penyedia.nama_tampilan || service.penyedia.nama || 'Penyedia Terverifikasi'}
-                </p>
-                {service.penyedia.bio && <p className="text-sm text-ink-2">{service.penyedia.bio}</p>}
-                <div className="flex flex-wrap gap-4 text-xs text-ink-2">
-                  <span>Rating rata-rata: {service.penyedia.rating_rata ?? '-'}</span>
-                  <span>Pesanan selesai: {service.penyedia.jumlah_selesai ?? 0}</span>
-                  <span>Skor keandalan: {service.penyedia.skor_keandalan ?? '-'}</span>
-                </div>
-              </section>
+              <MotionReveal>
+                <section className="space-y-2 border-b border-line pb-6">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-sm font-bold text-ink">Profil penyedia</h2>
+                    {(service.penyedia.user_id || service.penyedia.id) && (
+                      <Link
+                        to={`/penyedia/${service.penyedia.user_id || service.penyedia.id}`}
+                        className="text-xs font-semibold text-brand hover:underline"
+                      >
+                        Lihat profil & portofolio
+                      </Link>
+                    )}
+                  </div>
+                  <p className="text-base font-semibold text-ink">
+                    {service.penyedia.nama_tampilan || service.penyedia.nama || 'Penyedia Terverifikasi'}
+                  </p>
+                  {service.penyedia.bio && <p className="text-sm text-ink-2">{service.penyedia.bio}</p>}
+                  <div className="flex flex-wrap gap-4 text-xs text-ink-2">
+                    <span>Rating rata-rata: {service.penyedia.rating_rata ?? '-'}</span>
+                    <span>Pesanan selesai: {service.penyedia.jumlah_selesai ?? 0}</span>
+                    <span>Skor keandalan: {service.penyedia.skor_keandalan ?? '-'}</span>
+                  </div>
+                </section>
+              </MotionReveal>
             )}
 
             {/* Schedule & Flexible Google Maps Location */}

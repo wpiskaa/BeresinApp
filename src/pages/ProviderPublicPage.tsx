@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ChevronLeftIcon, ShieldCheckIcon } from '../components/Icons'
+import { MotionReveal } from '../components/MotionReveal'
 import { formatUnitLabel, StatusTag } from '../components/StatusTag'
 import { EmptyState, ErrorState, LoadingState } from '../components/UiStates'
 import { apiRequest, ApiError, formatDateWib, formatRupiah, resolveMediaUrl } from '../lib/api'
@@ -22,6 +23,7 @@ interface PublicProviderProfile {
   portofolios?: Array<{ id: string; judul: string; deskripsi?: string; foto_url?: string }>
   portofolio?: Array<{ id: string; judul: string; deskripsi?: string; foto_url?: string }>
   ulasans?: Array<{ id: string; rating: number; komentar?: string; created_at?: string; dibuat_pada?: string; penulis?: { nama?: string } }>
+  ulasan?: Array<{ id: string; rating: number; komentar?: string; created_at?: string; dibuat_pada?: string; penulis?: { nama?: string } }>
 }
 
 export function ProviderPublicPage() {
@@ -52,7 +54,7 @@ export function ProviderPublicPage() {
           ...res.data,
           jasas: res.data.jasas || res.data.jasa || [],
           portofolios: res.data.portofolios || res.data.portofolio || [],
-          ulasans: res.data.ulasans || [],
+          ulasans: res.data.ulasans || res.data.ulasan || [],
         })
       } else {
         setProvider(null)
@@ -289,41 +291,44 @@ export function ProviderPublicPage() {
           </section>
 
           {/* Active Services */}
-          <section className="space-y-3">
-            <h2 className="text-base font-bold text-ink">
-              Layanan aktif ({provider.jasas?.length ?? 0})
-            </h2>
-            {!provider.jasas || provider.jasas.length === 0 ? (
-              <EmptyState
-                title="Belum ada layanan aktif"
-                description="Penyedia ini sedang tidak memiliki layanan aktif yang tayang di katalog."
-              />
-            ) : (
-              <div className="divide-y divide-line rounded-lg border border-line bg-surface">
-                {provider.jasas.map((svc) => (
-                  <div key={svc.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
-                    <div>
+          <MotionReveal>
+            <section className="space-y-3">
+              <h2 className="text-base font-bold text-ink">
+                Layanan aktif ({provider.jasas?.length ?? 0})
+              </h2>
+              {!provider.jasas || provider.jasas.length === 0 ? (
+                <EmptyState
+                  variant="briefcase"
+                  title="Belum ada layanan aktif"
+                  description="Penyedia ini sedang tidak memiliki layanan aktif yang tayang di katalog."
+                />
+              ) : (
+                <div className="divide-y divide-line rounded-lg border border-line bg-surface">
+                  {provider.jasas.map((svc) => (
+                    <div key={svc.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+                      <div>
+                        <Link
+                          to={`/jasa/${svc.id}`}
+                          className="text-sm font-bold text-ink hover:text-brand hover:underline"
+                        >
+                          {svc.judul}
+                        </Link>
+                        <p className="text-xs text-ink-2">
+                          {formatRupiah(svc.harga)} / {formatUnitLabel(svc.satuan)}
+                        </p>
+                      </div>
                       <Link
                         to={`/jasa/${svc.id}`}
-                        className="text-sm font-bold text-ink hover:text-brand hover:underline"
+                        className="beresin-tap inline-flex min-h-10 items-center rounded-lg border border-line-strong px-3.5 text-xs font-semibold text-ink hover:bg-subtle"
                       >
-                        {svc.judul}
+                        Lihat detail
                       </Link>
-                      <p className="text-xs text-ink-2">
-                        {formatRupiah(svc.harga)} / {formatUnitLabel(svc.satuan)}
-                      </p>
                     </div>
-                    <Link
-                      to={`/jasa/${svc.id}`}
-                      className="inline-flex min-h-10 items-center rounded-lg border border-line-strong px-3.5 text-xs font-semibold text-ink hover:bg-subtle"
-                    >
-                      Lihat detail
-                    </Link>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
+                  ))}
+                </div>
+              )}
+            </section>
+          </MotionReveal>
 
           {/* Portfolio */}
           {provider.portofolios && provider.portofolios.length > 0 && (

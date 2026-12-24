@@ -138,34 +138,47 @@ body:has([role="dialog"]) nav[aria-label="Navigasi bawah"] {
   }
 }
 
-@keyframes beresin-float {
-  0%,
-  100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-6px);
-  }
-}
-
-@keyframes beresin-float-slow {
-  0%,
-  100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-4px);
-  }
-}
-
 @keyframes beresin-fade-up {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(12px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes beresin-page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes beresin-slide-content {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes beresin-scene-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
   }
 }
 
@@ -209,30 +222,159 @@ body:has([role="dialog"]) nav[aria-label="Navigasi bawah"] {
   }
 }
 
-.animate-beresin-float {
-  animation: beresin-float 5.5s ease-in-out infinite;
+@keyframes beresin-route-bar {
+  0% {
+    transform: scaleX(0);
+    opacity: 1;
+  }
+  70% {
+    transform: scaleX(0.88);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
 }
 
-.animate-beresin-float-slow {
-  animation: beresin-float-slow 7s ease-in-out infinite;
+@keyframes beresin-draw {
+  from {
+    stroke-dashoffset: 240;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes beresin-pin-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.85);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(2px) scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes beresin-splash-mark {
+  0% {
+    opacity: 0;
+    transform: scale(0.76) translateY(8px);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.04) translateY(0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes beresin-splash-word {
+  from {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .animate-beresin-fade-up {
-  animation: beresin-fade-up 0.35s ease-out both;
+  animation: beresin-fade-up 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-beresin-page {
+  animation: beresin-page-enter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-beresin-slide-content {
+  animation: beresin-slide-content 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-beresin-scene {
+  animation: beresin-scene-enter 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-beresin-pop {
-  animation: beresin-pop 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: beresin-pop 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-beresin-slide-in {
-  animation: beresin-slide-in 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: beresin-slide-in 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-beresin-route-bar {
+  transform-origin: left center;
+  animation: beresin-route-bar 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-beresin-draw {
+  stroke-dasharray: 240;
+  stroke-dashoffset: 240;
+  animation: beresin-draw 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards;
+}
+
+.animate-beresin-pin-drop {
+  animation: beresin-pin-drop 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.25s both;
+}
+
+.animate-beresin-splash-mark {
+  animation: beresin-splash-mark 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-beresin-splash-word {
+  animation: beresin-splash-word 0.44s cubic-bezier(0.22, 1, 0.36, 1) 0.16s both;
+}
+
+.animate-beresin-timer {
+  transform-origin: left center;
+  animation: beresin-progress 6.5s linear forwards;
 }
 
 .beresin-shimmer {
   background: linear-gradient(90deg, var(--color-subtle) 25%, var(--color-line) 50%, var(--color-subtle) 75%);
   background-size: 800px 100%;
   animation: beresin-shimmer 1.4s ease-in-out infinite;
+}
+
+.beresin-tap {
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.beresin-tap:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-beresin-fade-up,
+  .animate-beresin-page,
+  .animate-beresin-slide-content,
+  .animate-beresin-scene,
+  .animate-beresin-pop,
+  .animate-beresin-slide-in,
+  .animate-beresin-route-bar,
+  .animate-beresin-draw,
+  .animate-beresin-pin-drop,
+  .animate-beresin-splash-mark,
+  .animate-beresin-splash-word,
+  .animate-beresin-timer,
+  .beresin-shimmer {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+  .beresin-card:hover,
+  .beresin-glossy-btn:hover:not(:disabled),
+  .beresin-tap:active:not(:disabled) {
+    transform: none !important;
+  }
 }
 
 .no-scrollbar {

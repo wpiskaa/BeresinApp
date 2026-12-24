@@ -4,6 +4,7 @@ import { AddressFormModal } from '../components/AddressFormModal'
 import { PromoBannerCarousel } from '../components/CampusArt'
 import { useFeedback } from '../components/FeedbackProvider'
 import { InteractiveMapPicker, reverseGeocodeCoords } from '../components/InteractiveMapPicker'
+import { MotionReveal } from '../components/MotionReveal'
 import { CloseIcon, PinIcon, SearchIcon, ShieldCheckIcon, SlidersIcon, StarIcon } from '../components/Icons'
 import { formatUnitLabel } from '../components/StatusTag'
 import { CatalogSkeleton, EmptyState, ErrorState } from '../components/UiStates'
@@ -747,66 +748,70 @@ export function CatalogPage() {
         </div>
       )}
 
-      {/* Sleek Tokopedia-style Promo Carousel */}
-      <PromoBannerCarousel />
+      {/* Bespoke Animated Hero Banner Carousel */}
+      <MotionReveal>
+        <PromoBannerCarousel />
+      </MotionReveal>
 
-      {/* Horizontal Scrollable Category Shelf (mobile-friendly like Tokopedia) */}
+      {/* Horizontal Scrollable Category Shelf */}
       {categories.length > 0 && (
-        <section aria-label="Kategori pilihan" className="space-y-2.5">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm sm:text-base font-bold text-ink">Kategori Pilihan</h2>
-            {kategori && (
-              <button
-                type="button"
-                onClick={() => setKategori('')}
-                className="text-xs font-semibold text-brand hover:underline"
-              >
-                Lihat semua
-              </button>
-            )}
-          </div>
-          <div className="relative">
-            <div
-              className="flex w-full min-w-0 max-w-full touch-pan-x items-center gap-2 overflow-x-auto no-scrollbar overscroll-x-contain pb-1.5 pr-8"
-              role="tablist"
-              aria-label="Pilih kategori keahlian"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={kategori === ''}
-                onClick={() => setKategori('')}
-                className={`min-h-10 shrink-0 rounded-xl border px-4 text-xs font-semibold transition-all ${
-                  kategori === ''
-                    ? 'border-brand bg-brand text-white shadow-xs'
-                    : 'border-line bg-surface text-ink hover:border-brand/40'
-                }`}
-              >
-                Semua
-              </button>
-              {categories.map((cat) => (
+        <MotionReveal delayMs={60}>
+          <section aria-label="Kategori pilihan" className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm sm:text-base font-bold text-ink">Kategori Pilihan</h2>
+              {kategori && (
                 <button
-                  key={cat.id}
+                  type="button"
+                  onClick={() => setKategori('')}
+                  className="text-xs font-semibold text-brand hover:underline"
+                >
+                  Lihat semua
+                </button>
+              )}
+            </div>
+            <div className="relative">
+              <div
+                className="flex w-full min-w-0 max-w-full touch-pan-x items-center gap-2 overflow-x-auto no-scrollbar overscroll-x-contain pb-1.5 pr-8"
+                role="tablist"
+                aria-label="Pilih kategori keahlian"
+              >
+                <button
                   type="button"
                   role="tab"
-                  aria-selected={kategori === (cat.slug || cat.id)}
-                  onClick={() => setKategori(cat.slug || cat.id)}
-                  className={`min-h-10 shrink-0 rounded-xl border px-4 text-xs font-semibold transition-all ${
-                    kategori === (cat.slug || cat.id)
+                  aria-selected={kategori === ''}
+                  onClick={() => setKategori('')}
+                  className={`beresin-tap min-h-10 shrink-0 rounded-xl border px-4 text-xs font-semibold ${
+                    kategori === ''
                       ? 'border-brand bg-brand text-white shadow-xs'
                       : 'border-line bg-surface text-ink hover:border-brand/40'
                   }`}
                 >
-                  {cat.nama}
+                  Semua
                 </button>
-              ))}
+                {categories.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={kategori === (cat.slug || cat.id)}
+                    onClick={() => setKategori(cat.slug || cat.id)}
+                    className={`beresin-tap min-h-10 shrink-0 rounded-xl border px-4 text-xs font-semibold ${
+                      kategori === (cat.slug || cat.id)
+                        ? 'border-brand bg-brand text-white shadow-xs'
+                        : 'border-line bg-surface text-ink hover:border-brand/40'
+                    }`}
+                  >
+                    {cat.nama}
+                  </button>
+                ))}
+              </div>
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-canvas to-transparent"
+              />
             </div>
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-canvas to-transparent"
-            />
-          </div>
-        </section>
+          </section>
+        </MotionReveal>
       )}
 
       {/* Compact Horizontal Filter & Sort Bar (Full-width, zero bulky sidebar) */}
@@ -946,6 +951,7 @@ export function CatalogPage() {
           <ErrorState message={error} onRetry={() => void fetchServices()} />
         ) : services.length === 0 ? (
           <EmptyState
+            variant="search"
             title={
               hasFilterCriteria
                 ? 'Tidak ada jasa yang cocok dengan filter saat ini.'
@@ -986,7 +992,7 @@ export function CatalogPage() {
           />
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 sm:gap-4">
-            {services.map((svc) => {
+            {services.map((svc, idx) => {
               const thumbUrl = resolveMediaUrl(svc.foto_utama || svc.fotos?.[0]?.url)
               const providerName = svc.penyedia?.nama_tampilan || svc.penyedia?.nama || 'Penyedia kampus'
               const completed = svc.penyedia?.jumlah_selesai ?? 0
@@ -995,6 +1001,7 @@ export function CatalogPage() {
               return (
                 <article
                   key={svc.id}
+                  style={{ animationDelay: `${Math.min(idx, 8) * 45}ms` }}
                   className="animate-beresin-fade-up group beresin-card flex flex-col overflow-hidden rounded-2xl border border-line bg-surface hover:border-brand/40"
                 >
                   <Link

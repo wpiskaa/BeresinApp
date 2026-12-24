@@ -6,6 +6,7 @@ import { AiAssistantDrawer } from './AiAssistantDrawer'
 import { BrandLogo } from './BrandLogo'
 import { useFeedback } from './FeedbackProvider'
 import { LiveNotificationBell } from './LiveNotificationBell'
+import { PageTransition, RouteProgressBar } from './PageTransition'
 import { QuickChatPopover } from './QuickChatPopover'
 import {
   BagIcon,
@@ -179,6 +180,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-dvh flex flex-col bg-canvas text-ink">
+      <RouteProgressBar />
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-brand focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-white"
@@ -468,7 +470,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           </div>
         )}
-        {children}
+        <PageTransition>{children}</PageTransition>
       </main>
 
       {/* Clean Full-Width Production Footer */}

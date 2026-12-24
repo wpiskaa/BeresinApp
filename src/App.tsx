@@ -3,6 +3,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate 
 import { AppShell } from './components/AppShell'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { FeedbackProvider } from './components/FeedbackProvider'
+import { OpeningSplash } from './components/OpeningSplash'
 import { LoadingState } from './components/UiStates'
 import { apiRequest, extractTokensFromPayload, setTokens } from './lib/api'
 import { AuthProvider, isAdminAccount, isBuyerAccount, isProviderAccount, useAuth } from './lib/auth-context'
@@ -151,7 +152,8 @@ function OAuthCallbackCatcher() {
   const exchangeStarted = useRef<string | null>(null)
 
   useEffect(() => {
-    const isGoogleCallback = location.pathname === '/auth/callback'
+    const isGoogleCallback =
+      location.pathname === '/auth/callback' || location.pathname === '/auth/google/callback'
     const code = isGoogleCallback
       ? new URLSearchParams(location.search).get('code')?.trim() || null
       : null
@@ -190,8 +192,12 @@ function OAuthCallbackCatcher() {
           const tokens = extractTokensFromPayload(res.data)
           if (!tokens.accessToken) throw new Error('Token sesi Google tidak diterima.')
           setTokens(tokens.accessToken, tokens.refreshToken)
-        } catch {
-          navigate('/auth?error=google_exchange', { replace: true })
+        } catch (err) {
+          const detail =
+            err instanceof Error && err.message.trim()
+              ? `&detail=${encodeURIComponent(err.message.trim().slice(0, 180))}`
+              : ''
+          navigate(`/auth?error=google_exchange${detail}`, { replace: true })
           return
         }
       }
@@ -327,6 +333,7 @@ export default function App() {
 
   return (
     <ErrorBoundary>
+      <OpeningSplash />
       <AuthProvider>
         <FeedbackProvider>
           <BrowserRouter>

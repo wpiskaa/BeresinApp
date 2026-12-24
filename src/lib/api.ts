@@ -1,9 +1,15 @@
 const ACCESS_TOKEN_KEY = 'beresin_access_token'
 const REFRESH_TOKEN_KEY = 'beresin_refresh_token'
 
-export const API_BASE =
-  (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, '') ||
-  'https://api.serverrafli.my.id/api/v1'
+const IS_LOCAL_DEV =
+  import.meta.env.DEV &&
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+
+export const API_BASE = IS_LOCAL_DEV
+  ? '/api/v1'
+  : (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, '') ||
+    'https://api.serverrafli.my.id/api/v1'
 
 const MEDIA_ORIGIN = (() => {
   const configured = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim()

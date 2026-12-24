@@ -953,6 +953,7 @@ export function ProviderPage() {
                 <h2 className="text-base font-bold text-ink">Keahlian saya ({services.length})</h2>
                 {services.length === 0 ? (
                   <EmptyState
+                    variant="briefcase"
                     title="Belum ada keahlian terdaftar"
                     description="Tambahkan keahlian melalui formulir di samping. Setelah disimpan sebagai draf, klik Publikasikan setelah akun terverifikasi KTM."
                   />
