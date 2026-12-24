@@ -321,7 +321,7 @@ export function ProviderPage() {
     setLoading(true)
     setError(null)
     try {
-      const [sRes, bRes, bkRes, poRes, vRes, cRes, pfRes, rqRes, ofRes, pubRes, zRes, mpRes] = await Promise.allSettled([
+      const [sRes, bRes, bkRes, poRes, vRes, cRes, pfRes, ofRes, pubRes, zRes, mpRes] = await Promise.allSettled([
         apiRequest<ProviderService[]>('/provider/services'),
         apiRequest<BalanceInfo>('/provider/balance'),
         apiRequest<BankAccount[]>('/provider/bank-accounts'),
@@ -329,7 +329,6 @@ export function ProviderPage() {
         apiRequest<VerificationInfo>('/verification/mine'),
         apiRequest<Category[]>('/categories'),
         apiRequest<PortfolioItem[]>('/provider/portfolio'),
-        apiRequest<IncomingRequest[]>('/provider/requests'),
         apiRequest<MyOfferItem[]>('/provider/offers'),
         apiRequest<{ mode_libur?: boolean }>(`/providers/${user.id}`),
         apiRequest<ZoneOption[]>('/zones'),
@@ -349,7 +348,21 @@ export function ProviderPage() {
         )
       }
       if (poRes.status === 'fulfilled' && Array.isArray(poRes.value.data)) setPayouts(poRes.value.data)
-      if (vRes.status === 'fulfilled' && vRes.value.data) setVerification(vRes.value.data)
+      let isKtmVerified = false
+      if (vRes.status === 'fulfilled' && vRes.value.data) {
+        setVerification(vRes.value.data)
+        isKtmVerified = ['terverifikasi', 'disetujui'].includes((vRes.value.data.status || '').toLowerCase())
+      }
+      if (isKtmVerified) {
+        try {
+          const rqRes = await apiRequest<IncomingRequest[]>('/provider/requests')
+          if (Array.isArray(rqRes.data)) setIncomingRequests(rqRes.data)
+        } catch {
+          setIncomingRequests([])
+        }
+      } else {
+        setIncomingRequests([])
+      }
       if (cRes.status === 'fulfilled' && Array.isArray(cRes.value.data)) {
         setCategories(cRes.value.data)
       } else {
@@ -357,7 +370,6 @@ export function ProviderPage() {
         setError('Kategori belum dapat dimuat dari server. Hubungi Admin.')
       }
       if (pfRes.status === 'fulfilled' && Array.isArray(pfRes.value.data)) setPortfolio(pfRes.value.data)
-      if (rqRes.status === 'fulfilled' && Array.isArray(rqRes.value.data)) setIncomingRequests(rqRes.value.data)
       if (ofRes.status === 'fulfilled' && Array.isArray(ofRes.value.data)) setMyOffers(ofRes.value.data)
       if (pubRes.status === 'fulfilled' && typeof pubRes.value.data?.mode_libur === 'boolean') {
         setModeLibur(pubRes.value.data.mode_libur)
@@ -1648,8 +1660,24 @@ export function ProviderPage() {
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_360px]">
               <section className="space-y-4">
                 <h2 className="text-base font-bold text-ink">Permintaan keahlian kampus ({incomingRequests.length})</h2>
-                {incomingRequests.length === 0 ? (
+                {!['terverifikasi', 'disetujui'].includes((verification?.status || '').toLowerCase()) ? (
                   <EmptyState
+                    variant="briefcase"
+                    title="Verifikasi KTM diperlukan"
+                    description="Ajukan dan selesaikan verifikasi KTM terlebih dahulu agar kamu dapat melihat permintaan mahasiswa dan mengirim penawaran harga."
+                    action={
+                      <button
+                        type="button"
+                        onClick={() => setTab('verifikasi')}
+                        className="beresin-glossy-btn inline-flex min-h-10 items-center rounded-xl px-4 text-xs sm:text-sm font-semibold text-white"
+                      >
+                        Lengkapi Verifikasi KTM
+                      </button>
+                    }
+                  />
+                ) : incomingRequests.length === 0 ? (
+                  <EmptyState
+                    variant="briefcase"
                     title="Belum ada permintaan yang cocok"
                     description="Permintaan keahlian mahasiswa sesuai kategori layanan aktifmu akan tampil di sini agar kamu bisa mengirim penawaran harga."
                   />
