@@ -225,7 +225,9 @@ export function ProfilePage() {
         apiRequest<FavoriteItem[]>('/favorites'),
         apiRequest<SanctionItem[]>('/sanctions/mine'),
         apiRequest<AppealItem[]>('/appeals/mine'),
-        apiRequest<VerificationInfo>('/verification/mine'),
+        user.role_aktif === 'jasa'
+          ? apiRequest<VerificationInfo>('/verification/mine')
+          : Promise.resolve({ success: true, message: '', data: null as VerificationInfo | null }),
       ])
 
       if (pRes.status === 'fulfilled' && pRes.value.data) {
